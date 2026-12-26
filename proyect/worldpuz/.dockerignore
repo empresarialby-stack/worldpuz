@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+client/dist
+server/data
+server/uploads/puzzles/*
+server/uploads/proofs/*
+server/uploads/support/*
+server/.env
+.env
+*.zip
+.git
+docs

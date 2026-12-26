@@ -1,0 +1,38 @@
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const cfg = require('../config');
+const { UPLOADS_DIR } = require('../paths');
+
+const ROOT = UPLOADS_DIR;
+
+function makeStorage(subdir, exts) {
+  const dir = path.join(ROOT, subdir);
+  fs.mkdirSync(dir, { recursive: true });
+  return multer.diskStorage({
+    destination: (req, file, cb) => cb(null, dir),
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase().slice(0, 6);
+      cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext || ''}`);
+    }
+  });
+}
+
+function makeUpload(subdir, exts) {
+  return multer({
+    storage: makeStorage(subdir, exts),
+    limits: { fileSize: cfg.uploadMaxBytes },
+    fileFilter: (req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      if (exts.includes(ext)) return cb(null, true);
+      cb(new Error(`Formato no permitido. Usa: ${exts.join(', ')}`));
+    }
+  });
+}
+
+module.exports = {
+  puzzleUpload: makeUpload('puzzles', ['.svg', '.png', '.jpg', '.jpeg', '.webp']),
+  proofUpload: makeUpload('proofs', ['.png', '.jpg', '.jpeg', '.webp', '.pdf']),
+  supportUpload: makeUpload('support', ['.png', '.jpg', '.jpeg', '.webp'])
+};

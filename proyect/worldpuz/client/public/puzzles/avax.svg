@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="80%">
+      <stop offset="0%" stop-color="#e84142" stop-opacity="0.35"/>
+      <stop offset="55%" stop-color="#0b1026"/>
+      <stop offset="100%" stop-color="#05070f"/>
+    </radialGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff7a7b"/>
+      <stop offset="100%" stop-color="#e84142"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e84142" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#e84142" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="solG1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9945ff"/><stop offset="100%" stop-color="#14f195"/>
+    </linearGradient>
+    <linearGradient id="solG2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#14f195"/><stop offset="100%" stop-color="#9945ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="146" cy="128" r="52" fill="#e84142" opacity="0.14"/>
+  <circle cx="688" cy="672" r="76" fill="#e84142" opacity="0.12"/>
+  <circle cx="648" cy="120" r="26" fill="#ff7a7b" opacity="0.18"/>
+  <circle cx="400" cy="368" r="330" fill="url(#glow)"/>
+  <circle cx="400" cy="360" r="252" fill="none" stroke="#ff7a7b" stroke-opacity="0.35" stroke-width="3" stroke-dasharray="14 18"/>
+  <circle cx="400" cy="360" r="228" fill="url(#coin)" stroke="rgba(255,255,255,0.35)" stroke-width="7"/>
+  <circle cx="400" cy="360" r="186" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+  <ellipse cx="400" cy="640" rx="190" ry="30" fill="#000" opacity="0.35"/>
+  <g>
+    <path d="M400 228 L532 468 Q544 492 516 492 L284 492 Q256 492 268 468 Z" fill="#fff"/>
+    <polygon points="400,392 472,492 328,492" fill="#e84142"/></g>
+  <text x="762" y="768" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="700" fill="#ffffff" opacity="0.22" letter-spacing="4">AVAX</text>
+</svg>

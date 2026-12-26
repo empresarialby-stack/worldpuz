@@ -1,0 +1,196 @@
+import React, { useEffect, useState } from 'react';
+import { assetUrl } from '../asset';
+import { adminApi, getAdminToken } from './adminApi';
+import { useAdmin } from './AdminApp';
+import { Card, Button, Tabs, Empty, Modal, Field, Loader } from '../components/UI';
+import Icon from '../components/Icons';
+import { usdt, dateTime } from '../format';
+
+// Finanzas: depósitos por verificar, retiros por aprobar y movimientos.
+export default function Finance() {
+  const { toast } = useAdmin();
+  const [tab, setTab] = useState('deposits');
+  const [deposits, setDeposits] = useState(null);
+  const [withdrawals, setWithdrawals] = useState(null);
+  const [txs, setTxs] = useState(null);
+  const [depFilter, setDepFilter] = useState('pending');
+  const [wdrFilter, setWdrFilter] = useState('');
+  const [reject, setReject] = useState(null); // {kind, id}
+  const [rejectNote, setRejectNote] = useState('');
+  const [proofFile, setProofFile] = useState(null);
+
+  const loadDeposits = () => adminApi(`/finance/deposits${depFilter ? `?status=${depFilter}` : ''}`).then(setDeposits).catch(() => setDeposits([]));
+  const loadWithdrawals = () => adminApi(`/finance/withdrawals${wdrFilter ? `?status=${wdrFilter}` : ''}`).then(setWithdrawals).catch(() => setWithdrawals([]));
+  const loadTxs = () => adminApi('/finance/transactions').then(setTxs).catch(() => setTxs([]));
+
+  useEffect(() => { loadDeposits(); loadWithdrawals(); loadTxs(); }, []);
+  useEffect(() => { loadDeposits(); }, [depFilter]);
+  useEffect(() => { loadWithdrawals(); }, [wdrFilter]);
+
+  const act = async (path, okMsg) => {
+    try { await adminApi(path, { method: 'POST' }); toast(okMsg); loadDeposits(); loadWithdrawals(); loadTxs(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+
+  const doReject = async () => {
+    try {
+      await adminApi(`/finance/${reject.kind}/${reject.id}/reject`, { method: 'POST', body: { note: rejectNote } });
+      toast(reject.kind === 'deposits' ? 'Depósito rechazado' : 'Retiro rechazado');
+      setReject(null); setRejectNote('');
+      loadDeposits(); loadWithdrawals();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  return (
+    <>
+      <div className="page-head">
+        <h2>Finanzas</h2>
+        <p>Verifica depósitos, gestiona solicitudes de retiro y consulta todos los movimientos.</p>
+      </div>
+      <Tabs tabs={[
+        { key: 'deposits', label: `Depósitos (${deposits?.length ?? '…'})` },
+        { key: 'withdrawals', label: `Retiros (${withdrawals?.length ?? '…'})` },
+        { key: 'txs', label: 'Movimientos' }
+      ]} active={tab} onChange={setTab} />
+
+      {tab === 'deposits' && (
+        <>
+          <div className="filters">
+            {[['pending', 'Pendientes'], ['approved', 'Aprobados'], ['rejected', 'Rechazados'], ['', 'Todos']].map(([k, l]) => (
+              <button key={k} className={`tab ${depFilter === k ? 'tab-active' : ''}`} onClick={() => setDepFilter(k)}>{l}</button>
+            ))}
+          </div>
+          {!deposits ? <Loader /> : deposits.length === 0 ? <Empty icon="deposit" title="Nada por aquí" /> : (
+            <Card>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>Usuario</th><th>Importe</th><th>Red</th><th>TXID</th><th>Comprobante</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead>
+                  <tbody>
+                    {deposits.map(d => (
+                      <tr key={d.id}>
+                        <td>#{d.id}</td>
+                        <td><b>{d.username}</b> <small>#{d.userId}</small></td>
+                        <td style={{ color: 'var(--green)', fontWeight: 800 }}>{usdt(d.amount)}</td>
+                        <td>{d.network}</td>
+                        <td><small>{d.txid ? d.txid.slice(0, 16) + '…' : '—'}</small></td>
+                        <td>
+                          {d.proofUrl
+                            ? <Button variant="soft" onClick={() => setProofFile(d.proofUrl)}><Icon name="eye" size={13} /> Ver</Button>
+                            : '—'}
+                        </td>
+                        <td><small>{dateTime(d.createdAt)}</small></td>
+                        <td><span className={`badge st-${d.status}`}>{d.status}</span></td>
+                        <td>
+                          {d.status === 'pending' && (
+                            <div className="actions-row">
+                              <Button variant="success" onClick={() => act(`/finance/deposits/${d.id}/approve`, 'Depósito aprobado y acreditado')}>Aprobar</Button>
+                              <Button variant="danger" onClick={() => setReject({ kind: 'deposits', id: d.id })}>Rechazar</Button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </>
+      )}
+
+      {tab === 'withdrawals' && (
+        <>
+          <div className="filters">
+            {[['', 'Todos'], ['pending', 'Pendientes'], ['reviewing', 'En revisión'], ['processing', 'Procesando'], ['completed', 'Completados'], ['rejected', 'Rechazados']].map(([k, l]) => (
+              <button key={k} className={`tab ${wdrFilter === k ? 'tab-active' : ''}`} onClick={() => setWdrFilter(k)}>{l}</button>
+            ))}
+          </div>
+          {!withdrawals ? <Loader /> : withdrawals.length === 0 ? <Empty icon="withdraw" title="Nada por aquí" /> : (
+            <Card>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>Usuario</th><th>Importe</th><th>Comisión</th><th>Neto</th><th>Red</th><th>Dirección</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead>
+                  <tbody>
+                    {withdrawals.map(w => (
+                      <tr key={w.id}>
+                        <td>#{w.id}</td>
+                        <td><b>{w.username}</b> <small>#{w.userId}</small></td>
+                        <td>{usdt(w.amount)}</td>
+                        <td style={{ color: 'var(--orange)' }}>{usdt(w.fee)}</td>
+                        <td style={{ color: 'var(--green)', fontWeight: 800 }}>{usdt(w.net)}</td>
+                        <td>{w.network}</td>
+                        <td><small>{w.address.slice(0, 10)}…{w.address.slice(-6)}</small></td>
+                        <td><small>{dateTime(w.createdAt)}</small></td>
+                        <td><span className={`badge st-${w.status}`}>{w.status}</span></td>
+                        <td>
+                          <div className="actions-row">
+                            {w.status === 'pending' && <Button variant="soft" onClick={() => act(`/finance/withdrawals/${w.id}/review`, 'Marcado en revisión')}>Revisar</Button>}
+                            {['pending', 'reviewing'].includes(w.status) && <Button variant="success" onClick={() => act(`/finance/withdrawals/${w.id}/approve`, 'Retiro aprobado; saldo debitado')}>Aprobar</Button>}
+                            {w.status === 'processing' && <Button variant="primary" onClick={() => act(`/finance/withdrawals/${w.id}/complete`, 'Retiro completado')}>Completar</Button>}
+                            {['pending', 'reviewing'].includes(w.status) && <Button variant="danger" onClick={() => setReject({ kind: 'withdrawals', id: w.id })}>Rechazar</Button>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </>
+      )}
+
+      {tab === 'txs' && (
+        !txs ? <Loader /> : txs.length === 0 ? <Empty icon="history" title="Sin movimientos" /> : (
+          <Card>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>ID</th><th>Usuario</th><th>Tipo</th><th>Importe</th><th>Saldo tras</th><th>Concepto</th><th>Fecha</th></tr></thead>
+                <tbody>
+                  {txs.map(t => (
+                    <tr key={t.id}>
+                      <td>#{t.id}</td>
+                      <td><b>{t.username}</b> <small>#{t.userId}</small></td>
+                      <td><span className="badge st-closed">{t.type}</span></td>
+                      <td className={t.amount >= 0 ? 'tx-amount plus' : 'tx-amount minus'} style={{ fontWeight: 800 }}>{t.amount >= 0 ? '+' : ''}{usdt(t.amount)}</td>
+                      <td>{usdt(t.balanceAfter)}</td>
+                      <td><small>{t.description}</small></td>
+                      <td><small>{dateTime(t.createdAt)}</small></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )
+      )}
+
+      <Modal open={!!reject} onClose={() => setReject(null)} title="Rechazar con motivo">
+        <Field label="MOTIVO (el usuario lo verá)">
+          <textarea className="input" value={rejectNote} onChange={e => setRejectNote(e.target.value)} placeholder="Ej: el TXID no corresponde a la red indicada" />
+        </Field>
+        <Button className="btn-block" variant="danger" onClick={doReject}>Confirmar rechazo</Button>
+      </Modal>
+
+      <Modal open={!!proofFile} onClose={() => setProofFile(null)} title="Comprobante de depósito" wide>
+        {proofFile && <ProofImage url={proofFile} />}
+      </Modal>
+    </>
+  );
+}
+
+// Carga el comprobante con el token administrativo y lo muestra.
+function ProofImage({ url }) {
+  const [src, setSrc] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    let objectUrl = null;
+    fetch(assetUrl(url), { headers: { Authorization: `Bearer ${getAdminToken()}` } })
+      .then(r => { if (!r.ok) throw new Error(); return r.blob(); })
+      .then(b => { objectUrl = URL.createObjectURL(b); if (alive) setSrc(objectUrl); })
+      .catch(() => {});
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [url]);
+  if (!src) return <Loader label="Cargando comprobante…" />;
+  return <img src={src} alt="Comprobante" style={{ width: '100%', borderRadius: 12 }} />;
+}

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0f24" />
+    <meta name="description" content="Worldpuz — Resuelve puzzles de criptomonedas y descubre el universo de Worldpuz" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M14 8h14c0 4 3 7 7 7s7-3 7-7h8v14c-4 0-7 3-7 7s3 7 7 7v8H36c0-4-3-7-7-7s-7 3-7 7H14V36c4 0 7-3 7-7s-3-7-7-7V8z' fill='%237ac943'/%3E%3Ccircle cx='24' cy='20' r='9' fill='%2322e06b'/%3E%3Ccircle cx='42' cy='20' r='9' fill='%23ffb347'/%3E%3Ccircle cx='24' cy='42' r='9' fill='%234aa8ff'/%3E%3Ccircle cx='42' cy='42' r='9' fill='%23ff5f8f'/%3E%3C/svg%3E" />
+    <title>Worldpuz</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // Red de seguridad anti «pantalla en blanco»: si la aplicación no
+      // arranca en 5 segundos, se muestra el error capturado en pantalla.
+      (function () {
+        var ultimoError = '';
+        var consoleTail = [];
+        window.addEventListener('error', function (e) {
+          ultimoError = (e && e.message) ? e.message : 'Error desconocido';
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          ultimoError = (e && e.reason && e.reason.message) ? e.reason.message : 'Error de promesa';
+        });
+        // React en producción reporta fallos de render por console.error:
+        // los retenemos para poder mostrarlos en la red de seguridad.
+        var origErr = console.error;
+        console.error = function () {
+          try {
+            var line = Array.prototype.map.call(arguments, function (a) {
+              return (a && a.stack) ? String(a.stack).split('\n').slice(0, 3).join(' | ') : String(a);
+            }).join(' · ');
+            consoleTail.push(line.slice(0, 300));
+            if (consoleTail.length > 6) consoleTail.shift();
+            if (!ultimoError) ultimoError = line.slice(0, 300);
+          } catch (_) {}
+          origErr.apply(console, arguments);
+        };
+        window.addEventListener('load', function () {
+          setTimeout(function () {
+            var root = document.getElementById('root');
+            if (root && root.children.length > 0) return;
+            var card = document.createElement('div');
+            card.style.cssText = 'font-family:system-ui,sans-serif;max-width:640px;margin:10vh auto;padding:24px;border:1px solid #d33;border-radius:12px;background:#161627;color:#fff';
+            var h = document.createElement('h2');
+            h.textContent = 'La aplicación no pudo arrancar';
+            h.style.cssText = 'margin:0 0 10px;color:#ff8f8f';
+            var p = document.createElement('p');
+            p.textContent = 'Detalle técnico (compártelo si pides soporte):';
+            p.style.cssText = 'margin:0 0 10px;opacity:.85';
+            var pre = document.createElement('pre');
+            pre.textContent = ultimoError || '(sin error capturado: posible caché antigua o bloqueo de red). Prueba recarga forzada Ctrl+F5.';
+            if (consoleTail.length) {
+              var more = document.createElement('div');
+              more.style.cssText = 'margin-top:10px;font-size:11.5px;color:#9fb0d8;white-space:pre-wrap';
+              more.textContent = 'Registro: ' + consoleTail.slice(-4).join('\n');
+              card.appendChild(more);
+            }
+            pre.style.cssText = 'white-space:pre-wrap;background:#0a0f24;padding:12px;border-radius:8px;font-size:13px';
+            var tip = document.createElement('p');
+            tip.textContent = 'Sugerencia: recarga forzada (Ctrl+F5). Si usas este frontend con backend aparte, revisa que la URL del API sea correcta.';
+            tip.style.cssText = 'margin:12px 0 0;opacity:.7';
+            card.appendChild(h); card.appendChild(p); card.appendChild(pre); card.appendChild(tip);
+            document.body.appendChild(card);
+          }, 5000);
+        });
+      })();
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

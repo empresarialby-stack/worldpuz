@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="80%">
+      <stop offset="0%" stop-color="#0033ad" stop-opacity="0.35"/>
+      <stop offset="55%" stop-color="#0b1026"/>
+      <stop offset="100%" stop-color="#05070f"/>
+    </radialGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3468d1"/>
+      <stop offset="100%" stop-color="#0033ad"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0033ad" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#0033ad" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="solG1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9945ff"/><stop offset="100%" stop-color="#14f195"/>
+    </linearGradient>
+    <linearGradient id="solG2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#14f195"/><stop offset="100%" stop-color="#9945ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="146" cy="128" r="52" fill="#0033ad" opacity="0.14"/>
+  <circle cx="688" cy="672" r="76" fill="#0033ad" opacity="0.12"/>
+  <circle cx="648" cy="120" r="26" fill="#3468d1" opacity="0.18"/>
+  <circle cx="400" cy="368" r="330" fill="url(#glow)"/>
+  <circle cx="400" cy="360" r="252" fill="none" stroke="#3468d1" stroke-opacity="0.35" stroke-width="3" stroke-dasharray="14 18"/>
+  <circle cx="400" cy="360" r="228" fill="url(#coin)" stroke="rgba(255,255,255,0.35)" stroke-width="7"/>
+  <circle cx="400" cy="360" r="186" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+  <ellipse cx="400" cy="640" rx="190" ry="30" fill="#000" opacity="0.35"/>
+  <g>
+    <g fill="#fff">
+      <circle cx="400" cy="350" r="34"/>
+      <circle cx="492" cy="350" r="21"/><circle cx="446" cy="432.8" r="21"/><circle cx="354" cy="432.8" r="21"/><circle cx="308" cy="350" r="21"/><circle cx="354" cy="267.2" r="21"/><circle cx="446" cy="267.2" r="21"/>
+      <circle cx="558" cy="397.4" r="11"/><circle cx="510.6" cy="460.6" r="11"/><circle cx="447.4" cy="508" r="11"/><circle cx="352.6" cy="508" r="11"/><circle cx="289.4" cy="460.6" r="11"/><circle cx="242" cy="397.4" r="11"/><circle cx="242" cy="302.6" r="11"/><circle cx="289.4" cy="239.4" r="11"/><circle cx="352.6" cy="192" r="11"/><circle cx="447.4" cy="192" r="11"/><circle cx="510.6" cy="239.4" r="11"/><circle cx="558" cy="302.6" r="11"/>
+    </g></g>
+  <text x="762" y="768" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="700" fill="#ffffff" opacity="0.22" letter-spacing="4">ADA</text>
+</svg>
