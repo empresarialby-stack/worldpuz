@@ -53,7 +53,7 @@ export default function PlansAdmin() {
     <>
       <div className="page-head">
         <h2>Planes de membresía</h2>
-        <p>Crea, cambia o quita planes. Los cambios de premio también afectan a quien ya tiene el plan.</p>
+        <p>Crea, cambia o quita planes. Quien ya compró un plan conserva sus condiciones hasta que venza. «Devuelve» cuenta los pagos diarios, los puzzles y las tiradas extra de ruleta.</p>
       </div>
       {plans?.some(p => p.returns.pct > 100) && (
         <div className="warn" role="alert">

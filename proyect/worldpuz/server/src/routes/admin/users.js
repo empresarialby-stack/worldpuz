@@ -1,12 +1,11 @@
 const express = require('express');
 const db = require('../../db');
-const { adminAuth } = require('../../middleware');
+const { allow } = require('../../middleware');
 const { n2u, u2n, badRequest } = require('../../lib/util');
 const { credit, debit } = require('../../lib/ledger');
 const { notify, audit } = require('../../lib/activity');
 
 const router = express.Router();
-router.use(adminAuth);
 
 async function userRow(u) {
   const w = await db.get('SELECT * FROM wallets WHERE user_id = ?', [u.id]);
@@ -79,7 +78,7 @@ router.post('/:id/reactivate', async (req, res) => {
 });
 
 // Ajuste manual de saldo (siempre registrado en el libro mayor).
-router.post('/:id/adjust', async (req, res) => {
+router.post('/:id/adjust', allow('balances'), async (req, res) => {
   const amount = Number(req.body?.amount);
   const reason = String(req.body?.reason || '').trim();
   if (!Number.isFinite(amount) || amount === 0) throw badRequest('Cantidad de ajuste inválida');

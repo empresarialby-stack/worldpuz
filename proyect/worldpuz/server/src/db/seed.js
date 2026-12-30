@@ -109,7 +109,7 @@ async function seed() {
   const adminExists = await db.get('SELECT id FROM admin_users WHERE lower(username) = lower(?)', [cfg.adminUsername]);
   if (!adminExists) {
     await db.run('INSERT INTO admin_users (username, password_hash, role) VALUES (?, ?, ?)',
-      [cfg.adminUsername, bcrypt.hashSync(cfg.adminPassword, 10), 'admin']);
+      [cfg.adminUsername, bcrypt.hashSync(cfg.adminPassword, 10), 'owner']);
     console.log(`[worldpuz] Administrador creado → usuario: ${cfg.adminUsername}`);
   }
 

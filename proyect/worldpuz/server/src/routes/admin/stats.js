@@ -1,11 +1,9 @@
 const express = require('express');
 const db = require('../../db');
-const { adminAuth } = require('../../middleware');
 const { u2n, dayKey } = require('../../lib/util');
 const { getSetting, getNumber } = require('../../lib/settings');
 
 const router = express.Router();
-router.use(adminAuth);
 
 router.get('/overview', async (req, res) => {
   const q = (sql, p = []) => db.get(sql, p);

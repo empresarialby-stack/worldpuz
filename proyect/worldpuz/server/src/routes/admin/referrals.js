@@ -1,17 +1,16 @@
 const express = require('express');
 const db = require('../../db');
-const { adminAuth } = require('../../middleware');
 const { u2n, badRequest } = require('../../lib/util');
 const { getSetting, getNumber } = require('../../lib/settings');
 const { releaseBonus } = require('../../lib/referrals');
 const { audit } = require('../../lib/activity');
 
 const router = express.Router();
-router.use(adminAuth);
 
 router.get('/', async (req, res) => {
   const relations = await db.all(`
-    SELECT re.id, re.ip_match, re.created_at,
+    SELECT re.id, re.ip_match, re.created_at, re.validated_at,
+           (SELECT COUNT(DISTINCT day_key) FROM game_results g WHERE g.user_id = re.referee_id) AS days,
            r.username AS referrer, r.id AS referrerId,
            f.username AS referee, f.id AS refereeId, f.status AS refereeStatus,
            EXISTS (SELECT 1 FROM user_plans up WHERE up.user_id = f.id AND up.status = 'active') AS hasPlan
@@ -30,11 +29,12 @@ router.get('/', async (req, res) => {
       registrationBonus: await getNumber('bonus_registration_coins'),
       registrationRelease: await getSetting('bonus_registration_release'),
       firstPlanPct: await getNumber('bonus_first_plan_pct'),
-      commissionPct: await getNumber('commission_puzzle_pct')
+      commissionPct: await getNumber('commission_puzzle_pct'),
+      validDays: await getNumber('referral_valid_days')
     },
     relations: relations.map(r => ({
       id: r.id, referrer: r.referrer, referee: r.referee,
-      hasPlan: !!r.hasplan, ipMatch: !!r.ip_match, createdAt: r.created_at,
+      hasPlan: !!r.hasplan, days: Number(r.days), valid: !!r.validated_at, ipMatch: !!r.ip_match, createdAt: r.created_at,
       fraudFlag: !!r.ip_match
     })),
     bonuses: bonuses.map(b => ({

@@ -1,12 +1,10 @@
 const express = require('express');
 const db = require('../../db');
-const { adminAuth } = require('../../middleware');
 const { puzzleUpload } = require('../../middleware/uploads');
 const { u2n, badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
 
 const router = express.Router();
-router.use(adminAuth);
 
 // ---- Biblioteca de puzzles (sin niveles: todos los puzzles activos salen al azar) ----
 router.get('/puzzles', async (req, res) => {

@@ -1,14 +1,12 @@
 const express = require('express');
 const path = require('path');
 const db = require('../../db');
-const { adminAuth } = require('../../middleware');
 const { n2u, u2n, badRequest } = require('../../lib/util');
 const { credit, debit, lockUser } = require('../../lib/ledger');
 const { notify, audit, logActivity } = require('../../lib/activity');
 const { PROOF_DIR, sendProof } = require('../../lib/deposits');
 
 const router = express.Router();
-router.use(adminAuth);
 const NOW = () => new Date().toISOString();
 
 // ---- Depósitos ----

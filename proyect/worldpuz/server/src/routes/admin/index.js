@@ -3,23 +3,24 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../../db');
 const cfg = require('../../config');
-const { adminAuth, rateLimit } = require('../../middleware');
+const { adminAuth, allow, ownerOnly, rateLimit } = require('../../middleware');
 const { badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
 
 const router = express.Router();
 
+const signAdmin = (id, version) => jwt.sign({ sub: id, role: 'admin', v: version }, cfg.jwtSecret, { expiresIn: '12h' });
+
 router.post('/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 20 }), async (req, res) => {
   const { username, password } = req.body || {};
   if (!username || !password) throw badRequest('Usuario y contraseña obligatorios');
   const admin = await db.get('SELECT * FROM admin_users WHERE lower(username) = lower(?)', [String(username).trim()]);
-  if (!admin || !bcrypt.compareSync(String(password), admin.password_hash)) {
+  if (!admin || !admin.active || !bcrypt.compareSync(String(password), admin.password_hash)) {
     throw badRequest('Credenciales administrativas incorrectas');
   }
   await audit(admin.id, admin.username, 'login', 'session', admin.id, 'Inicio de sesión administrativo');
-  const token = jwt.sign({ sub: admin.id, role: 'admin' }, cfg.jwtSecret, { expiresIn: '12h' });
   res.json({
-    token, admin: { id: admin.id, username: admin.username, role: admin.role },
+    token: signAdmin(admin.id, admin.token_version), admin: { id: admin.id, username: admin.username, role: admin.role },
     defaultPassword: password === cfg.defaultAdminPassword
   });
 });
@@ -31,23 +32,30 @@ router.post('/password', adminAuth, rateLimit({ max: 10 }), async (req, res) => 
   if (!bcrypt.compareSync(String(current || ''), admin.password_hash)) throw badRequest('La contraseña actual no es correcta');
   if (String(next || '').length < 10) throw badRequest('La nueva contraseña debe tener al menos 10 caracteres');
   if (next === cfg.defaultAdminPassword) throw badRequest('Esa contraseña es pública. Elige otra');
-  await db.run('UPDATE admin_users SET password_hash = ? WHERE id = ?', [bcrypt.hashSync(String(next), 10), req.adminId]);
+  // Cierra las demás sesiones de esta cuenta y devuelve una nueva para la actual.
+  const saved = await db.get('UPDATE admin_users SET password_hash = ?, token_version = token_version + 1 WHERE id = ? RETURNING token_version', [bcrypt.hashSync(String(next), 10), req.adminId]);
   await audit(req.adminId, req.adminName, 'change_password', 'admin', req.adminId, '');
-  res.json({ ok: true });
+  res.json({ ok: true, token: signAdmin(req.adminId, saved.token_version) });
 });
 
-router.use('/users', require('./users'));
-router.use('/plans', require('./plans'));
-router.use('/library', require('./library'));
-router.use('/finance', require('./finance'));
-router.use('/referrals', require('./referrals'));
-router.use('/roulette', require('./roulette'));
-router.use('/stats', require('./stats'));
-router.use('/settings', adminAuth, require('./settings'));
-router.use('/tickets', require('./tickets'));
+// Quién soy y qué puedo hacer.
+router.get('/me', adminAuth, (req, res) => res.json(req.admin));
+
+// Cada sección exige su permiso. Las rutas de dentro pueden pedir otro más.
+router.use('/team', adminAuth, ownerOnly, require('./team'));
+router.use('/users', adminAuth, allow('users'), require('./users'));
+router.use('/plans', adminAuth, allow('plans', 'settings'), require('./plans')); // settings solo lee
+router.use('/library', adminAuth, allow('library'), require('./library'));
+router.use('/finance', adminAuth, allow('finance'), require('./finance'));
+router.use('/referrals', adminAuth, allow('referrals'), require('./referrals'));
+router.use('/roulette', adminAuth, allow('roulette'), require('./roulette'));
+router.use('/stats', adminAuth, allow('stats'), require('./stats'));
+router.use('/tickets', adminAuth, allow('tickets'), require('./tickets'));
+router.use('/settings/announcements', adminAuth, allow('community'), require('./announcements'));
+router.use('/settings', adminAuth, allow('settings'), require('./settings'));
 
 // Registro de auditoría consultable.
-router.get('/audit-logs', adminAuth, async (req, res) => {
+router.get('/audit-logs', adminAuth, allow('audit'), async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 100, 300);
   const rows = await db.all('SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?', [limit]);
   res.json(rows.map(r => ({

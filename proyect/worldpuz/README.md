@@ -6,9 +6,9 @@ referidos, ranking en tiempo real, cambio de CPZ a USDT y panel de administraci�
 Frontend en **React 18 + Vite**, API en **Node.js + Express**, base de datos **PostgreSQL**
 (funciona con Supabase).
 
-> **Antes de aceptar dinero real.** Los planes que vienen de ejemplo devuelven cerca del 120 % de su
-> precio en 30 días y el proyecto no define de dónde sale ese dinero. Hace falta un modelo económico
-> con ingresos propios y una revisión legal. Los depósitos y retiros se revisan a mano: la aplicación
+> **Antes de aceptar dinero real.** Los planes devuelven cerca del 80 % de su precio en 30 días, pero
+> los puzzles gratis, la ruleta y los referidos también pagan y el proyecto no define de dónde sale ese
+> dinero. Hace falta un modelo económico con ingresos propios y una revisión legal. Los depósitos y retiros se revisan a mano: la aplicación
 > no mueve fondos en ninguna blockchain.
 
 La lista de novedades de esta versión está en [CAMBIOS.md](CAMBIOS.md) y las guías de publicación en
@@ -89,7 +89,7 @@ worldpuz/
 npm run smoke -- http://localhost:4000
 ```
 
-Recorre 92 comprobaciones contra un servidor en marcha. **Usa una base de datos de pruebas**: crea
+Recorre 109 comprobaciones contra un servidor en marcha. **Usa una base de datos de pruebas**: crea
 usuarios y cambia ajustes. Necesita la contraseña de administrador en `ADMIN_PASSWORD` si no es la de ejemplo.
 
 ## Ilustraciones

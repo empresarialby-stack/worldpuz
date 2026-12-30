@@ -4,7 +4,7 @@ const { auth } = require('../middleware');
 const { u2n, badRequest, dayKey } = require('../lib/util');
 const { getNumber } = require('../lib/settings');
 const { debit, lockUser } = require('../lib/ledger');
-const { activePlan } = require('../lib/plans');
+const { activePlan, planReturn, returnContext } = require('../lib/plans');
 const { getUserFull, getWallet } = require('../lib/users');
 const { onFirstPlan } = require('../lib/referrals');
 const { logActivity, notify } = require('../lib/activity');
@@ -14,10 +14,12 @@ const router = express.Router();
 
 router.get('/', async (req, res) => {
   const rows = await db.all('SELECT * FROM plans WHERE active = 1 AND archived = 0 ORDER BY level');
+  const ctx = await returnContext();
   res.json(rows.map(p => ({
     id: p.id, level: p.level, name: p.name, price: u2n(p.price_usdt),
     dailyCoins: u2n(p.daily_coins), rewardCoins: u2n(p.reward_coins),
-    puzzlesPerDay: p.puzzles_per_day, durationDays: p.duration_days
+    puzzlesPerDay: p.puzzles_per_day, durationDays: p.duration_days,
+    returns: planReturn(p, ctx), extraSpins: ctx.extraSpins
   })));
 });
 
@@ -39,8 +41,10 @@ router.post('/:id/purchase', auth, async (req, res) => {
     await debit(req.userId, 'plan_purchase', Number(plan.price_usdt), { refType: 'plan', refId: plan.id, description: `Plan ${plan.name} (nivel ${plan.level})` });
     const now = new Date();
     const expires = new Date(now.getTime() + plan.duration_days * 86400000).toISOString();
-    await db.run(`INSERT INTO user_plans (user_id, plan_id, started_at, expires_at, last_accrual_day, status) VALUES (?, ?, ?, ?, ?, 'active')`,
-      [req.userId, plan.id, now.toISOString(), expires, dayKey(await getNumber('daily_reset_hour_utc'))]);
+    await db.run(`INSERT INTO user_plans (user_id, plan_id, started_at, expires_at, last_accrual_day, status, puzzles_per_day, reward_coins, daily_coins)
+                  VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+      [req.userId, plan.id, now.toISOString(), expires, dayKey(await getNumber('daily_reset_hour_utc')),
+        plan.puzzles_per_day, plan.reward_coins, plan.daily_coins]);
     if (isFirst) await onFirstPlan(req.userId, plan);
     return { user, plan, expires, replaced: current ? current.name : null };
   });

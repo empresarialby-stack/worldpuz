@@ -15,16 +15,10 @@ const stateJson = (s) => ({
   reward: u2n(s.rewardU), bonus: u2n(s.bonusU)
 });
 
-// Galería de puzzles activos y estado de hoy.
-router.get('/puzzles', async (req, res) => {
-  const rows = await db.all('SELECT * FROM puzzles WHERE active = 1 ORDER BY id');
-  res.json({
-    ...stateJson(await game.dailyState(req.userId)),
-    grid: 3,
-    piecesToDrag: 3,
-    timeSeconds: await getNumber('puzzle_time_seconds'),
-    puzzles: rows.map(p => ({ id: p.id, name: p.name, symbol: p.coin, image: p.image_path }))
-  });
+// El puzzle que toca, los hechos hoy y cuánto falta para los siguientes.
+router.get('/today', async (req, res) => {
+  const { state, ...rest } = await game.today(req.userId);
+  res.json({ ...stateJson(state), ...rest, piecesToDrag: 3, timeSeconds: await getNumber('puzzle_time_seconds') });
 });
 
 router.get('/status', async (req, res) => {
@@ -35,7 +29,7 @@ router.get('/status', async (req, res) => {
 });
 
 router.post('/start', async (req, res) => {
-  res.json({ session: await game.startSession(req.userId, Number(req.body?.puzzleId) || undefined) });
+  res.json({ session: await game.startSession(req.userId) });
 });
 
 router.post('/finish', async (req, res) => {

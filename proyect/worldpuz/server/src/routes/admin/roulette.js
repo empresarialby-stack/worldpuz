@@ -1,13 +1,11 @@
 const express = require('express');
 const db = require('../../db');
-const { adminAuth } = require('../../middleware');
 const { n2u, u2n, badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
 
 // Premios de la ruleta. La probabilidad de cada uno es su peso entre la suma de
 // los pesos activos.
 const router = express.Router();
-router.use(adminAuth);
 
 router.get('/', async (req, res) => {
   const prizes = await db.all('SELECT * FROM roulette_prizes ORDER BY id');

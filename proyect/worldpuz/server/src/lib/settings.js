@@ -29,6 +29,8 @@ const DEFAULTS = {
   bonus_registration_release: 'on_first_plan', // immediate | on_first_plan
   bonus_first_plan_pct: '5',
   commission_puzzle_pct: '10',
+  referral_valid_days: '3', // días con algún puzzle resuelto para que el invitado cuente
+  referral_valid_spins: '1',
   // Sin direcciones: los depósitos se activan cuando el administrador pone las suyas.
   deposit_networks: JSON.stringify([
     { key: 'TRC20', name: 'Tron (TRC-20)', address: '', feeNote: '≈ 1 USDT' },
@@ -53,7 +55,8 @@ const NUMERIC = {
   daily_reset_hour_utc: [0, 23], free_daily_puzzles: [0, 1000],
   free_puzzle_reward_coins: [0, 1e6], puzzle_bonus_coins: [0, 1e6],
   puzzle_time_seconds: [10, 3600], min_game_seconds: [0, 60], game_time_grace_seconds: [0, 60],
-  bonus_registration_coins: [0, 1e6], bonus_first_plan_pct: [0, 100], commission_puzzle_pct: [0, 100]
+  bonus_registration_coins: [0, 1e6], bonus_first_plan_pct: [0, 100], commission_puzzle_pct: [0, 100],
+  referral_valid_days: [1, 365], referral_valid_spins: [0, 100]
 };
 
 async function getSetting(key, fallback = undefined) {

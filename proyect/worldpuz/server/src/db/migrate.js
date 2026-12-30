@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const db = require('./index');
 const cfg = require('../config');
 const { getSetting, setSetting } = require('../lib/settings');
+const { returnContext, amountsFor } = require('../lib/plans');
 const { isPlaceholder, parseList } = require('../lib/deposits');
 
 // Migraciones de datos que se ejecutan una sola vez (o son inofensivas si se repiten).
@@ -84,12 +85,43 @@ async function clearExampleAddresses() {
   await setSetting('deposit_networks', JSON.stringify(list.map(n => (isPlaceholder(n.address) ? { ...n, address: '' } : n))));
 }
 
+// La cuenta de administrador más antigua es la principal: tiene todo y no se puede quitar.
+async function ensureOwner() {
+  await db.run(`UPDATE admin_users SET role = 'owner'
+    WHERE id = (SELECT MIN(id) FROM admin_users) AND NOT EXISTS (SELECT 1 FROM admin_users WHERE role = 'owner')`);
+}
+
+// Las compras anteriores guardan las condiciones con las que se hicieron.
+async function snapshotPlans() {
+  await db.run(`UPDATE user_plans up SET puzzles_per_day = p.puzzles_per_day, reward_coins = p.reward_coins, daily_coins = p.daily_coins
+    FROM plans p WHERE p.id = up.plan_id AND up.daily_coins IS NULL`);
+}
+
+// Ajuste pedido por Robert: cada plan devuelve el 80 % de su precio, contando los pagos
+// diarios, los puzzles y las tiradas extra. Una sola vez; después manda el panel.
+const PLAN_RETURN_PCT = 80;
+async function adjustPlans() {
+  const first = await db.run("INSERT INTO settings (key, value) VALUES ('plans_return_v1', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+  if (!first.changes) return;
+  const ctx = await returnContext();
+  const plans = await db.all('SELECT * FROM plans WHERE archived = 0 ORDER BY level');
+  for (const p of plans) {
+    const { rewardU, dailyU } = amountsFor(p, ctx, PLAN_RETURN_PCT);
+    await db.run('UPDATE plans SET reward_coins = ?, daily_coins = ? WHERE id = ?', [rewardU, dailyU, p.id]);
+  }
+  const { c } = await db.get("SELECT COUNT(*) AS c FROM user_plans WHERE status = 'active'");
+  await db.run("INSERT INTO audit_logs (admin_name, action, entity, details) VALUES ('sistema', 'adjust_plans', 'plan', ?)",
+    [`${plans.length} planes ajustados al ${PLAN_RETURN_PCT} %. Compras activas que conservan sus condiciones: ${c}`]);
+}
+
 async function migrate() {
   await migrateCoins();
+  await snapshotPlans();
   await enforceSinglePlan();
   await ensureJwtSecret();
   await resetForLaunch();
   await clearExampleAddresses();
+  await ensureOwner();
 }
 
-module.exports = { migrate };
+module.exports = { migrate, adjustPlans };

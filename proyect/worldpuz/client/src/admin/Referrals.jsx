@@ -71,12 +71,13 @@ export default function Referrals() {
         {data.relations.length === 0 ? <Empty icon="users" title="Sin referidos registrados" /> : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Invitador</th><th>Invitado</th><th>Con plan</th><th>Fecha</th><th>Alerta antifraude</th></tr></thead>
+              <thead><tr><th>Invitador</th><th>Invitado</th><th>Válido</th><th>Con plan</th><th>Fecha</th><th>Alerta antifraude</th></tr></thead>
               <tbody>
                 {data.relations.map(r => (
                   <tr key={r.id}>
                     <td><b>{r.referrer}</b></td>
                     <td>{r.referee}</td>
+                    <td><span className={`badge ${r.valid ? 'st-active' : ''}`}>{r.valid ? 'Sí' : `${Math.min(r.days, data.config.validDays)} de ${data.config.validDays} días`}</span></td>
                     <td>{r.hasPlan ? <span className="badge st-active">Sí</span> : <span className="badge st-closed">No</span>}</td>
                     <td><small>{dateTime(r.createdAt)}</small></td>
                     <td>{r.fraudFlag

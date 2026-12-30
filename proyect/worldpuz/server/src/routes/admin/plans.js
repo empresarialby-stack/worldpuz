@@ -1,15 +1,13 @@
 const express = require('express');
 const db = require('../../db');
-const { adminAuth } = require('../../middleware');
+const { allow } = require('../../middleware');
 const { n2u, u2n, badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
-const { getNumber } = require('../../lib/settings');
-const { planReturn } = require('../../lib/plans');
+const { planReturn, returnContext } = require('../../lib/plans');
 
 const router = express.Router();
-router.use(adminAuth);
 
-async function planJson(p, coinValue) {
+async function planJson(p, ctx) {
   const users = await db.get("SELECT COUNT(*) AS c FROM user_plans WHERE plan_id = ? AND status = 'active'", [p.id]);
   return {
     id: p.id, level: p.level, name: p.name,
@@ -17,14 +15,14 @@ async function planJson(p, coinValue) {
     puzzlesPerDay: p.puzzles_per_day, durationDays: p.duration_days,
     active: !!p.active,
     activeUsers: Number(users.c),
-    returns: planReturn(p, coinValue)
+    returns: planReturn(p, ctx)
   };
 }
 
 router.get('/', async (req, res) => {
   const rows = await db.all('SELECT * FROM plans WHERE archived = 0 ORDER BY level');
-  const value = await getNumber('coin_value_usdt');
-  res.json(await Promise.all(rows.map(p => planJson(p, value))));
+  const ctx = await returnContext();
+  res.json(await Promise.all(rows.map(p => planJson(p, ctx))));
 });
 
 function readPlanBody(body) {
@@ -49,7 +47,7 @@ async function assertFreeLevel(level, ownId) {
   if (await db.get('SELECT id FROM plans WHERE level = ? AND archived = 0 AND id <> ?', [level, ownId])) throw badRequest('Ya existe un plan con ese nivel');
 }
 
-router.post('/', async (req, res) => {
+router.post('/', allow('plans'), async (req, res) => {
   const p = readPlanBody(req.body || {});
   await assertFreeLevel(p.level, 0);
   const info = await db.run(`INSERT INTO plans (id, level, name, price_usdt, daily_profit_usdt, reward_per_puzzle_usdt, daily_coins, reward_coins, puzzles_per_day, duration_days)
@@ -59,7 +57,7 @@ router.post('/', async (req, res) => {
   res.json({ ok: true });
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', allow('plans'), async (req, res) => {
   const existing = await db.get('SELECT * FROM plans WHERE id = ? AND archived = 0', [req.params.id]);
   if (!existing) return res.status(404).json({ error: 'Plan no encontrado' });
   const p = readPlanBody({ ...req.body, level: req.body.level ?? existing.level });
@@ -70,7 +68,7 @@ router.put('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-router.post('/:id/toggle', async (req, res) => {
+router.post('/:id/toggle', allow('plans'), async (req, res) => {
   const existing = await db.get('SELECT * FROM plans WHERE id = ? AND archived = 0', [req.params.id]);
   if (!existing) return res.status(404).json({ error: 'Plan no encontrado' });
   await db.run('UPDATE plans SET active = ? WHERE id = ?', [existing.active ? 0 : 1, existing.id]);
@@ -80,7 +78,7 @@ router.post('/:id/toggle', async (req, res) => {
 
 // Quitar un plan: deja de venderse y sale del panel. Quien ya lo compró lo
 // conserva hasta que venza, por eso la fila se archiva si alguien lo tuvo.
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', allow('plans'), async (req, res) => {
   const p = await db.get('SELECT id, name FROM plans WHERE id = ? AND archived = 0', [req.params.id]);
   if (!p) return res.status(404).json({ error: 'Plan no encontrado' });
   if (await db.get('SELECT 1 AS x FROM user_plans WHERE plan_id = ? LIMIT 1', [p.id])) {

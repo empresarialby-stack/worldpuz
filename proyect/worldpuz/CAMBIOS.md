@@ -3,7 +3,30 @@
 30 de diciembre de 2026
 
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
-![Planes, ruleta, referidos y cambio de monedas](docs/screenshots/movil-2.jpg)
+![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
+
+## Puzzles al azar, invitados válidos, equipo y planes (30 de diciembre)
+
+### Jugar
+- Ya no se ve la lista completa. A cada usuario le tocan puzzles al azar, distintos cada día. Recargar la página no cambia el que toca, y no se repite ninguno hasta hacerlos todos.
+- Al terminar los del día salen los puzzles hechos hoy, con su premio, y una cuenta atrás hasta los próximos.
+
+### Un giro gratis por invitado válido
+- Un invitado es válido cuando resuelve puzzles en 3 días distintos. Quien lo invitó recibe un giro gratis y un aviso.
+- Los giros gratis no caducan y se gastan después de las tiradas del día.
+- En Referidos se ve cuántos días lleva cada invitado. Los días y los giros se cambian en **Ajustes, Moneda y premios**.
+
+### Equipo de administración
+- En **Administración, Equipo** la cuenta principal crea cuentas de administrador y moderador y elige qué puede hacer cada una, entre 12 permisos.
+- Cada cuenta ve solo sus apartados, y el servidor comprueba el permiso en cada petición. Un cambio de permisos vale al momento.
+- Se puede desactivar, quitar o cambiar la contraseña de una cuenta. Sus sesiones abiertas se cierran.
+- La cuenta principal es la de administrador más antigua. No se puede quitar ni limitar.
+
+### Planes
+- Los planes que siguen en el panel devuelven el 80 % de su precio, contando los pagos diarios, los puzzles y las tiradas extra de ruleta (a su premio medio). El ajuste se hace una sola vez; después mandan los cambios del panel. Los planes quitados no vuelven.
+- Cada plan muestra su precio y el total que devuelve.
+- Quien ya compró un plan conserva sus condiciones hasta que venza. También si se edita el plan más adelante.
+- Se quitaron las frases finales de Inicio y Planes sobre premios y ganancias.
 
 ## Depósitos y notificaciones (30 de diciembre)
 

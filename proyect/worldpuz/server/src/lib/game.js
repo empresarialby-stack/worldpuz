@@ -1,10 +1,10 @@
 const db = require('../db');
-const { n2u, u2n, dayKey, token: mkToken, shuffle, badRequest } = require('./util');
+const { n2u, u2n, dayKey, nextDayStart, token: mkToken, shuffle, badRequest } = require('./util');
 const { getNumber } = require('./settings');
 const { credit, lockUser } = require('./ledger');
 const { activePlan } = require('./plans');
 const { logActivity, notify } = require('./activity');
-const { onPuzzleReward } = require('./referrals');
+const { onPuzzleReward, onPuzzleDay } = require('./referrals');
 const { computeRanking } = require('./ranking');
 const { broadcast } = require('../ws');
 
@@ -37,21 +37,37 @@ async function dailyState(userId) {
 function limitError(state) {
   return badRequest(state.plan
     ? 'Has completado todos los puzzles de tu plan por hoy'
-    : 'Has completado tus puzzles gratuitos de hoy. Con un plan tendrás más', 'DAILY_LIMIT');
+    : 'Has completado tus puzzles gratuitos de hoy', 'DAILY_LIMIT');
 }
 
-async function startSession(userId, requestedPuzzleId) {
-  let puzzle;
-  if (requestedPuzzleId) {
-    puzzle = await db.get('SELECT * FROM puzzles WHERE id = ? AND active = 1', [requestedPuzzleId]);
-    if (!puzzle) throw badRequest('El puzzle no está disponible', 'PUZZLE_INACTIVE');
-  } else {
-    puzzle = await db.get('SELECT * FROM puzzles WHERE active = 1 ORDER BY random() LIMIT 1');
-    if (!puzzle) throw badRequest('La biblioteca de puzzles está vacía. Vuelve más tarde.', 'NO_PUZZLES');
-  }
+// El puzzle que toca ahora. El orden es al azar pero fijo para cada usuario y día, así
+// que recargar la página no sirve para elegir. No se repite ninguno hasta hacerlos todos.
+async function nextPuzzle(userId, day) {
+  return db.get(`SELECT p.* FROM puzzles p WHERE p.active = 1
+    ORDER BY (SELECT COUNT(*) FROM game_results r WHERE r.user_id = ? AND r.day_key = ? AND r.puzzle_id = p.id),
+             md5(? || p.id::text) LIMIT 1`, [userId, day, `${userId}:${day}:`]);
+}
 
+// Todo lo que enseña la pantalla de Jugar.
+async function today(userId) {
+  const state = await dailyState(userId);
+  const next = await nextPuzzle(userId, state.dayKey);
+  const done = await db.all(`SELECT r.id, r.reward_coins, r.claim_status, p.name, p.image_path FROM game_results r
+    JOIN puzzles p ON p.id = r.puzzle_id WHERE r.user_id = ? AND r.day_key = ? ORDER BY r.id`, [userId, state.dayKey]);
+  return {
+    state,
+    puzzle: next && state.remaining > 0 ? { id: next.id, name: next.name, image: next.image_path } : null,
+    empty: !next,
+    done: done.map(r => ({ id: r.id, name: r.name, image: r.image_path, coins: u2n(r.reward_coins), claimed: r.claim_status === 'claimed' })),
+    resetsInMs: nextDayStart(await getNumber('daily_reset_hour_utc')) - Date.now()
+  };
+}
+
+async function startSession(userId) {
   const state = await dailyState(userId);
   if (state.remaining <= 0) throw limitError(state);
+  const puzzle = await nextPuzzle(userId, state.dayKey);
+  if (!puzzle) throw badRequest('La biblioteca de puzzles está vacía. Vuelve más tarde.', 'NO_PUZZLES');
 
   // Solo una partida abierta por usuario: empezar otra cierra la anterior.
   await db.run("UPDATE game_sessions SET status = 'expired' WHERE user_id = ? AND status = 'active'", [userId]);
@@ -120,6 +136,7 @@ async function finishSession(userId, { sessionId, token, placements, timedOut })
       INSERT INTO game_results (session_id, user_id, puzzle_id, duration_ms, reward_usdt, total_usdt, reward_coins, claim_status, day_key)
       VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?) RETURNING id`,
       [s.id, userId, s.puzzle_id, elapsedMs, totalU, needsAd ? 'pending' : 'claimed', state.dayKey]);
+    await onPuzzleDay(userId);
     if (!needsAd && totalU > 0) await payPuzzle(userId, r.lastInsertRowid, puzzle.name, totalU);
     return { user, puzzle, state, totalU, needsAd, resultId: r.lastInsertRowid, elapsedMs };
   });
@@ -151,4 +168,4 @@ async function afterPayout(userId, title, body) {
   broadcast('ranking', await computeRanking(10));
 }
 
-module.exports = { dailyState, startSession, finishSession, payPuzzle, afterPayout };
+module.exports = { dailyState, today, startSession, finishSession, payPuzzle, afterPayout };

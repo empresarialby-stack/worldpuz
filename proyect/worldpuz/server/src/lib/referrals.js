@@ -44,6 +44,22 @@ async function onPuzzleReward(refereeId, totalU) {
   if (amountU > 0) await creditBonus(referrer.id, refereeId, 'commission', amountU, 'Comisión por puzzle de un invitado');
 }
 
+// Un invitado es válido cuando ha resuelto puzzles en varios días distintos. Una sola
+// vez por invitado, da giros de ruleta a quien lo invitó. Usar dentro de db.tx().
+async function onPuzzleDay(refereeId) {
+  const ref = await db.get(`SELECT re.id, re.referrer_id, f.username FROM referrals re
+    JOIN users f ON f.id = re.referee_id JOIN users r ON r.id = re.referrer_id
+    WHERE re.referee_id = ? AND re.validated_at IS NULL AND r.status = 'active'`, [refereeId]);
+  if (!ref) return;
+  const { c } = await db.get('SELECT COUNT(DISTINCT day_key) AS c FROM game_results WHERE user_id = ?', [refereeId]);
+  if (Number(c) < await getNumber('referral_valid_days')) return;
+  const done = await db.run('UPDATE referrals SET validated_at = ? WHERE id = ? AND validated_at IS NULL', [new Date().toISOString(), ref.id]);
+  const spins = Math.floor(await getNumber('referral_valid_spins'));
+  if (!done.changes || spins <= 0) return;
+  await db.run('UPDATE users SET bonus_spins = bonus_spins + ? WHERE id = ?', [spins, ref.referrer_id]);
+  await notify(ref.referrer_id, spins === 1 ? 'Ganaste un giro gratis' : `Ganaste ${spins} giros gratis`, `${ref.username} ya es un invitado válido. Úsalo en la ruleta cuando quieras.`, 'spin');
+}
+
 // Paga un bono pendiente una sola vez. Los anteriores a CoinsPuzz siguen en USDT.
 async function releaseBonus(bonus, description) {
   return db.tx(async () => {
@@ -67,4 +83,4 @@ async function pay(userId, bonusId, amountU, currency, description) {
   await notify(userId, 'Bonificación recibida', `${description}: +${u2n(amountU).toFixed(2)} ${currency}`, 'prize');
 }
 
-module.exports = { onRegister, onFirstPlan, onPuzzleReward, releaseBonus };
+module.exports = { onRegister, onFirstPlan, onPuzzleReward, onPuzzleDay, releaseBonus };

@@ -5,7 +5,7 @@ const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 let toastSeq = 0;
-const TOAST_KINDS = ['deposit', 'withdrawal', 'payment', 'news', 'support']; // lo demás ya se ve en su pantalla
+const TOAST_KINDS = ['deposit', 'withdrawal', 'payment', 'news', 'support', 'spin']; // lo demás ya se ve en su pantalla
 const DEFAULT_COIN = { name: 'CoinsPuzz', symbol: 'CPZ', value: 0.01 };
 const wsUrl = () => {
   const url = new URL(`${API_BASE || window.location.origin}/ws`);
