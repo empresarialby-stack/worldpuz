@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../../db');
 const cfg = require('../../config');
-const { adminAuth, allow, ownerOnly, rateLimit } = require('../../middleware');
+const { adminAuth, allow, teamManager, rateLimit } = require('../../middleware');
 const { badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
 
@@ -41,8 +41,19 @@ router.post('/password', adminAuth, rateLimit({ max: 10 }), async (req, res) => 
 // Quién soy y qué puedo hacer.
 router.get('/me', adminAuth, (req, res) => res.json(req.admin));
 
+// Lo que está por atender, según los permisos de la cuenta. Alimenta los números del menú.
+router.get('/pending', adminAuth, async (req, res) => {
+  const can = (p) => req.admin.permissions.includes(p);
+  const count = async (sql) => Number((await db.get(sql)).c);
+  res.json({
+    deposits: can('finance') ? await count("SELECT COUNT(*) AS c FROM deposits WHERE status = 'pending'") : 0,
+    withdrawals: can('finance') ? await count("SELECT COUNT(*) AS c FROM withdrawals WHERE status IN ('pending','reviewing','processing')") : 0,
+    tickets: can('tickets') ? await count("SELECT COUNT(*) AS c FROM support_tickets WHERE status = 'open'") : 0
+  });
+});
+
 // Cada sección exige su permiso. Las rutas de dentro pueden pedir otro más.
-router.use('/team', adminAuth, ownerOnly, require('./team'));
+router.use('/team', adminAuth, teamManager, require('./team'));
 router.use('/users', adminAuth, allow('users'), require('./users'));
 router.use('/plans', adminAuth, allow('plans', 'settings'), require('./plans')); // settings solo lee
 router.use('/library', adminAuth, allow('library'), require('./library'));

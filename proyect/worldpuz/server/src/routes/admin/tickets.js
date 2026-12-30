@@ -5,8 +5,10 @@ const { supportUpload } = require('../../middleware/uploads');
 const { badRequest } = require('../../lib/util');
 const { notify, audit } = require('../../lib/activity');
 const { UPLOADS_DIR } = require('../../paths');
+const { tellAfter } = require('../../lib/admin-events');
 
 const router = express.Router();
+router.use(tellAfter(() => 'tickets')); // las demás pantallas abiertas se ponen al día
 const NOW = () => new Date().toISOString();
 
 router.get('/', async (req, res) => {

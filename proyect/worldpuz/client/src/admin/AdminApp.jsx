@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { adminApi, getAdminToken, setAdminToken } from './adminApi';
+import { connectLive, useLive } from './live';
 import { Button, Empty, Field, Loader, Toasts } from '../components/UI';
 import Icon, { LogoMark } from '../components/Icons';
 
@@ -27,19 +28,28 @@ const TABS = [
   { to: '/admin/referrals', icon: 'gift', label: 'Referidos', needs: ['referrals'], page: <Referrals /> },
   { to: '/admin/stats', icon: 'trophy', label: 'Estadísticas', needs: ['stats'], page: <Stats /> },
   { to: '/admin/tickets', icon: 'support', label: 'Tickets', needs: ['tickets'], page: <Tickets /> },
-  { to: '/admin/team', icon: 'shield', label: 'Equipo', owner: true, page: <Team /> },
+  { to: '/admin/team', icon: 'shield', label: 'Equipo', team: true, page: <Team /> },
   { to: '/admin/settings', icon: 'settings', label: 'Ajustes', page: <Settings /> } // todos pueden cambiar su contraseña
 ];
+
+// Adónde lleva cada aviso.
+const linkFor = (topic, me) => ({
+  deposits: '/admin/finance?tab=deposits', withdrawals: '/admin/finance?tab=withdrawals',
+  tickets: '/admin/tickets', referrals: '/admin/referrals',
+  plans: me.permissions.includes('users') ? '/admin/users' : '/admin/finance?tab=txs'
+}[topic]);
 
 export default function AdminApp() {
   const [token, setTokenState] = useState(getAdminToken());
   const [me, setMe] = useState(null);
   const [failed, setFailed] = useState(false);
   const [toasts, setToasts] = useState([]);
-  const toast = (message, type = 'ok') => {
+  const [pending, setPending] = useState({});
+  const [live, setLive] = useState(true);
+  const toast = (message, type = 'ok', to = null) => {
     const id = Date.now() + Math.random();
-    setToasts(t => [...t, { id, message, type }]);
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4200);
+    setToasts(t => [...t.slice(-3), { id, message, type, to }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), to ? 12000 : 4200);
   };
 
   useEffect(() => {
@@ -52,6 +62,21 @@ export default function AdminApp() {
   const loadMe = () => { setFailed(false); adminApi('/me').then(setMe).catch(e => { if (e.status !== 401) setFailed(true); }); };
   useEffect(() => { setMe(null); if (token) loadMe(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Conexión en vivo: aviso con enlace, números del menú y pantallas al día.
+  const myId = me?.id;
+  useEffect(() => (myId && token ? connectLive(setLive) : undefined), [myId, token]);
+  useLive(null, ({ title, body, topic }) => {
+    adminApi('/pending').then(setPending).catch(() => {});
+    if (title) toast(<><b>{title}</b><br />{body}</>, 'live', linkFor(topic, me));
+  });
+  const waiting = (pending.deposits || 0) + (pending.withdrawals || 0) + (pending.tickets || 0);
+  useEffect(() => {
+    if (!token || !waiting) return undefined;
+    const before = document.title;
+    document.title = `(${waiting}) ${before}`;
+    return () => { document.title = before; };
+  }, [waiting, token]);
+
   const logout = () => { setAdminToken(null); setTokenState(null); };
   const loggedIn = () => { setTokenState(getAdminToken()); };
 
@@ -60,7 +85,9 @@ export default function AdminApp() {
   if (failed) return <Empty icon="info" title="No se pudo conectar con el servidor"><Button variant="soft" onClick={loadMe}>Reintentar</Button></Empty>;
   if (!me) return <><Loader /><Toasts items={toasts} /></>;
   const can = (...permissions) => permissions.some(p => me.permissions.includes(p));
-  const tabs = TABS.filter(t => (t.owner ? me.role === 'owner' : !t.needs || can(...t.needs)));
+  const tabs = TABS.filter(t => (t.team ? me.role !== 'moderator' : !t.needs || can(...t.needs)));
+
+  const count = (t) => ({ Finanzas: (pending.deposits || 0) + (pending.withdrawals || 0), Tickets: pending.tickets || 0 }[t.label] || 0);
 
   return (
     <div className="admin-shell">
@@ -68,6 +95,7 @@ export default function AdminApp() {
         <div className="brand">
           <LogoMark size={30} />
           <span>Administración</span>
+          {!live && <small className="muted">Reconectando…</small>}
         </div>
         <button className="btn btn-soft btn-sm" onClick={logout}><Icon name="logout" size={14} /> Salir</button>
       </div>
@@ -77,6 +105,7 @@ export default function AdminApp() {
           <NavLink key={t.to} to={t.to} end={t.end}
             className="tab">
             <Icon name={t.icon} size={15} />&nbsp;{t.label}
+            {count(t) > 0 && <span className="tab-count" aria-label={`${count(t)} por atender`}>{count(t)}</span>}
           </NavLink>
         ))}
       </div>

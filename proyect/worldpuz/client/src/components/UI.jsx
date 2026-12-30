@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Icon, { CoinMark } from './Icons';
 import { cpz } from '../format';
 import { assetUrl } from '../asset';
@@ -155,7 +156,8 @@ export function Toasts({ items }) {
   return (
     <div className="toasts" role="status">
       {items.map(t => (
-        <div key={t.id} className={`toast toast-${t.type}`}>{t.message}</div>
+        t.to ? <Link key={t.id} to={t.to} className={`toast toast-${t.type}`}>{t.message}</Link>
+          : <div key={t.id} className={`toast toast-${t.type}`}>{t.message}</div>
       ))}
     </div>
   );

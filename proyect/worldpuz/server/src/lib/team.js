@@ -1,5 +1,5 @@
-// Permisos del panel. La cuenta principal (owner) los tiene todos y es la única que
-// gestiona el equipo.
+// Permisos del panel. La cuenta principal (owner) los tiene todos. Los administradores
+// gestionan el equipo, pero solo reparten permisos que ellos tienen.
 const PERMISSIONS = {
   stats: 'Panel y estadísticas',
   users: 'Ver, suspender y reactivar usuarios',

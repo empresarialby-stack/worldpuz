@@ -5,8 +5,10 @@ const { n2u, u2n, badRequest } = require('../../lib/util');
 const { credit, debit, lockUser } = require('../../lib/ledger');
 const { notify, audit, logActivity } = require('../../lib/activity');
 const { PROOF_DIR, sendProof } = require('../../lib/deposits');
+const { tellAfter } = require('../../lib/admin-events');
 
 const router = express.Router();
+router.use(tellAfter((req) => req.path.split('/')[1])); // las demás pantallas abiertas se ponen al día
 const NOW = () => new Date().toISOString();
 
 // ---- Depósitos ----

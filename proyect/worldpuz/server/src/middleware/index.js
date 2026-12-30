@@ -22,6 +22,16 @@ async function auth(req, res, next) {
   }
 }
 
+// Cuenta de administración de un token, o null si la sesión ya no vale.
+async function adminFromToken(token) {
+  let payload;
+  try { payload = jwt.verify(token, cfg.jwtSecret); } catch { return null; }
+  if (payload.role !== 'admin') return null;
+  const admin = await db.get('SELECT id, username, role, permissions, active, token_version FROM admin_users WHERE id = ?', [payload.sub]);
+  if (!admin || !admin.active || (payload.v || 0) !== admin.token_version) return null;
+  return { id: admin.id, username: admin.username, role: admin.role, permissions: permissionsOf(admin), version: admin.token_version };
+}
+
 // Autenticación de administradores (JWT con role=admin).
 async function adminAuth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -30,9 +40,9 @@ async function adminAuth(req, res, next) {
   try {
     const payload = jwt.verify(token, cfg.jwtSecret);
     if (payload.role !== 'admin') return res.status(403).json({ error: 'Acceso restringido' });
-    const admin = await db.get('SELECT id, username, role, permissions, active, token_version FROM admin_users WHERE id = ?', [payload.sub]);
-    if (!admin || !admin.active || (payload.v || 0) !== admin.token_version) return res.status(401).json({ error: 'Sesión administrativa cerrada' });
-    req.admin = { id: admin.id, username: admin.username, role: admin.role, permissions: permissionsOf(admin) };
+    const admin = await adminFromToken(token);
+    if (!admin) return res.status(401).json({ error: 'Sesión administrativa cerrada' });
+    req.admin = { id: admin.id, username: admin.username, role: admin.role, permissions: admin.permissions };
     req.adminId = admin.id;
     req.adminName = admin.username;
     next();
@@ -47,9 +57,10 @@ const allow = (...permissions) => (req, res, next) => {
   res.status(403).json({ error: 'Tu cuenta no tiene permiso para esto', code: 'FORBIDDEN' });
 };
 
-function ownerOnly(req, res, next) {
-  if (req.admin.role === 'owner') return next();
-  res.status(403).json({ error: 'Solo la cuenta principal puede gestionar el equipo', code: 'FORBIDDEN' });
+// El equipo lo gestionan la cuenta principal y los administradores, no los moderadores.
+function teamManager(req, res, next) {
+  if (['owner', 'admin'].includes(req.admin.role)) return next();
+  res.status(403).json({ error: 'Los moderadores no pueden gestionar el equipo', code: 'FORBIDDEN' });
 }
 
 // Limitador de solicitudes simple por IP (protege /auth contra fuerza bruta).
@@ -78,4 +89,4 @@ function requireFields(body, fields) {
   }
 }
 
-module.exports = { auth, adminAuth, allow, ownerOnly, rateLimit, requireFields };
+module.exports = { auth, adminAuth, adminFromToken, allow, teamManager, rateLimit, requireFields };

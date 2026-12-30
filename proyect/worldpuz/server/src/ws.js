@@ -1,9 +1,11 @@
 const { WebSocketServer } = require('ws');
 const jwt = require('jsonwebtoken');
 const cfg = require('./config');
+const { adminFromToken } = require('./middleware');
 
 let wss = null;
 const clients = new Map(); // ws -> userId | null (invitados reciben eventos públicos)
+const admins = new Map();  // ws -> token de su sesión de administración
 
 function init(server) {
   wss = new WebSocketServer({ server, path: '/ws' });
@@ -14,14 +16,14 @@ function init(server) {
       const token = new URL(req.url, 'http://localhost').searchParams.get('token');
       if (token) {
         const payload = jwt.verify(token, cfg.jwtSecret);
-        uid = payload.role === 'admin' ? 'admin' : String(payload.sub);
+        if (payload.role === 'admin') { uid = 'admin'; admins.set(ws, token); } else uid = String(payload.sub);
       }
     } catch (_) { uid = null; }
     clients.set(ws, uid);
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
-    ws.on('close', () => clients.delete(ws));
-    ws.on('error', () => { try { ws.terminate(); } catch (_) {} clients.delete(ws); });
+    ws.on('close', () => { clients.delete(ws); admins.delete(ws); });
+    ws.on('error', () => { try { ws.terminate(); } catch (_) {} clients.delete(ws); admins.delete(ws); });
     if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'hello', payload: { connected: true, authed: !!uid } }));
   });
 
@@ -29,7 +31,7 @@ function init(server) {
   const interval = setInterval(() => {
     if (!wss) return;
     for (const ws of clients.keys()) {
-      if (!ws.isAlive) { try { ws.terminate(); } catch (_) {} clients.delete(ws); continue; }
+      if (!ws.isAlive) { try { ws.terminate(); } catch (_) {} clients.delete(ws); admins.delete(ws); continue; }
       ws.isAlive = false;
       try { ws.ping(); } catch (_) {}
     }
@@ -59,4 +61,15 @@ function sendToUsers(type, payload) {
   for (const uid of new Set(clients.values())) if (uid && uid !== 'admin') sendToUser(uid, type, payload);
 }
 
-module.exports = { init, broadcast, sendToUser, sendToUsers };
+// A cada administrador conectado, lo que build(admin) devuelva (null: nada). La sesión y los
+// permisos se leen en cada envío, así un cambio de permisos vale al momento.
+async function sendToAdmins(type, build) {
+  await Promise.all([...admins].map(async ([ws, token]) => {
+    const admin = await adminFromToken(token);
+    if (!admin) return ws.close();
+    const payload = build(admin);
+    if (payload && ws.readyState === 1) ws.send(JSON.stringify({ type, payload }));
+  }));
+}
+
+module.exports = { init, broadcast, sendToUser, sendToUsers, sendToAdmins };
