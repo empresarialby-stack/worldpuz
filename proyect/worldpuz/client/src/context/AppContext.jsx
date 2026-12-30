@@ -1,195 +1,129 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { api, get, post, setToken, getToken, isLocalMode, whenModeReady } from '../api';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { API_BASE, get, post, getToken, setToken, onSlowChange } from '../api';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 let toastSeq = 0;
+const DEFAULT_COIN = { name: 'CoinsPuzz', symbol: 'CPZ', value: 0.01 };
+const wsUrl = () => {
+  const url = new URL(`${API_BASE || window.location.origin}/ws`);
+  url.protocol = url.protocol.replace('http', 'ws');
+  if (getToken()) url.searchParams.set('token', getToken());
+  return url;
+};
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
   const [wallet, setWallet] = useState(null);
-  const [gameStatus, setGameStatus] = useState(null);
   const [unread, setUnread] = useState(0);
-  const [booting, setBooting] = useState(true);
-  const [connected, setConnected] = useState('off'); // ws | poll | local | off
-  const [activity, setActivity] = useState([]);
-  const [ranking, setRanking] = useState([]);
+  const [booting, setBooting] = useState(() => !!getToken());
+  const [live, setLive] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [config, setConfig] = useState(null);
+  const [activity, setActivity] = useState(null);
+  const [ranking, setRanking] = useState(null);
   const [toasts, setToasts] = useState([]);
-  const wsRef = useRef(null);
-  const pollRef = useRef(null);
 
   const toast = useCallback((message, type = 'ok') => {
     const id = ++toastSeq;
-    setToasts(t => [...t, { id, message, type }]);
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4200);
+    setToasts(t => [...t.slice(-2), { id, message, type }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4500);
   }, []);
 
+  useEffect(() => onSlowChange(setSlow), []);
+
+  // Solo un 401 cierra la sesión. Un fallo de red la conserva y se reintenta.
   const refreshMe = useCallback(async () => {
-    if (!getToken()) { setBooting(false); return; }
+    if (!getToken()) return true;
     try {
       const me = await get('/auth/me');
       setUser(me.user);
       setWallet(me.wallet);
-      setGameStatus(me.game);
       setUnread(me.unread || 0);
-    } catch {
+      return true;
+    } catch (e) {
+      if (e.status !== 401) return false;
       setToken(null);
       setUser(null);
-    } finally {
-      setBooting(false);
+      setWallet(null);
+      return true;
     }
   }, []);
 
-  useEffect(() => { refreshMe(); }, [refreshMe]);
+  useEffect(() => {
+    let timer;
+    let stop = false;
+    const boot = async () => {
+      const done = await refreshMe();
+      if (stop) return;
+      if (done) setBooting(false);
+      else timer = setTimeout(boot, 4000);
+    };
+    boot();
+    return () => { stop = true; clearTimeout(timer); };
+  }, [refreshMe]);
 
-  // Actividad y ranking (carga inicial + respaldo por sondeo)
   const loadPublic = useCallback(async () => {
     try {
-      const [a, r] = await Promise.all([get('/activity?limit=30'), get('/ranking')]);
+      const [c, a, r] = await Promise.all([get('/config'), get('/activity?limit=30'), get('/ranking')]);
+      setConfig(c);
       setActivity(a);
       setRanking(r);
-    } catch {}
+      setOffline(false);
+    } catch (e) {
+      setOffline(!!e.network);
+    }
   }, []);
 
+  // Respaldo del tiempo real: refresco periódico, más rápido si no hay conexión.
   useEffect(() => { loadPublic(); }, [loadPublic]);
+  useEffect(() => {
+    const t = setInterval(loadPublic, offline ? 8000 : live ? 60000 : 20000);
+    return () => clearInterval(t);
+  }, [loadPublic, offline, live]);
 
-  // WebSocket en tiempo real con respaldo por sondeo.
+  // Tiempo real. Se vuelve a abrir al entrar o cambiar de cuenta para recibir sus avisos.
+  const userId = user?.id;
   useEffect(() => {
     let closed = false;
-    let retryTimer = null;
-
+    let retry;
+    let ws;
     const connect = () => {
-      if (closed) return;
-      // Con despliegue dividido (VITE_API_URL) el WebSocket vive en el dominio del backend.
-      const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-      const proto = (apiBase ? apiBase : location.protocol === 'https:' ? 'https' : 'http').replace(/^http/, 'ws');
-      const host = apiBase || `${location.host}`;
-      const url = `${proto}://${host.replace(/^wss?:\/\//, '')}/ws${getToken() ? `?token=${encodeURIComponent(getToken())}` : ''}`;
-      const ws = new WebSocket(url);
-      wsRef.current = ws;
-      ws.onopen = () => { setConnected('ws'); if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
+      ws = new WebSocket(wsUrl());
+      ws.onopen = () => setLive(true);
       ws.onmessage = (ev) => {
-        try {
-          const msg = JSON.parse(ev.data);
-          if (msg.type === 'activity') setActivity(a => [msg.payload, ...a].slice(0, 30));
-          if (msg.type === 'ranking') setRanking(msg.payload);
-          if (msg.type === 'notification') {
-            setUnread(u => u + 1);
-            toast(`🔔 ${msg.payload.title}${msg.payload.body ? ' — ' + msg.payload.body : ''}`, 'info');
-          }
-          if (msg.type === 'wallet') refreshMe();
-        } catch {}
+        const { type, payload } = JSON.parse(ev.data);
+        if (type === 'activity') setActivity(a => [payload, ...(a || []).filter(x => x.id !== payload.id)].slice(0, 30));
+        if (type === 'ranking') setRanking(payload);
+        if (type === 'notification') { setUnread(u => u + 1); refreshMe(); }
       };
       ws.onclose = () => {
-        setConnected(c => (c === 'ws' ? 'off' : c));
-        wsRef.current = null;
-        if (!closed) {
-          if (!pollRef.current) {
-            setConnected('poll');
-            pollRef.current = setInterval(loadPublic, 8000);
-          }
-          retryTimer = setTimeout(connect, 20000);
-        }
+        if (closed) return;
+        setLive(false);
+        retry = setTimeout(connect, 12000);
       };
-      ws.onerror = () => { try { ws.close(); } catch {} };
     };
-
     connect();
-    // Modo local (sitio estático sin backend): sin WebSocket, sondeo del motor local.
-    let localPoll = null;
-    whenModeReady().then((mode) => {
-      if (closed) return;
-      if (mode === 'local' || isLocalMode()) {
-        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-        setConnected('local');
-        localPoll = setInterval(loadPublic, 8000);
-      }
-    });
-    const slow = setInterval(loadPublic, 30000); // refresco de ranking/activity aunque haya WS
-    return () => {
-      closed = true;
-      clearInterval(slow);
-      if (pollRef.current) clearInterval(pollRef.current);
-      if (retryTimer) clearTimeout(retryTimer);
-      if (localPoll) clearInterval(localPoll);
-      try { wsRef.current?.close(); } catch {}
-    };
-  }, [loadPublic, toast, refreshMe]);
+    return () => { closed = true; clearTimeout(retry); ws.close(); };
+  }, [userId, refreshMe]);
 
-  // En modo local no hay WebSocket: se sondean las notificaciones y se muestran las nuevas.
-  useEffect(() => {
-    let stop = false;
-    let iv = null;
-    let lastSeen = null;
-    whenModeReady().then(async (mode) => {
-      if (stop || mode !== 'local' || !getToken()) return;
-      const tick = async () => {
-        try {
-          const out = await get('/notifications');
-          setUnread(out.unread || 0);
-          const ids = out.notifications.map(n => n.id);
-          if (ids.length) {
-            const maxId = Math.max(...ids);
-            if (lastSeen !== null && maxId > lastSeen) {
-              for (const n of out.notifications.filter(x => x.id > lastSeen).slice(0, 3).reverse()) {
-                toast(`🔔 ${n.title}${n.body ? ' — ' + n.body : ''}`, 'info');
-              }
-            }
-            lastSeen = maxId;
-          }
-        } catch {}
-      };
-      await tick();
-      if (!stop) iv = setInterval(tick, 8000);
-    });
-    return () => { stop = true; if (iv) clearInterval(iv); };
-  }, [toast]);
-
-  const login = useCallback(async (identifier, password) => {
-    const out = await post('/auth/login', { identifier, password });
+  const enter = useCallback(async (path, body) => {
+    const out = await post(path, body);
     setToken(out.token);
     setUser(out.user);
     await refreshMe();
-    await loadPublic();
     return out;
-  }, [refreshMe, loadPublic]);
+  }, [refreshMe]);
 
-  const register = useCallback(async (data) => {
-    const out = await api('/auth/register', { method: 'POST', body: data });
-    setToken(out.token);
-    setUser(out.user);
-    await refreshMe();
-    await loadPublic();
-    return out;
-  }, [refreshMe, loadPublic]);
-
-  // Acceso con Google: el ID token lo valida el backend (o el motor local en modo demo).
-  const googleLogin = useCallback(async (credential, ref) => {
-    const out = await api('/auth/google', { method: 'POST', body: { credential, ref: ref || undefined } });
-    setToken(out.token);
-    setUser(out.user);
-    await refreshMe();
-    await loadPublic();
-    return out;
-  }, [refreshMe, loadPublic]);
-
-  const refreshWallet = useCallback(async () => {
-    try {
-      const me = await get('/auth/me');
-      setUser(me.user);
-      setWallet(me.wallet);
-      setGameStatus(me.game);
-      setUnread(me.unread || 0);
-    } catch {}
-  }, []);
-
-  // Sin cierre de sesión por diseño: la sesión queda fija en el dispositivo
-  // para evitar cuentas múltiples (requisito de producto).
   return (
     <Ctx.Provider value={{
-      user, wallet, gameStatus, unread, booting, connected, activity, ranking, toasts,
-      toast, refreshMe, refreshWallet, login, register, googleLogin, setUnread
+      user, wallet, unread, booting, live, slow, offline, config, coin: config?.coin || DEFAULT_COIN,
+      activity, ranking, toasts, toast, refreshMe, setUnread, setWallet,
+      login: (identifier, password) => enter('/auth/login', { identifier, password }),
+      register: (data) => enter('/auth/register', data),
+      googleLogin: (credential, ref) => enter('/auth/google', { credential, ref })
     }}>
       {children}
     </Ctx.Provider>

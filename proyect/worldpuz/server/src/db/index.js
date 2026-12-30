@@ -96,9 +96,11 @@ async function whenReady() {
   if (!url) {
     throw new Error('Falta DATABASE_URL (ej.: postgres://usuario:clave@host:5432/worldpuz). Define la conexión PostgreSQL en las variables de entorno.');
   }
-  const needsSsl = /sslmode=require/i.test(url) || process.env.PGSSL === 'require';
+  // Supabase, Neon y Render cifran con certificados propios: se cifra sin validar la CA.
+  // sslmode se quita de la URL porque pg le daría prioridad sobre la opción ssl.
+  const needsSsl = /sslmode=(require|prefer|no-verify)/i.test(url) || /\.supabase\.(co|com)[:/]/i.test(url) || process.env.PGSSL === 'require';
   pool = new pg.Pool({
-    connectionString: url,
+    connectionString: url.replace(/([?&])sslmode=[^&]*(&|$)/i, (_, a, b) => (b ? a : '')),
     max: 10,
     ssl: needsSsl ? { rejectUnauthorized: false } : undefined
   });
@@ -112,9 +114,16 @@ async function whenReady() {
   // Requeridos aquí (no en la cabecera) para evitar la dependencia circular:
   // seed.js/schema.js requieren este módulo.
   const { ensureSchema } = require('./schema');
+  const { migrate } = require('./migrate');
   const { seed } = require('./seed');
-  await ensureSchema(exec);
-  await seed();
+  // Todo o nada: si algo falla, la base queda como estaba. El bloqueo evita que
+  // dos instancias migren a la vez durante un despliegue.
+  await tx(async () => {
+    await exec('SELECT pg_advisory_xact_lock(742026)');
+    await ensureSchema(exec);
+    await migrate();
+    await seed();
+  });
 }
 
 async function close() {

@@ -1,31 +1,36 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { usdt } from '../format';
+import { cpz, usdt } from '../format';
 import { Avatar } from './UI';
-import Icon from './Icons';
-import { LogoMark } from './Icons';
+import { LogoMark, CoinMark } from './Icons';
+import { NAV } from './nav';
 
-// Cabecera global: logotipo, saldo USDT, botón Retirar, avatar y estado de conexión.
 export default function TopBar() {
-  const { user, wallet, connected } = useApp();
-  const nav = useNavigate();
+  const { user, wallet, unread, coin } = useApp();
   return (
     <header className="topbar">
-      <div className="topbar-brand">
-        <LogoMark size={32} />
-        <span className="topbar-title">Worldpuz</span>
-      </div>
-      <div className="topbar-right">
-        <span className={`conn-dot conn-${connected}`} title={connected === 'ws' ? 'Conexión en tiempo real' : connected === 'poll' ? 'Conexión por sondeo' : connected === 'local' ? 'Modo demo local: los datos se guardan en este navegador' : 'Sin conexión'} />
-        <span className="balance-pill" onClick={() => nav('/profile/wallet')}>
-          <Icon name="coin" size={15} />
-          <b>{wallet ? usdt(wallet.available) : '0.00'}</b>&nbsp;USDT
-        </span>
-        <button className="btn btn-ghost btn-sm" onClick={() => nav('/profile/withdrawals')}>Retirar</button>
-        <span className="topbar-avatar" onClick={() => nav('/profile')} role="button">
-          <Avatar name={user?.username || '?'} color={user?.avatarColor} size={33} showDot />
-        </span>
+      <div className="topbar-in">
+        <Link to="/" className="brand"><LogoMark size={30} /><span>Worldpuz</span></Link>
+        <nav className="top-nav" aria-label="Secciones">
+          {NAV.slice(0, 5).map(t => <NavLink key={t.to} to={t.to} end={t.to === '/'}>{t.label}</NavLink>)}
+        </nav>
+        {user ? (
+          <div className="topbar-right">
+            <Link to="/profile/wallet" className="balance" aria-label="Tu billetera">
+              <span><CoinMark size={16} /> {cpz(wallet?.coins)} <i>{coin.symbol}</i></span>
+              <span>{usdt(wallet?.available)} <i>USDT</i></span>
+            </Link>
+            <Link to="/profile" className="avatar-link" aria-label={unread ? `Tu perfil, ${unread} avisos sin leer` : 'Tu perfil'}>
+              <Avatar name={user.username} size={34} />{unread > 0 && <span className="unread-dot" />}
+            </Link>
+          </div>
+        ) : (
+          <div className="topbar-right">
+            <Link to="/login" className="btn btn-ghost btn-sm">Entrar</Link>
+            <Link to="/register" className="btn btn-primary btn-sm">Crear cuenta</Link>
+          </div>
+        )}
       </div>
     </header>
   );

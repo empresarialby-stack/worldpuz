@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { auth } = require('../middleware');
 const { u2n } = require('../lib/util');
-const { getSetting } = require('../lib/settings');
+const { getSetting, getNumber } = require('../lib/settings');
 
 const router = express.Router();
 
@@ -18,10 +18,10 @@ router.get('/', auth, async (req, res) => {
   const bonusAgg = await db.get(`
     SELECT COALESCE(SUM(CASE WHEN status = 'credited' THEN amount_usdt ELSE 0 END), 0) AS credited,
            COALESCE(SUM(CASE WHEN status = 'pending' THEN amount_usdt ELSE 0 END), 0) AS pending
-    FROM referral_bonuses WHERE referrer_id = ?`, [userId]);
+    FROM referral_bonuses WHERE referrer_id = ? AND currency = 'CPZ'`, [userId]);
 
   const history = await db.all(`
-    SELECT rb.id, rb.kind, rb.status, rb.amount_usdt, rb.created_at, rb.credited_at, u.username AS refereeName
+    SELECT rb.id, rb.kind, rb.status, rb.amount_usdt, rb.currency, rb.created_at, rb.credited_at, u.username AS refereeName
     FROM referral_bonuses rb JOIN users u ON u.id = rb.referee_id
     WHERE rb.referrer_id = ? ORDER BY rb.id DESC LIMIT 50`, [userId]);
 
@@ -33,29 +33,28 @@ router.get('/', auth, async (req, res) => {
     WHERE re.referrer_id = ? ORDER BY re.id DESC LIMIT 100`, [userId]);
 
   const user = await db.get('SELECT ref_code FROM users WHERE id = ?', [userId]);
-  const siteUrl = await getSetting('site_url', 'https://worldpuz.com');
 
   res.json({
     code: user.ref_code,
-    link: `${siteUrl}/register?ref=${user.ref_code}`,
     stats: {
       total: Number(totals.total) || 0,
       active: Number(totals.active) || 0,
-      withPlan: Number(totals.withPlan) || 0,
+      withPlan: Number(totals.withplan) || 0,
       bonusesCredited: u2n(Number(bonusAgg.credited)),
       bonusesPending: u2n(Number(bonusAgg.pending))
     },
     config: {
-      registrationBonus: Number(await getSetting('bonus_registration_usdt', '0')),
-      registrationRelease: await getSetting('bonus_registration_release', 'on_first_plan'),
-      firstPlanPct: Number(await getSetting('bonus_first_plan_pct', '0')),
-      commissionPct: Number(await getSetting('commission_puzzle_pct', '0'))
+      registrationBonus: await getNumber('bonus_registration_coins'),
+      registrationRelease: await getSetting('bonus_registration_release'),
+      firstPlanPct: await getNumber('bonus_first_plan_pct'),
+      commissionPct: await getNumber('commission_puzzle_pct')
     },
     history: history.map(b => ({
       id: b.id,
       kind: b.kind,
       status: b.status,
       amount: u2n(Number(b.amount_usdt)),
+      currency: b.currency,
       refereeName: b.refereename,
       createdAt: b.created_at,
       creditedAt: b.credited_at

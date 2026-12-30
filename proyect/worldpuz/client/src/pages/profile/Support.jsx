@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { assetUrl } from '../../asset';
-import { get, post, upload } from '../../api';
+import { get, getToken, post, upload } from '../../api';
 import { useApp } from '../../context/AppContext';
-import { Card, Button, Field, Empty } from '../../components/UI';
+import { Card, Button, Field, Empty, PrivateFile } from '../../components/UI';
 import Icon from '../../components/Icons';
 import { dateTime } from '../../format';
 
@@ -20,7 +19,7 @@ export default function Support() {
   const endRef = useRef(null);
 
   const load = () => get('/support/tickets').then(setTickets).catch(() => setTickets([]));
-  useEffect(load, []);
+  useEffect(() => { load(); }, []);
 
   const openTicket = async (id) => {
     setOpenId(id);
@@ -93,7 +92,7 @@ export default function Support() {
             {conversation.messages.map(m => (
               <div key={m.id} className={`msg msg-${m.sender === 'user' ? 'user' : 'admin'}`}>
                 {m.body}
-                {m.image && <img src={assetUrl(m.image)} alt="adjunto" />}
+                {m.image && <PrivateFile url={m.image} token={getToken()} alt="Imagen adjunta" />}
                 <span className="msg-time">{m.sender === 'user' ? 'Tú' : 'Soporte'} · {dateTime(m.createdAt)}</span>
               </div>
             ))}
@@ -102,13 +101,13 @@ export default function Support() {
           {conversation.ticket.status !== 'closed' && (
             <div className="composer">
               <input className="input" type="file" accept="image/*" onChange={e => setImage(e.target.files[0] || null)}
-                style={{ flex: 'none', width: 'auto', maxWidth: 120, fontSize: 11 }} />
+                aria-label="Adjuntar imagen" />
               <textarea className="input" value={reply} onChange={e => setReply(e.target.value)} placeholder="Escribe tu respuesta…" />
               <Button variant="primary" onClick={sendMessage} disabled={busy}><Icon name="send" size={16} /></Button>
             </div>
           )}
         </Card>
-        <Button variant="ghost" onClick={() => { setOpenId(null); setConversation(null); }}>← Volver a mis tickets</Button>
+        <Button variant="ghost" onClick={() => { setOpenId(null); setConversation(null); }}>Volver a mis consultas</Button>
       </>
     );
   }
@@ -119,12 +118,12 @@ export default function Support() {
         <h2>Soporte</h2>
         <p>Envía tu consulta al equipo; recibirás la respuesta aquí mismo.</p>
       </div>
-      <Card className="card-glow">
+      <Card >
         <form onSubmit={createTicket}>
-          <Field label="ASUNTO">
+          <Field label="Asunto">
             <input className="input" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Resume tu consulta" required />
           </Field>
-          <Field label="CONSULTA" hint="Puedes adjuntar imágenes en los mensajes de la conversación.">
+          <Field label="Consulta" hint="Puedes adjuntar imágenes en los mensajes de la conversación.">
             <textarea className="input" value={body} onChange={e => setBody(e.target.value)} placeholder="Describe tu consulta con detalle…" required />
           </Field>
           <Button className="btn-block" variant="primary" disabled={busy}>
@@ -134,11 +133,11 @@ export default function Support() {
       </Card>
 
       <Card>
-        <h3 style={{ fontSize: 15, display: 'flex', gap: 8, alignItems: 'center' }}><Icon name="support" size={16} /> Mis conversaciones</h3>
+        <h3><Icon name="support" size={16} /> Mis conversaciones</h3>
         {!tickets ? <Empty title="Cargando…" /> : tickets.length === 0 ? (
           <Empty icon="support" title="Sin tickets todavía" hint="Cuando crees una consulta aparecerá aquí." />
         ) : tickets.map(t => (
-          <div className="menu-item" key={t.id} onClick={() => openTicket(t.id)}>
+          <button type="button" className="menu-item" key={t.id} onClick={() => openTicket(t.id)}>
             <span className="icon-btn"><Icon name="support" size={16} /></span>
             <div className="grow" style={{ minWidth: 0 }}>
               <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.subject}</b>
@@ -147,7 +146,7 @@ export default function Support() {
             <span className={`badge st-${t.status}`}>
               {t.status === 'open' ? 'Abierto' : t.status === 'answered' ? 'Respondido' : 'Cerrado'}
             </span>
-          </div>
+          </button>
         ))}
       </Card>
     </>

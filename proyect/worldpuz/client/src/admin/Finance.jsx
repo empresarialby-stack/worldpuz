@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { assetUrl } from '../asset';
 import { adminApi, getAdminToken } from './adminApi';
 import { useAdmin } from './AdminApp';
-import { Card, Button, Tabs, Empty, Modal, Field, Loader } from '../components/UI';
+import { Card, Button, Tabs, Empty, Modal, Field, Loader, PrivateFile } from '../components/UI';
 import Icon from '../components/Icons';
-import { usdt, dateTime } from '../format';
+import { cpz, dateTime, money, rate, signed, usdt } from '../format';
+
+const STATUS = { pending: 'Por revisar', reviewing: 'En revisión', approved: 'Aprobado', processing: 'Por enviar', completed: 'Completado', rejected: 'Rechazado' };
 
 // Finanzas: depósitos por verificar, retiros por aprobar y movimientos.
 export default function Finance() {
@@ -13,6 +14,7 @@ export default function Finance() {
   const [deposits, setDeposits] = useState(null);
   const [withdrawals, setWithdrawals] = useState(null);
   const [txs, setTxs] = useState(null);
+  const [swaps, setSwaps] = useState(null);
   const [depFilter, setDepFilter] = useState('pending');
   const [wdrFilter, setWdrFilter] = useState('');
   const [reject, setReject] = useState(null); // {kind, id}
@@ -23,7 +25,7 @@ export default function Finance() {
   const loadWithdrawals = () => adminApi(`/finance/withdrawals${wdrFilter ? `?status=${wdrFilter}` : ''}`).then(setWithdrawals).catch(() => setWithdrawals([]));
   const loadTxs = () => adminApi('/finance/transactions').then(setTxs).catch(() => setTxs([]));
 
-  useEffect(() => { loadDeposits(); loadWithdrawals(); loadTxs(); }, []);
+  useEffect(() => { loadTxs(); adminApi('/finance/swaps').then(setSwaps).catch(() => setSwaps([])); }, []);
   useEffect(() => { loadDeposits(); }, [depFilter]);
   useEffect(() => { loadWithdrawals(); }, [wdrFilter]);
 
@@ -50,6 +52,7 @@ export default function Finance() {
       <Tabs tabs={[
         { key: 'deposits', label: `Depósitos (${deposits?.length ?? '…'})` },
         { key: 'withdrawals', label: `Retiros (${withdrawals?.length ?? '…'})` },
+        { key: 'swaps', label: 'Cambios de CPZ' },
         { key: 'txs', label: 'Movimientos' }
       ]} active={tab} onChange={setTab} />
 
@@ -70,16 +73,16 @@ export default function Finance() {
                       <tr key={d.id}>
                         <td>#{d.id}</td>
                         <td><b>{d.username}</b> <small>#{d.userId}</small></td>
-                        <td style={{ color: 'var(--green)', fontWeight: 800 }}>{usdt(d.amount)}</td>
+                        <td style={{ color: 'var(--accent)', fontWeight: 800 }}>{usdt(d.amount)}</td>
                         <td>{d.network}</td>
-                        <td><small>{d.txid ? d.txid.slice(0, 16) + '…' : '—'}</small></td>
+                        <td><code className="break">{d.txid || 'Sin TXID'}</code></td>
                         <td>
                           {d.proofUrl
                             ? <Button variant="soft" onClick={() => setProofFile(d.proofUrl)}><Icon name="eye" size={13} /> Ver</Button>
-                            : '—'}
+                            : 'No'}
                         </td>
                         <td><small>{dateTime(d.createdAt)}</small></td>
-                        <td><span className={`badge st-${d.status}`}>{d.status}</span></td>
+                        <td><span className={`badge st-${d.status}`}>{STATUS[d.status]}</span></td>
                         <td>
                           {d.status === 'pending' && (
                             <div className="actions-row">
@@ -116,16 +119,16 @@ export default function Finance() {
                         <td>#{w.id}</td>
                         <td><b>{w.username}</b> <small>#{w.userId}</small></td>
                         <td>{usdt(w.amount)}</td>
-                        <td style={{ color: 'var(--orange)' }}>{usdt(w.fee)}</td>
-                        <td style={{ color: 'var(--green)', fontWeight: 800 }}>{usdt(w.net)}</td>
+                        <td style={{ color: 'var(--muted)' }}>{usdt(w.fee)}</td>
+                        <td style={{ color: 'var(--accent)', fontWeight: 800 }}>{usdt(w.net)}</td>
                         <td>{w.network}</td>
-                        <td><small>{w.address.slice(0, 10)}…{w.address.slice(-6)}</small></td>
+                        <td><code className="break">{w.address}</code></td>
                         <td><small>{dateTime(w.createdAt)}</small></td>
-                        <td><span className={`badge st-${w.status}`}>{w.status}</span></td>
+                        <td><span className={`badge st-${w.status}`}>{STATUS[w.status]}</span></td>
                         <td>
                           <div className="actions-row">
                             {w.status === 'pending' && <Button variant="soft" onClick={() => act(`/finance/withdrawals/${w.id}/review`, 'Marcado en revisión')}>Revisar</Button>}
-                            {['pending', 'reviewing'].includes(w.status) && <Button variant="success" onClick={() => act(`/finance/withdrawals/${w.id}/approve`, 'Retiro aprobado; saldo debitado')}>Aprobar</Button>}
+                            {['pending', 'reviewing'].includes(w.status) && <Button variant="success" onClick={() => act(`/finance/withdrawals/${w.id}/approve`, 'Retiro aprobado. Haz el envío y márcalo como completado')}>Aprobar</Button>}
                             {w.status === 'processing' && <Button variant="primary" onClick={() => act(`/finance/withdrawals/${w.id}/complete`, 'Retiro completado')}>Completar</Button>}
                             {['pending', 'reviewing'].includes(w.status) && <Button variant="danger" onClick={() => setReject({ kind: 'withdrawals', id: w.id })}>Rechazar</Button>}
                           </div>
@@ -140,6 +143,23 @@ export default function Finance() {
         </>
       )}
 
+      {tab === 'swaps' && (
+        !swaps ? <Loader /> : swaps.length === 0 ? <Empty icon="swap" title="Nadie ha cambiado monedas todavía" /> : (
+          <Card>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>ID</th><th>Usuario</th><th>CPZ</th><th>Valor</th><th>Comisión</th><th>USDT recibido</th><th>Fecha</th></tr></thead>
+                <tbody>
+                  {swaps.map(x => (
+                    <tr key={x.id}><td>#{x.id}</td><td><b>{x.username}</b></td><td>{cpz(x.coins)}</td><td>{rate(x.rate)}</td><td>{usdt(x.fee)}</td><td><b>{usdt(x.net)}</b></td><td><small>{dateTime(x.createdAt)}</small></td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )
+      )}
+
       {tab === 'txs' && (
         !txs ? <Loader /> : txs.length === 0 ? <Empty icon="history" title="Sin movimientos" /> : (
           <Card>
@@ -152,8 +172,8 @@ export default function Finance() {
                       <td>#{t.id}</td>
                       <td><b>{t.username}</b> <small>#{t.userId}</small></td>
                       <td><span className="badge st-closed">{t.type}</span></td>
-                      <td className={t.amount >= 0 ? 'tx-amount plus' : 'tx-amount minus'} style={{ fontWeight: 800 }}>{t.amount >= 0 ? '+' : ''}{usdt(t.amount)}</td>
-                      <td>{usdt(t.balanceAfter)}</td>
+                      <td className={t.amount >= 0 ? 'tx-amount plus' : 'tx-amount minus'} style={{ fontWeight: 800 }}>{signed(t.amount, t.currency)}</td>
+                      <td>{money(t.balanceAfter, t.currency)}</td>
                       <td><small>{t.description}</small></td>
                       <td><small>{dateTime(t.createdAt)}</small></td>
                     </tr>
@@ -166,31 +186,15 @@ export default function Finance() {
       )}
 
       <Modal open={!!reject} onClose={() => setReject(null)} title="Rechazar con motivo">
-        <Field label="MOTIVO (el usuario lo verá)">
+        <Field label="Motivo (el usuario lo verá)">
           <textarea className="input" value={rejectNote} onChange={e => setRejectNote(e.target.value)} placeholder="Ej: el TXID no corresponde a la red indicada" />
         </Field>
         <Button className="btn-block" variant="danger" onClick={doReject}>Confirmar rechazo</Button>
       </Modal>
 
       <Modal open={!!proofFile} onClose={() => setProofFile(null)} title="Comprobante de depósito" wide>
-        {proofFile && <ProofImage url={proofFile} />}
+        {proofFile && <PrivateFile url={proofFile} token={getAdminToken()} alt="Comprobante" />}
       </Modal>
     </>
   );
-}
-
-// Carga el comprobante con el token administrativo y lo muestra.
-function ProofImage({ url }) {
-  const [src, setSrc] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    let objectUrl = null;
-    fetch(assetUrl(url), { headers: { Authorization: `Bearer ${getAdminToken()}` } })
-      .then(r => { if (!r.ok) throw new Error(); return r.blob(); })
-      .then(b => { objectUrl = URL.createObjectURL(b); if (alive) setSrc(objectUrl); })
-      .catch(() => {});
-    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [url]);
-  if (!src) return <Loader label="Cargando comprobante…" />;
-  return <img src={src} alt="Comprobante" style={{ width: '100%', borderRadius: 12 }} />;
 }

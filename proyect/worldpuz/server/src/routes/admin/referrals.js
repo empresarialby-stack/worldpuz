@@ -2,13 +2,12 @@ const express = require('express');
 const db = require('../../db');
 const { adminAuth } = require('../../middleware');
 const { u2n, badRequest } = require('../../lib/util');
-const { getSetting, setSetting } = require('../../lib/settings');
-const { credit } = require('../../lib/ledger');
-const { notify, audit } = require('../../lib/activity');
+const { getSetting, getNumber } = require('../../lib/settings');
+const { releaseBonus } = require('../../lib/referrals');
+const { audit } = require('../../lib/activity');
 
 const router = express.Router();
 router.use(adminAuth);
-const NOW = () => new Date().toISOString();
 
 router.get('/', async (req, res) => {
   const relations = await db.all(`
@@ -28,10 +27,10 @@ router.get('/', async (req, res) => {
     ORDER BY rb.id DESC LIMIT 200`);
   res.json({
     config: {
-      bonusRegistration: Number(await getSetting('bonus_registration_usdt', '0')),
-      bonusRegistrationRelease: await getSetting('bonus_registration_release', 'on_first_plan'),
-      bonusFirstPlanPct: Number(await getSetting('bonus_first_plan_pct', '0')),
-      commissionPuzzlePct: Number(await getSetting('commission_puzzle_pct', '0'))
+      registrationBonus: await getNumber('bonus_registration_coins'),
+      registrationRelease: await getSetting('bonus_registration_release'),
+      firstPlanPct: await getNumber('bonus_first_plan_pct'),
+      commissionPct: await getNumber('commission_puzzle_pct')
     },
     relations: relations.map(r => ({
       id: r.id, referrer: r.referrer, referee: r.referee,
@@ -40,7 +39,7 @@ router.get('/', async (req, res) => {
     })),
     bonuses: bonuses.map(b => ({
       id: b.id, referrer: b.referrer, referee: b.referee, kind: b.kind,
-      amount: u2n(Number(b.amount_usdt)), status: b.status, createdAt: b.created_at, creditedAt: b.credited_at
+      amount: u2n(Number(b.amount_usdt)), currency: b.currency, status: b.status, createdAt: b.created_at, creditedAt: b.credited_at
     }))
   });
 });
@@ -49,12 +48,7 @@ router.get('/', async (req, res) => {
 router.post('/bonuses/:id/release', async (req, res) => {
   const b = await db.get('SELECT * FROM referral_bonuses WHERE id = ?', [req.params.id]);
   if (!b) return res.status(404).json({ error: 'Bono no encontrado' });
-  if (b.status !== 'pending') throw badRequest('El bono ya está acreditado');
-  await db.tx(async () => {
-    await db.run("UPDATE referral_bonuses SET status = 'credited', credited_at = ? WHERE id = ?", [NOW(), b.id]);
-    await credit(b.referrer_id, 'referral_bonus', Number(b.amount_usdt), { refType: 'referral_bonus', refId: b.id, description: 'Bono de referido liberado por administración' });
-  });
-  await notify(b.referrer_id, 'Bonificación liberada', `+${u2n(Number(b.amount_usdt)).toFixed(2)} USDT`);
+  if (!await releaseBonus(b, 'Bono de referido liberado por administración')) throw badRequest('El bono ya está acreditado');
   await audit(req.adminId, req.adminName, 'release_bonus', 'referral_bonus', b.id, '');
   res.json({ ok: true });
 });

@@ -1,77 +1,52 @@
-// Cliente de la API de Worldpuz.
-// Para despliegues divididos (frontend estático + backend en otro dominio),
-// define VITE_API_URL al compilar el cliente (p. ej. https://api.worldpuz.com).
-// Si el backend no está disponible (sitio estático sin servidor), el cliente
-// conmuta automáticamente al motor local (client/src/local) que replica la API
-// en el navegador: los datos se guardan solo en ese navegador (modo demo).
-import { localApi } from './local/engine.js';
-
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+// Cliente de la API. Si el frontend y la API están en dominios distintos
+// (Vercel + Render), define VITE_API_URL al compilar.
+export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const TOKEN_KEY = 'worldpuz_token';
 
-export function getToken() { return localStorage.getItem(TOKEN_KEY); }
-export function setToken(t) { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); }
+export const getToken = () => localStorage.getItem(TOKEN_KEY);
+export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
 
-let modePromise = null;
-let MODE = null; // 'server' | 'local'
-export const isLocalMode = () => MODE === 'local';
-// Promesa que se resuelve cuando se conoce el modo de operación.
-export const whenModeReady = () => detectMode();
+// Un servidor gratuito dormido puede tardar cerca de un minuto en despertar.
+const TIMEOUT_MS = 75000;
+const SLOW_MS = 3500;
 
-function detectMode() {
-  if (!modePromise) {
-    modePromise = (async () => {
-      try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 4000);
-        const res = await fetch(`${API_BASE}/api/config`, { headers: { Accept: 'application/json' }, signal: ctrl.signal });
-        clearTimeout(timer);
-        let json = null;
-        try { json = await res.json(); } catch { json = null; }
-        MODE = (res.ok && json && typeof json.minDeposit === 'number' && typeof json.siteUrl === 'string') ? 'server' : 'local';
-      } catch {
-        MODE = 'local';
-      }
-      return MODE;
-    })();
+// Avisa a la interfaz cuando hay peticiones que tardan más de lo normal.
+let slowCount = 0;
+const slowListeners = new Set();
+export function onSlowChange(fn) { slowListeners.add(fn); return () => slowListeners.delete(fn); }
+function addSlow(n) { slowCount += n; slowListeners.forEach(fn => fn(slowCount > 0)); }
+
+export async function request(path, { method = 'GET', body, formData, token } = {}) {
+  const ctrl = new AbortController();
+  let slow = false;
+  const kill = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const slowTimer = setTimeout(() => { slow = true; addSlow(1); }, SLOW_MS);
+  try {
+    const res = await fetch(`${API_BASE}/api${path}`, {
+      method,
+      signal: ctrl.signal,
+      headers: {
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(!formData && body !== undefined && { 'Content-Type': 'application/json' })
+      },
+      body: formData || (body !== undefined ? JSON.stringify(body) : undefined)
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || json === null) {
+      throw Object.assign(new Error(json?.error || 'El servidor no respondió bien. Inténtalo de nuevo.'), { status: res.status, code: json?.code });
+    }
+    return json;
+  } catch (e) {
+    if (e.status) throw e;
+    throw Object.assign(new Error('No hay conexión con el servidor. Inténtalo de nuevo.'), { network: true });
+  } finally {
+    clearTimeout(kill);
+    clearTimeout(slowTimer);
+    if (slow) addSlow(-1);
   }
-  return modePromise;
 }
 
-export async function api(path, { method = 'GET', body, formData } = {}) {
-  const mode = await detectMode();
-  if (mode === 'local') {
-    return localApi(method, path, { body, formData, token: getToken() });
-  }
-  const headers = {};
-  const token = getToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (formData) {
-    // multipart: el navegador fija Content-Type
-  } else if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-  }
-  const res = await fetch(`${API_BASE}/api${path}`, {
-    method,
-    headers,
-    body: formData ? formData : body !== undefined ? JSON.stringify(body) : undefined
-  });
-  let json = {};
-  try { json = await res.json(); } catch { json = {}; }
-  if (res.status === 401 && !path.startsWith('/auth')) {
-    setToken(null);
-  }
-  if (!res.ok) {
-    const err = new Error(json.error || `Error ${res.status}`);
-    err.status = res.status;
-    err.code = json.code;
-    throw err;
-  }
-  return json;
-}
-
+const api = (path, opts) => request(path, { ...opts, token: getToken() });
 export const get = (p) => api(p);
-export const post = (p, body) => api(p, { method: 'POST', body });
-export const put = (p, body) => api(p, { method: 'PUT', body });
-export const del = (p) => api(p, { method: 'DELETE' });
+export const post = (p, body = {}) => api(p, { method: 'POST', body });
 export const upload = (p, formData) => api(p, { method: 'POST', formData });

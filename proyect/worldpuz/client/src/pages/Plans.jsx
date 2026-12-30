@@ -2,119 +2,108 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get, post } from '../api';
 import { useApp } from '../context/AppContext';
-import TopBar from '../components/TopBar';
-import { Card, Button, Modal, Loader, Empty } from '../components/UI';
+import { Button, Modal, Loader, Empty, Coins, PageHead } from '../components/UI';
 import Icon from '../components/Icons';
-import { usdt } from '../format';
+import { cpz, usdt, dateShort } from '../format';
 
-// Sección Planes: los 15 niveles de membresía (valores editables desde el panel admin).
 export default function Plans() {
-  const { user, wallet, toast, refreshWallet } = useApp();
+  const { user, wallet, coin, toast, refreshMe } = useApp();
   const nav = useNavigate();
   const [plans, setPlans] = useState(null);
+  const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const load = () => get('/plans').then(setPlans).catch(() => setPlans([]));
-  useEffect(() => { load(); }, []);
+  const load = () => { setError(null); get('/plans').then(setPlans).catch(e => setError(e.message)); };
+  useEffect(load, []);
 
-  const currentLevel = user?.plan?.level || 0;
+  const current = user?.plan;
+  const short = selected && (wallet?.available || 0) < selected.price;
 
   const buy = async () => {
     setBusy(true);
     try {
       const out = await post(`/plans/${selected.id}/purchase`);
-      toast(`¡Plan ${out.user.plan.name} activado! ${out.user.plan.puzzlesPerDay} puzzles diarios disponibles`);
+      toast(`Plan ${out.user.plan.name} activado`);
       setSelected(null);
-      refreshWallet();
+    } catch (e) {
+      toast(e.message, 'err');
       load();
-    } catch (err) {
-      if (err.code === 'INSUFFICIENT_FUNDS') {
-        setSelected(null);
-        toast('Saldo insuficiente: realiza un depósito primero', 'err');
-        nav('/profile/deposits');
-      } else {
-        toast(err.message, 'err');
-      }
-    } finally {
-      setBusy(false);
     }
+    await refreshMe();
+    setBusy(false);
   };
 
   return (
-    <div className="app-shell app-shell-wide">
-      <TopBar />
-      <div className="page-head">
-        <h2>Planes de membresía</h2>
-        <p>15 niveles con puzzles diarios, ganancia diaria configurada y recompensas por puzzle.</p>
-      </div>
+    <>
+      <PageHead title="Planes">Con un plan juegas más puzzles al día, cobras más por cada uno y no ves anuncios para canjearlos. Solo puedes tener un plan a la vez.</PageHead>
 
-      {!plans ? <Loader /> : plans.length === 0 ? (
-        <Empty icon="card" title="No hay planes activos" hint="El administrador puede crearlos en el panel de administración." />
-      ) : (
-        <div className="plans-grid">
-          {plans.map(p => {
-            const isCurrent = currentLevel === p.level;
-            const isDown = currentLevel > p.level;
-            return (
-              <div key={p.id} className={`plan-card ${isCurrent ? 'plan-current' : ''} ${isDown ? 'plan-locked' : ''}`}>
-                <div className="plan-top">
-                  <div style={{ display: 'flex', gap: 11, alignItems: 'center' }}>
-                    <span className="plan-level-badge">N{p.level}</span>
-                    <div>
-                      <div className="plan-name">{p.name}</div>
-                      <div className="plan-price">{usdt(p.price)} <small>USDT · {p.durationDays} días</small></div>
-                    </div>
-                  </div>
-                  {isCurrent && <span className="badge st-active">Tu plan</span>}
-                </div>
-                <div className="plan-rows">
-                  <div className="plan-row"><span>Ganancia diaria</span><b className="neon">+{usdt(p.dailyProfit)}</b></div>
-                  <div className="plan-row"><span>Puzzles diarios</span><b>{p.puzzlesPerDay}</b></div>
-                  <div className="plan-row"><span>Recompensa/puzzle</span><b>≈ {usdt(p.rewardPerPuzzle)}</b></div>
-                  <div className="plan-row"><span>Duración</span><b>{p.durationDays} días</b></div>
-                  <div className="plan-row"><span>Ganancia potencial</span><b className="neon">+{usdt(p.potential)} USDT</b></div>
-                  <div className="plan-row"><span>Nivel requerido</span><b>{isDown ? `Tienes N${currentLevel}` : 'Abierto'}</b></div>
-                </div>
-                <Button
-                  className="btn-block"
-                  variant={isCurrent ? 'soft' : 'primary'}
-                  disabled={isDown || (isCurrent)}
-                  onClick={() => setSelected(p)}
-                >
-                  {isCurrent ? <><Icon name="check" size={15} /> Plan activo</>
-                    : isDown ? <><Icon name="lock" size={15} /> Nivel inferior al actual</>
-                      : <><Icon name="crown" size={16} /> Adquirir plan</>}
-                </Button>
-              </div>
-            );
-          })}
+      {current && (
+        <div className="card current-plan">
+          <span className="tile-icon"><Icon name="crown" size={20} /></span>
+          <div className="grow"><b>Tu plan: {current.name}</b><small>Nivel {current.level}, activo hasta el {dateShort(current.expiresAt)}</small></div>
         </div>
       )}
 
-      <div className="disclaimer">
-        <Icon name="info" size={17} style={{ flex: 'none', marginTop: 2 }} />
-        <span>
-          Las ganancias mostradas son parámetros ilustrativos y no constituyen rendimientos garantizados.
-          Los pagos y recompensas reales se activan junto con un modelo económico sostenible y el cumplimiento
-          de los requisitos legales aplicables.
-        </span>
-      </div>
+      {error ? <Empty icon="info" title="No se pudieron cargar los planes" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>
+        : !plans ? <Loader /> : plans.length === 0 ? <Empty icon="crown" title="Ahora no hay planes a la venta" hint="Puedes seguir jugando los puzzles gratis." /> : (
+          <ul className="plans">
+            {plans.map(p => {
+              const mine = current?.id === p.id;
+              const lower = !mine && current && current.level >= p.level;
+              return (
+                <li key={p.id} className={mine ? 'mine' : lower ? 'lower' : ''}>
+                  <div className="plan-head"><span>Nivel {p.level}</span>{mine && <span className="badge ok">Activo</span>}</div>
+                  <h2>{p.name}</h2>
+                  <p className="price">{usdt(p.price)} <i>USDT por {p.durationDays} días</i></p>
+                  <dl>
+                    <div><dt>Puzzles al día</dt><dd>{p.puzzlesPerDay}</dd></div>
+                    <div><dt>Por cada puzzle</dt><dd><Coins value={p.rewardCoins} plus /></dd></div>
+                    <div><dt>Cada día</dt><dd><Coins value={p.dailyCoins} plus /></dd></div>
+                  </dl>
+                  <Button className="btn-block" variant={mine || lower ? 'soft' : 'primary'} disabled={mine || lower}
+                    onClick={() => (user ? setSelected(p) : nav('/login', { state: { from: { pathname: '/plans' } } }))}>
+                    {mine ? 'Es tu plan' : lower ? 'Inferior al tuyo' : current ? 'Cambiar a este plan' : 'Elegir plan'}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-      <Modal open={!!selected} onClose={() => setSelected(null)} title={`Confirmar compra · ${selected?.name || ''}`}>
+      <p className="note">Las monedas de cada plan son premios del juego. Su valor en USDT puede cambiar y no hay una ganancia garantizada.</p>
+
+      <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? `Plan ${selected.name}` : ''}>
         {selected && (
           <>
-            <div className="plan-rows">
-              <div className="plan-row"><span>Precio</span><b>{usdt(selected.price)} USDT</b></div>
-              <div className="plan-row"><span>Saldo disponible</span><b className={wallet?.available >= selected.price ? 'neon' : ''}>{usdt(wallet?.available || 0)} USDT</b></div>
-            </div>
-            <p><small>Se debitará el precio del plan de tu saldo disponible. Podrás resolver {selected.puzzlesPerDay} puzzles diarios durante {selected.durationDays} días y recibir la ganancia diaria configurada.</small></p>
-            <Button className="btn-block" variant="primary" onClick={buy} disabled={busy}>
-              {busy ? 'Procesando…' : `Adquirir por ${usdt(selected.price)} USDT`}
-            </Button>
+            {current && (
+              <div className="warn" role="alert">
+                <Icon name="info" size={20} />
+                <p><b>Perderás tu plan {current.name}.</b> Se cierra al comprar este, aunque le queden días, y no se devuelve su precio.</p>
+              </div>
+            )}
+            <dl className="lines">
+              <div><dt>Precio</dt><dd>{usdt(selected.price)} USDT</dd></div>
+              <div><dt>Tu saldo</dt><dd>{usdt(wallet?.available)} USDT</dd></div>
+              <div><dt>Incluye</dt><dd>{selected.puzzlesPerDay} puzzles al día de +{cpz(selected.rewardCoins)} {coin.symbol}</dd></div>
+              <div><dt>Duración</dt><dd>{selected.durationDays} días</dd></div>
+            </dl>
+            {short ? (
+              <>
+                <p className="muted">Te faltan {usdt(selected.price - (wallet?.available || 0))} USDT. Puedes depositar o cambiar tus {coin.symbol}.</p>
+                <div className="actions">
+                  <Button variant="primary" onClick={() => nav('/profile/deposits')}>Depositar</Button>
+                  <Button variant="soft" onClick={() => nav('/profile/swap')}>Cambiar {coin.symbol}</Button>
+                </div>
+              </>
+            ) : (
+              <Button className="btn-block" variant="primary" onClick={buy} disabled={busy}>
+                {busy ? 'Activando…' : current ? `Perder ${current.name} y pagar ${usdt(selected.price)} USDT` : `Pagar ${usdt(selected.price)} USDT`}
+              </Button>
+            )}
           </>
         )}
       </Modal>
-    </div>
+    </>
   );
 }

@@ -1,260 +1,222 @@
-// Prueba integral de Worldpuz contra el backend real (PostgreSQL).
-// Uso: node tools/smoke-test.mjs [http://localhost:4000]
-// Cubre: salud, registro con Gmail y referido, Google inválido, login,
-// planes con pago por puzzle, juego aleatorio 3×3, límite diario, depósitos
-// y retiros con flujo administrativo, billeteras/métodos de pago editables,
-// referidos, notificaciones, público y estadísticas.
+// Prueba integral contra una API en marcha con una base de datos DE PRUEBAS:
+// crea usuarios, planes y retiros, y cambia ajustes. No usar con la base real.
+// Uso: npm run smoke -- http://localhost:4000
 const BASE = process.argv[2] || 'http://localhost:4000';
-let ok = 0, fail = 0;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Worldpuz2026!';
 const uniq = Date.now().toString(36).slice(-6);
-
-function check(name, cond, extra = '') {
-  if (cond) { ok++; console.log(`✓ ${name}`); }
-  else { fail++; console.log(`✗ ${name} ${extra}`); }
-}
-
-async function call(method, path, body, token) {
-  const headers = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const res = await fetch(BASE + '/api' + path, {
-    method, headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined
-  });
-  let json = {};
-  try { json = await res.json(); } catch {}
-  if (!res.ok) throw Object.assign(new Error(json.error || `HTTP ${res.status}`), { status: res.status, code: json.code, json });
-  return { status: res.status, json };
-}
+let ok = 0, fail = 0;
+const check = (name, cond, extra = '') => {
+  cond ? ok++ : fail++;
+  console.log(`${cond ? '✓' : '✗'} ${name}${cond ? '' : ' ' + (typeof extra === 'string' ? extra : JSON.stringify(extra))}`);
+};
+const near = (a, b) => Math.abs(a - b) < 0.0002;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-async function expectError(name, fn, code) {
-  try { await fn(); check(name, false, '(no lanzó error)'); }
-  catch (e) { check(name, e.status === 400 && (!code || e.code === code), `status=${e.status} code=${e.code || '-'} ${e.message}`); }
+async function raw(method, path, body, token) {
+  const res = await fetch(BASE + '/api' + path, {
+    method,
+    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  return { status: res.status, json: await res.json().catch(() => ({})) };
+}
+async function call(method, path, body, token) {
+  const r = await raw(method, path, body, token);
+  if (r.status !== 200) throw new Error(`${method} ${path}: ${r.status} ${JSON.stringify(r.json)}`);
+  return r.json;
+}
+async function refuses(name, code, ...args) {
+  const r = await raw(...args);
+  check(name, r.status === 400 && (!code || r.json.code === code), r);
 }
 
-// ---------- 1. Salud y público ----------
-{
-  const res = await fetch(BASE + '/api/health');
-  const j = await res.json();
-  check('health responde ok', res.status === 200 && j.ok === true);
-  const { json: cfg } = await call('GET', '/config');
-  check('config pública', typeof cfg.minDeposit === 'number' && typeof cfg.siteUrl === 'string');
-  const { json: acts } = await call('GET', '/activity?limit=5');
-  check('actividad pública', Array.isArray(acts));
-  const { json: rank } = await call('GET', '/ranking');
-  check('ranking público', Array.isArray(rank));
-  const { json: anns } = await call('GET', '/announcements');
-  check('anuncios sembrados', anns.length >= 3);
+let n = 0;
+async function newUser(ref) {
+  const name = `${"uvwxyz"[n++]}${uniq.slice(-2)}_${uniq}`;
+  const j = await call('POST', '/auth/register', { username: name, email: `${name}@gmail.com`, password: 'Password123', ref });
+  return { name, token: j.token, id: j.user.id, ref: j.user.refCode };
+}
+const masked = (u) => u.name.slice(0, 3) + "***"; // el banner no publica el nombre entero
+const wallet = async (u) => (await call('GET', '/auth/me', undefined, u.token)).wallet;
+async function play(u) {
+  const { session } = await call('POST', '/game/start', {}, u.token);
+  await sleep(1100);
+  return call('POST', '/game/finish', { sessionId: session.sessionId, token: session.token, placements: session.trayOrder }, u.token);
 }
 
-// ---------- 2. Registro (usuario + Gmail + contraseña + referido opcional) ----------
-let tokA, tokB, refCodeA;
-{
-  const { status, json } = await call('POST', '/auth/register', { username: `sma_${uniq}`, email: `sma_${uniq}@gmail.com`, password: 'Password123' });
-  check('registro con Gmail', status === 200 && json.token && json.user.email === `sma_${uniq}@gmail.com`);
-  tokA = json.token; refCodeA = json.user.refCode;
+const admin = (await call('POST', '/admin/login', { username: 'admin', password: ADMIN_PASSWORD })).token;
+const settings = (s) => call('PUT', '/admin/settings', s, admin);
+const give = (u, amount, currency) => call('POST', `/admin/users/${u.id}/adjust`, { amount, currency, reason: 'prueba' }, admin);
+const original = await call('GET', '/admin/settings', undefined, admin);
+await settings({
+  coin_value_usdt: 0.01, ad_seconds: 1, min_game_seconds: 1, free_daily_puzzles: 2, free_puzzle_reward_coins: 1, puzzle_bonus_coins: 0,
+  roulette_free_spins: 1, roulette_plan_spins: 2, roulette_ad_for_plans: 1, swap_min_coins: 100, swap_fee_pct: 0,
+  min_withdrawal_usdt: 10, withdrawal_fee_pct: 2, bonus_registration_coins: 50, bonus_registration_release: 'on_first_plan',
+  bonus_first_plan_pct: 5, commission_puzzle_pct: 10
+});
 
-  const { json: j2 } = await call('POST', '/auth/register', { username: `smb_${uniq}`, email: `smb_${uniq}@gmail.com`, password: 'Password123', ref: refCodeA });
-  check('registro con código de referido', j2.user.referredBy !== null);
-  tokB = j2.token;
+// Público
+const cfg = await call('GET', '/config');
+check('la configuración pública trae la moneda', cfg.coin.symbol === 'CPZ' && cfg.coin.value === 0.01, cfg);
+check('una ruta desconocida devuelve 404', (await raw('GET', '/no-existe')).status === 404);
+check('sin sesión devuelve 401', (await raw('GET', '/game/status')).status === 401);
+const plans = await call('GET', '/plans');
+check('planes ordenados con pago en monedas', plans.length >= 3 && plans.every((p, i) => p.rewardCoins >= 0 && (!i || p.level > plans[i - 1].level)));
 
-  await expectError('usuario duplicado rechazado', () => call('POST', '/auth/register', { username: `sma_${uniq}`, email: `x_${uniq}@gmail.com`, password: 'Password123' }));
-  await expectError('correo inválido rechazado', () => call('POST', '/auth/register', { username: `smc_${uniq}`, email: 'no-es-correo', password: 'Password123' }));
-  await expectError('contraseña corta rechazada', () => call('POST', '/auth/register', { username: `smd_${uniq}`, email: `smd_${uniq}@gmail.com`, password: 'corta' }));
-  await expectError('código de referido inválido', () => call('POST', '/auth/register', { username: `sme_${uniq}`, email: `sme_${uniq}@gmail.com`, password: 'Password123', ref: 'NOEXISTE0' }));
+// Registro, acceso y referidos
+const A = await newUser();
+const B = await newUser(A.ref.toLowerCase());
+await refuses('código de referido inexistente', null, 'POST', '/auth/register', { username: `z${uniq}`, email: `z${uniq}@gmail.com`, password: 'Password123', ref: 'NOEXISTE' });
+await refuses('usuario repetido', null, 'POST', '/auth/register', { username: A.name, email: `y${uniq}@gmail.com`, password: 'Password123' });
+await refuses('Google sin configurar se rechaza', null, 'POST', '/auth/google', { credential: 'a.b.c' });
+check('acceso con contraseña', !!(await call('POST', '/auth/login', { identifier: A.name, password: 'Password123' })).token);
+let refs = await call('GET', '/referrals', undefined, A.token);
+check('el invitado aparece en la lista', JSON.stringify(refs).includes(B.name), refs);
+check('el registro sale en el banner', (await call('GET', '/activity')).some(a => a.kind === 'register' && a.username === masked(B)));
+
+// Puzzle gratis: exige anuncio
+let r = await play(B);
+check('puzzle gratis queda pendiente de anuncio', r.result?.needsAd === true && r.wallet.coins === 0, r);
+const ref1 = { kind: 'puzzle', refId: r.result.resultId };
+await refuses('canjear sin anuncio', 'AD_REQUIRED', 'POST', '/rewards/claim', ref1, B.token);
+let ad = await call('POST', '/rewards/ad', ref1, B.token);
+await refuses('canjear antes de que acabe el anuncio', 'AD_NOT_FINISHED', 'POST', '/rewards/claim', { ...ref1, ...ad }, B.token);
+await refuses('otro usuario no puede canjearlo', 'NOT_PENDING', 'POST', '/rewards/ad', ref1, A.token);
+await sleep(1100);
+const twice = await Promise.all([1, 2, 3].map(() => raw('POST', '/rewards/claim', { ...ref1, ...ad }, B.token)));
+check('tres canjes a la vez pagan uno solo', twice.filter(x => x.status === 200).length === 1 && (await wallet(B)).coins === 1, twice);
+check('quien invitó cobra su comisión', near((await wallet(A)).coins, 0.1), await wallet(A));
+check('el puzzle gratis no sale en el banner', !(await call('GET', '/activity')).some(a => a.kind === 'puzzle' && a.username === masked(B)));
+
+// Validaciones de la partida
+let s = (await call('POST', '/game/start', {}, B.token)).session;
+await refuses('demasiado rápido', 'TOO_FAST', 'POST', '/game/finish', { sessionId: s.sessionId, token: s.token, placements: s.trayOrder }, B.token);
+s = (await call('POST', '/game/start', {}, B.token)).session;
+await sleep(1100);
+await refuses('piezas mal puestas', 'INVALID_PLACEMENT', 'POST', '/game/finish', { sessionId: s.sessionId, token: s.token, placements: [...s.trayOrder].reverse() }, B.token);
+const chosen = (await call('GET', '/game/puzzles', undefined, B.token)).puzzles[3];
+s = (await call('POST', '/game/start', { puzzleId: chosen.id }, B.token)).session;
+check('se juega el puzzle elegido', s.puzzleId === chosen.id && new Set([...s.preSlots, ...s.trayOrder]).size === 9);
+r = await play(B);
+await refuses('límite diario', 'DAILY_LIMIT', 'POST', '/game/start', {}, B.token);
+const pendingFree = { kind: 'puzzle', refId: r.result.resultId };
+
+// Planes: uno solo
+const [p1, p2, p3] = plans;
+await refuses('sin saldo no hay plan', null, 'POST', `/plans/${p1.id}/purchase`, {}, B.token);
+await give(B, 100, 'USDT'); await give(A, 100, 'USDT');
+await call('POST', `/plans/${p1.id}/purchase`, {}, A.token);
+await call('POST', `/plans/${p1.id}/purchase`, {}, B.token);
+const both = await Promise.all([1, 2].map(() => raw('POST', `/plans/${p2.id}/purchase`, {}, B.token)));
+const wB = await wallet(B);
+check('dos compras a la vez cobran una', both.filter(x => x.status === 200).length === 1 && near(wB.available, 100 - p1.price - p2.price), { both, wB });
+let me = await call('GET', '/auth/me', undefined, B.token);
+check('el plan nuevo sustituye al anterior', me.user.plan?.level === p2.level, me.user);
+await refuses('no se puede bajar de plan', 'PLAN_DOWNGRADE', 'POST', `/plans/${p1.id}/purchase`, {}, B.token);
+check('el plan de otro usuario no cambia', (await call('GET', '/auth/me', undefined, A.token)).user.plan?.level === p1.level);
+const bonus = 50 + p1.price * 0.05 / 0.01;
+check('bono de registro y de primer plan', near((await wallet(A)).coins, 0.1 + bonus), { got: (await wallet(A)).coins, want: 0.1 + bonus });
+
+// Con plan: sin anuncio, y el servidor sigue vivo tras mejorar de plan
+let before = (await wallet(B)).coins;
+r = await play(B);
+check('con plan se cobra sin anuncio', r.result?.needsAd === false && near(r.wallet.coins, before + p2.rewardCoins), r);
+await call('POST', '/rewards/claim', pendingFree, B.token);
+check('un premio pendiente se cobra sin anuncio al tener plan', near((await wallet(B)).coins, before + p2.rewardCoins + 1));
+check('el puzzle con plan sale en el banner', (await call('GET', '/activity')).some(a => a.kind === 'puzzle' && a.username === masked(B)));
+await sleep(200);
+check('el ranking incluye al jugador', (await call('GET', '/ranking')).length > 0 && (await raw('GET', '/health')).status === 200);
+
+// Ruleta
+let ro = await call('GET', '/rewards/roulette', undefined, B.token);
+check('probabilidades visibles que suman 100', near(ro.prizes.reduce((a, p) => a + p.chance, 0), 100) && ro.spinsLeft === 2, ro);
+const old = (await call('GET', '/admin/roulette', undefined, admin)).prizes;
+const prize = await call('POST', '/admin/roulette', { label: 'Prueba', coins: 7, weight: 1000000 }, admin);
+const spins = await Promise.all([1, 2, 3, 4].map(() => raw('POST', '/rewards/roulette/spin', {}, B.token)));
+check('no se superan las tiradas del día', spins.filter(x => x.status === 200).length === 2, spins);
+const sp = spins.find(x => x.status === 200).json;
+check('la ruleta exige anuncio', sp.needsAd === true || sp.coins === 0, sp);
+before = (await wallet(B)).coins;
+await refuses('canjear la ruleta sin anuncio', 'AD_REQUIRED', 'POST', '/rewards/claim', { kind: 'spin', refId: sp.spinId }, B.token);
+ad = await call('POST', '/rewards/ad', { kind: 'spin', refId: sp.spinId }, B.token);
+await sleep(1100);
+await call('POST', '/rewards/claim', { kind: 'spin', refId: sp.spinId, ...ad }, B.token);
+check('la ruleta paga el premio', near((await wallet(B)).coins, before + sp.coins));
+check('el resultado de la ruleta sale en el banner', (await call('GET', '/activity')).some(a => a.kind === 'roulette' && a.username === masked(B)));
+await call('PUT', `/admin/roulette/${prize.id}`, { label: 'Otro', coins: 9, weight: 0, active: false }, admin);
+check('el admin edita premios', (await call('GET', '/admin/roulette', undefined, admin)).prizes.some(p => p.id === prize.id && p.coins === 9 && !p.active));
+await call('DELETE', `/admin/roulette/${prize.id}`, undefined, admin);
+check('el admin quita premios', (await call('GET', '/admin/roulette', undefined, admin)).prizes.length === old.length);
+
+// Canje de monedas
+const C = await newUser();
+await give(C, 1000, 'CPZ');
+await refuses('canje por debajo del mínimo', null, 'POST', '/wallet/swap', { coins: 50, rate: 0.01 }, C.token);
+await refuses('canje con precio antiguo', 'RATE_CHANGED', 'POST', '/wallet/swap', { coins: 200, rate: 0.5 }, C.token);
+await refuses('canje sin monedas suficientes', null, 'POST', '/wallet/swap', { coins: 5000, rate: 0.01 }, C.token);
+r = await call('POST', '/wallet/swap', { coins: 200, rate: 0.01 }, C.token);
+check('200 CPZ son 2 USDT', near(r.wallet.available, 2) && near(r.wallet.coins, 800), r);
+await settings({ coin_value_usdt: 0.05, swap_fee_pct: 10 });
+r = await call('POST', '/wallet/swap', { coins: 800, rate: 0.05 }, C.token);
+check('el nuevo valor y la comisión se aplican', near(r.wallet.available, 38) && r.wallet.coins === 0, r);
+await settings({ coin_value_usdt: 0.01, swap_fee_pct: 0 });
+await refuses('valor de moneda no válido', null, 'PUT', '/admin/settings', { coin_value_usdt: 'abc' }, admin);
+
+// Retiros
+const addr = 'T' + 'A'.repeat(33);
+const wd = await Promise.all([1, 2].map(() => raw('POST', '/wallet/withdrawals', { amount: 30, network: 'TRC20', address: addr }, C.token)));
+let wC = await wallet(C);
+check('no se retira dos veces el mismo saldo', wd.filter(x => x.status === 200).length === 1 && near(wC.available, 8) && near(wC.pending, 30), { wd, wC });
+let list = await call('GET', '/admin/finance/withdrawals', undefined, admin);
+let id = list.find(w => w.username === C.name).id;
+await call('POST', `/admin/finance/withdrawals/${id}/reject`, { note: 'prueba' }, admin);
+wC = await wallet(C);
+check('al rechazar vuelve el saldo', near(wC.available, 38) && near(wC.pending, 0), wC);
+await call('POST', '/wallet/withdrawals', { amount: 30, network: 'TRC20', address: addr }, C.token);
+id = (await call('GET', '/admin/finance/withdrawals', undefined, admin)).find(w => w.username === C.name && w.status === 'pending').id;
+const ap = await Promise.all([1, 2].map(() => raw('POST', `/admin/finance/withdrawals/${id}/approve`, {}, admin)));
+await call('POST', `/admin/finance/withdrawals/${id}/complete`, {}, admin);
+wC = await wallet(C);
+check('aprobar y completar', ap.filter(x => x.status === 200).length === 1 && near(wC.available, 8) && near(wC.pending, 0) && near(wC.totalWithdrawn, 30), { ap, wC });
+await refuses('retiro mínimo', null, 'POST', '/wallet/withdrawals', { amount: 1, network: 'TRC20', address: addr }, C.token);
+
+// Depósitos
+const dep = await call('GET', '/wallet/deposit-info', undefined, C.token);
+check('no se ofrecen direcciones de ejemplo', !JSON.stringify(dep).match(/DEMO|123456789/), dep);
+
+// Movimientos: la suma cuadra con cada saldo
+const tx = await call('GET', '/wallet/transactions?limit=100', undefined, C.token);
+const rows = tx.items || tx.transactions || tx;
+const sum = (c) => rows.filter(t => t.currency === c).reduce((a, t) => a + t.amount, 0);
+check('los movimientos cuadran con los saldos', near(sum('USDT'), wC.available) && near(sum('CPZ'), wC.coins), { usdt: sum('USDT'), cpz: sum('CPZ'), wC });
+
+// Administración de planes
+const level = 99;
+const np = await call('POST', '/admin/plans', { level, name: 'Prueba', price: 1, dailyCoins: 1, rewardCoins: 2, puzzlesPerDay: 1, durationDays: 5 }, admin);
+const adminPlans = await call('GET', '/admin/plans', undefined, admin);
+const mine = adminPlans.find(p => p.level === level);
+check('crear plan con su devolución calculada', mine?.returns.pct === 15 * 0.01 / 1 * 100, { np, mine });
+await call('PUT', `/admin/plans/${mine.id}`, { level, name: 'Prueba 2', price: 1, dailyCoins: 1, rewardCoins: 3, puzzlesPerDay: 1, durationDays: 5 }, admin);
+check('editar plan', (await call('GET', '/plans')).find(p => p.id === mine.id)?.rewardCoins === 3);
+await call('POST', `/plans/${mine.id}/purchase`, {}, C.token);
+await call('DELETE', `/admin/plans/${mine.id}`, undefined, admin);
+check('un plan quitado ya no se vende', !(await call('GET', '/plans')).some(p => p.id === mine.id));
+check('quien lo compró lo conserva', (await call('GET', '/auth/me', undefined, C.token)).user.plan?.name === 'Prueba 2');
+check('se puede reutilizar el nivel', !!(await call('POST', '/admin/plans', { level, name: 'Otro', price: 1, dailyCoins: 0, rewardCoins: 1, puzzlesPerDay: 1, durationDays: 5 }, admin)));
+await call('DELETE', `/admin/plans/${(await call('GET', '/plans')).find(p => p.level === level).id}`, undefined, admin);
+
+// El resto del panel responde
+for (const p of ['/admin/stats/overview', '/admin/stats/daily', '/admin/users', `/admin/users/${C.id}`, '/admin/finance/deposits', '/admin/finance/swaps', '/admin/finance/transactions', '/admin/referrals', '/admin/library/puzzles', '/admin/settings/announcements', '/admin/audit-logs', '/admin/tickets']) {
+  const x = await raw('GET', p, undefined, admin);
+  check(`GET ${p}`, x.status === 200, x);
 }
-
-// ---------- 3. Login y sesión ----------
-{
-  const { json } = await call('POST', '/auth/login', { identifier: `sma_${uniq}`, password: 'Password123' });
-  check('login por usuario', !!json.token);
-  const { json: j2 } = await call('POST', '/auth/login', { identifier: `sma_${uniq}@gmail.com`, password: 'Password123' });
-  check('login por Gmail', !!j2.token);
-  await expectError('login con contraseña incorrecta', () => call('POST', '/auth/login', { identifier: `sma_${uniq}`, password: 'Incorrecta1' }));
-  const { json: me } = await call('GET', '/auth/me', undefined, tokB);
-  check('auth/me con wallet y juego', me.wallet && me.game && typeof me.game.quota === 'number');
+for (const p of ['/notifications', '/wallet/deposits', '/wallet/withdrawals', '/wallet/swap', '/game/status', '/referrals']) {
+  const x = await raw('GET', p, undefined, C.token);
+  check(`GET ${p}`, x.status === 200, x);
 }
+check('un usuario no entra al panel', [401, 403].includes((await raw('GET', '/admin/stats/overview', undefined, C.token)).status));
+await refuses('cambiar contraseña exige la actual', null, 'POST', '/admin/password', { current: 'mala', next: 'OtraClave2026' }, admin);
 
-// ---------- 4. Google Sign-In (validación de token) ----------
-{
-  await expectError('ID token de Google inválido rechazado',
-    () => call('POST', '/auth/google', { credential: 'token-falso' }), 'GOOGLE_INVALID');
-}
-
-// ---------- 5. Planes (pago por puzzle) ----------
-{
-  const { json: plans } = await call('GET', '/plans');
-  check('15 planes sembrados', plans.length === 15, `got ${plans.length}`);
-  const n3 = plans.find(p => p.level === 3);
-  check('plan N3 con pago por puzzle', n3 && n3.rewardPerPuzzle === 0.10);
-  await expectError('compra sin saldo rechazada', () => call('POST', `/plans/${n3.id}/purchase`, {}, tokB), 'INSUFFICIENT_FUNDS');
-}
-
-// ---------- 6. Depósitos: info, validaciones y aprobación administrativa ----------
-let depId;
-{
-  const { json: info } = await call('GET', '/wallet/deposit-info', undefined, tokB);
-  check('info de depósito con redes y métodos de pago',
-    Array.isArray(info.networks) && info.networks.length >= 3 && Array.isArray(info.paymentMethods) && info.paymentMethods.length >= 1);
-  await expectError('depósito bajo el mínimo', () => call('POST', '/wallet/deposits', { amount: 1, network: 'TRC20' }, tokB));
-  await expectError('red inválida', () => call('POST', '/wallet/deposits', { amount: 20, network: 'SOL' }, tokB));
-  const { json: dep } = await call('POST', '/wallet/deposits', { amount: 20, network: 'TRC20', txid: 'hash-demo-123' }, tokB);
-  check('depósito registrado', dep.deposit.status === 'pending');
-  depId = dep.deposit.id;
-
-  const { json: ad } = await call('POST', '/admin/login', { username: 'admin', password: 'Worldpuz2026!' });
-  const at = ad.token;
-  const { json: pending } = await call('GET', '/admin/finance/deposits?status=pending', undefined, at);
-  check('admin ve depósito pendiente', pending.some(d => d.id === depId));
-  await call('POST', `/admin/finance/deposits/${depId}/approve`, {}, at);
-  const { json: w } = await call('GET', '/wallet', undefined, tokB);
-  check('saldo acreditado tras aprobar depósito', w.wallet.available === 20, `saldo=${w.wallet.available}`);
-}
-
-// ---------- 7. Compra de plan (N3) y referidos ----------
-{
-  const { json: bought } = await call('POST', '/plans/3/purchase', {}, tokB);
-  check('plan N3 activo', bought.user.plan && bought.user.plan.level === 3);
-  const { json: w } = await call('GET', '/wallet', undefined, tokB);
-  check('saldo descontado por el plan', w.wallet.available === 5, `saldo=${w.wallet.available}`);
-}
-
-// ---------- 8. Juego: puzzle aleatorio 3×3, pago por plan, límites ----------
-{
-  const { json: cat } = await call('GET', '/game/puzzles', undefined, tokB);
-  check('biblioteca activa', cat.puzzles.length >= 26, `got ${cat.puzzles.length}`);
-  check('sin niveles: grid 3 y 3 piezas a arrastrar', cat.grid === 3 && cat.piecesToDrag === 3);
-  check('pago por plan activo', cat.reward === 0.10 && cat.rewardSource === 'plan' && cat.plan && cat.plan.level === 3);
-
-  const { json: s1 } = await call('POST', '/game/start', {}, tokB);
-  const sess = s1.session;
-  check('sesión con 6 pre-colocadas y 3 faltantes',
-    sess.preSlots.length === 6 && sess.missingSlots.length === 3 && sess.trayOrder.length === 3);
-  check('recompensa de la sesión = pago del plan', sess.reward === 0.10);
-
-  // Colocación correcta primero (el antifraude rechaza y cierra la sesión).
-  await sleep(4600);
-  const { json: fin } = await call('POST', '/game/finish', { sessionId: sess.sessionId, token: sess.token, placements: sess.trayOrder }, tokB);
-  check('puzzle completado con pago del plan', fin.result.total === 0.10, `total=${fin.result.total}`);
-
-  await expectError('misma sesión no se puede cerrar dos veces', () =>
-    call('POST', '/game/finish', { sessionId: sess.sessionId, token: sess.token, placements: sess.trayOrder }, tokB), 'SESSION_CLOSED');
-
-  // Partida demasiado rápida (antifraude: la partida abre y cierra al instante).
-  const { json: s2 } = await call('POST', '/game/start', {}, tokB);
-  await expectError('token de partida inválido', () =>
-    call('POST', '/game/finish', { sessionId: s2.session.sessionId, token: 'falso', placements: s2.session.trayOrder }, tokB), 'SESSION_TOKEN');
-  await expectError('partida demasiado rápida (antifraude)', () =>
-    call('POST', '/game/finish', { sessionId: s2.session.sessionId, token: s2.session.token, placements: s2.session.trayOrder }, tokB), 'TOO_FAST');
-
-  // Colocación inválida (hueco equivocado)
-  const { json: s3 } = await call('POST', '/game/start', {}, tokB);
-  await sleep(4600);
-  const wrong = s3.session.trayOrder.slice().reverse();
-  if (wrong.join() === s3.session.trayOrder.join()) wrong.reverse();
-  await expectError('colocaciones incorrectas rechazadas', () =>
-    call('POST', '/game/finish', { sessionId: s3.session.sessionId, token: s3.session.token, placements: wrong }, tokB), 'INVALID_PLACEMENT');
-}
-
-// ---------- 9. Referidos ----------
-{
-  const { json: ref } = await call('GET', '/referrals', undefined, tokA);
-  check('referido registrado', ref.stats.total >= 1);
-  check('bono por registro pendiente o acreditado', ref.stats.bonusesCredited > 0 || ref.stats.bonusesPending > 0);
-  check('enlace de invitación con código', ref.link.includes(`ref=${refCodeA}`));
-}
-
-// ---------- 10. Notificaciones ----------
-{
-  const { json: n } = await call('GET', '/notifications', undefined, tokB);
-  check('notificaciones del juego y plan', n.notifications.length >= 2);
-  await call('POST', '/notifications/read', {}, tokB);
-  const { json: n2 } = await call('GET', '/notifications', undefined, tokB);
-  check('marcar todas como leídas', n2.unread === 0);
-}
-
-// ---------- 11. Retiros con flujo administrativo ----------
-let wdId;
-{
-  const { json: info } = await call('GET', '/wallet/withdraw-info', undefined, tokB);
-  check('info de retiro con redes y comisión', info.networks.length >= 3 && typeof info.feePct === 'number');
-  await expectError('retiro bajo el mínimo', () => call('POST', '/wallet/withdrawals', { amount: 5, network: 'TRC20', address: 'T' + 'A'.repeat(33) }, tokB));
-  await expectError('dirección inválida para la red', () => call('POST', '/wallet/withdrawals', { amount: 12, network: 'TRC20', address: '0xnovalido' }, tokB));
-  const { json: dep2 } = await call('POST', '/wallet/deposits', { amount: 12, network: 'TRC20' }, tokB);
-  const { json: ad } = await call('POST', '/admin/login', { username: 'admin', password: 'Worldpuz2026!' });
-  const at = ad.token;
-  const { json: p2 } = await call('GET', '/admin/finance/deposits?status=pending', undefined, at);
-  await call('POST', `/admin/finance/deposits/${dep2.deposit.id}/approve`, {}, at);
-
-  const { json: wd } = await call('POST', '/wallet/withdrawals', { amount: 10, network: 'TRC20', address: 'T' + 'B'.repeat(33) }, tokB);
-  check('retiro registrado con comisión', wd.withdrawal.status === 'pending' && wd.withdrawal.fee === 0.20 && wd.withdrawal.net === 9.80);
-  wdId = wd.withdrawal.id;
-  await call('POST', `/admin/finance/withdrawals/${wdId}/review`, {}, at);
-  await call('POST', `/admin/finance/withdrawals/${wdId}/approve`, {}, at);
-  await call('POST', `/admin/finance/withdrawals/${wdId}/complete`, {}, at);
-  const { json: w2 } = await call('GET', '/wallet', undefined, tokB);
-  check('retiro completado descontado del saldo', w2.wallet.totalWithdrawn === 10, `retirado=${w2.wallet.totalWithdrawn}`);
-  await expectError('retiro ya completado no se vuelve a aprobar', () =>
-    call('POST', `/admin/finance/withdrawals/${wdId}/approve`, {}, at));
-}
-
-// ---------- 12. Billeteras y métodos de pago configurables por el admin ----------
-{
-  const { json: ad } = await call('POST', '/admin/login', { username: 'admin', password: 'Worldpuz2026!' });
-  const at = ad.token;
-  const { json: st } = await call('GET', '/admin/settings', undefined, at);
-  const nets = JSON.parse(st.deposit_networks);
-  nets[0].address = 'TDireccionDelAdminActualizada000000000001';
-  const methods = JSON.parse(st.payment_methods);
-  methods.push({ key: 'efectivo', name: 'Pago en efectivo', details: 'Solo en oficina', active: 1 });
-  const { json: saved } = await call('PUT', '/admin/settings', {
-    deposit_networks: JSON.stringify(nets),
-    payment_methods: JSON.stringify(methods)
-  }, at);
-  check('admin guarda billeteras y métodos', JSON.parse(saved.deposit_networks)[0].address.includes('DelAdmin'));
-  const { json: info } = await call('GET', '/wallet/deposit-info', undefined, tokB);
-  check('usuario ve la dirección actualizada', info.networks[0].address.includes('DelAdmin'));
-  check('usuario ve el método añadido', info.paymentMethods.some(m => m.key === 'efectivo'));
-}
-
-// ---------- 13. Admin: planes, biblioteca, usuarios, stats, auditoría ----------
-{
-  const { json: ad } = await call('POST', '/admin/login', { username: 'admin', password: 'Worldpuz2026!' });
-  const at = ad.token;
-  const lvl = 90 + Math.floor(Math.random() * 9); // nivel único por ejecución (el toggle no borra)
-  const { json: created } = await call('POST', '/admin/plans', { level: lvl, name: 'Plan Test', price: 100, dailyProfit: 1, rewardPerPuzzle: 0.5, puzzlesPerDay: 5, durationDays: 30 }, at);
-  check('admin crea plan con pago por puzzle', created.ok);
-  const { json: plist } = await call('GET', '/admin/plans', undefined, at);
-  const test = plist.find(p => p.level === lvl);
-  check('plan creado visible y editable', test && test.rewardPerPuzzle === 0.5);
-  await call('POST', `/admin/plans/${test.id}/toggle`, {}, at);
-  const { json: pub } = await call('GET', '/plans');
-  check('plan desactivado sale del público', !pub.some(p => p.level === lvl));
-
-  const { json: lib } = await call('GET', '/admin/library/puzzles', undefined, at);
-  check('biblioteca administrable', lib.length >= 26 && typeof lib[0].plays === 'number');
-
-  const { json: users } = await call('GET', `/admin/users?q=sma_${uniq}`, undefined, at);
-  check('búsqueda de usuarios', users.length >= 1);
-  const { json: udet } = await call('GET', `/admin/users/${users[0].id}`, undefined, at);
-  check('detalle de usuario con transacciones', Array.isArray(udet.transactions));
-
-  const { json: ov } = await call('GET', '/admin/stats/overview', undefined, at);
-  check('estadísticas generales', ov.users >= 2 && ov.puzzlesCompleted >= 1);
-  const { json: daily } = await call('GET', '/admin/stats/daily?days=3', undefined, at);
-  check('serie diaria', daily.length === 3);
-  const { json: audit } = await call('GET', '/admin/audit-logs?limit=10', undefined, at);
-  check('auditoría registrada', audit.length >= 5);
-}
-
-// ---------- 14. Accesos no autorizados ----------
-{
-  const r1 = await fetch(BASE + '/api/auth/me');
-  check('ruta de usuario sin token → 401', r1.status === 401, `got ${r1.status}`);
-  const r2 = await fetch(BASE + '/api/admin/users', { headers: { Authorization: `Bearer ${tokA}` } });
-  check('ruta admin con token de usuario → 403', r2.status === 403, `got ${r2.status}`);
-}
-
-console.log(`\nResultado: ${ok} correctas, ${fail} fallidas`);
+await settings(original);
+console.log(`\n${ok} correctas, ${fail} con error`);
 process.exit(fail ? 1 : 0);

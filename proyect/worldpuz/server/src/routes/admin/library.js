@@ -13,7 +13,7 @@ router.get('/puzzles', async (req, res) => {
   const rows = await db.all(`
     SELECT p.*,
       (SELECT COUNT(*) FROM game_results r WHERE r.puzzle_id = p.id) AS plays,
-      (SELECT COALESCE(SUM(r.total_usdt), 0) FROM game_results r WHERE r.puzzle_id = p.id) AS paidU
+      (SELECT COALESCE(SUM(r.reward_coins), 0) FROM game_results r WHERE r.puzzle_id = p.id) AS paidU
     FROM puzzles p ORDER BY p.id`);
   res.json(rows.map(p => ({
     id: p.id, name: p.name, coin: p.coin, image: p.image_path,

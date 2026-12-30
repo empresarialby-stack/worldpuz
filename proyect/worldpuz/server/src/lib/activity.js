@@ -2,25 +2,18 @@ const db = require('../db');
 const { u2n, maskUsername } = require('./util');
 const { broadcast, sendToUser } = require('../ws');
 
-// Registro de actividad real de la plataforma (alimenta el banner "Actividad de la comunidad").
-// Los eventos financieros y de juego solo se publican de usuarios con plan activo;
-// los registros de nuevos usuarios siempre se publican.
-async function userHasActivePlan(userId) {
-  return !!(await db.get("SELECT id FROM user_plans WHERE user_id = ? AND status = 'active'", [userId]));
-}
+// Lo que se publica en el banner de Inicio. Compras, depósitos y retiros quedan
+// solo en el registro interno.
+const PUBLIC_KINDS = ['register', 'puzzle', 'roulette'];
 
-async function logActivity(kind, user, message, amountU = null) {
-  const username = user ? user.username : '';
-  const show = kind === 'register' || (user && await userHasActivePlan(user.id));
-  if (!show) return;
+async function logActivity(kind, user, message, amountU = null, currency = 'CPZ') {
+  const username = maskUsername(user.username);
   const info = await db.run(
-    'INSERT INTO activity_log (user_id, kind, username, message, amount_usdt) VALUES (?, ?, ?, ?, ?) RETURNING id',
-    [user ? user.id : null, kind, maskUsername(username), message, amountU]);
+    'INSERT INTO activity_log (user_id, kind, username, message, amount_usdt, currency) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
+    [user.id, kind, username, message, amountU, currency]);
+  if (!PUBLIC_KINDS.includes(kind)) return;
   broadcast('activity', {
-    id: info.lastInsertRowid,
-    kind,
-    username: maskUsername(username),
-    message,
+    id: info.lastInsertRowid, kind, username, message, currency,
     amount: amountU != null ? u2n(amountU) : null,
     createdAt: new Date().toISOString()
   });
@@ -36,4 +29,4 @@ async function audit(adminId, adminName, action, entity, entityId, details) {
     [adminId, adminName || '', action, entity || '', entityId || null, typeof details === 'string' ? details : JSON.stringify(details || {})]);
 }
 
-module.exports = { logActivity, notify, audit, userHasActivePlan };
+module.exports = { logActivity, notify, audit, PUBLIC_KINDS };

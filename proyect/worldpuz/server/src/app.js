@@ -17,6 +17,7 @@ const referralsRoutes = require('./routes/referrals');
 const supportRoutes = require('./routes/support');
 const notificationsRoutes = require('./routes/notifications');
 const publicRoutes = require('./routes/public');
+const rewardsRoutes = require('./routes/rewards');
 const adminRoutes = require('./routes/admin');
 
 async function buildApp() {
@@ -24,6 +25,8 @@ async function buildApp() {
 
   const app = express();
   app.disable('x-powered-by');
+  // Detrás de Render/Nginx: sin esto todos los visitantes comparten la IP del proxy.
+  app.set('trust proxy', 1);
   app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
   app.use(cors());
   app.use(express.json({ limit: '1mb' }));
@@ -32,18 +35,24 @@ async function buildApp() {
   app.get('/api/health', (req, res) => res.json({ ok: true, name: 'worldpuz-api', ts: new Date().toISOString() }));
 
   // Imágenes subidas por el administrador (biblioteca de puzzles).
-  app.use('/uploads/puzzles', express.static(path.join(UPLOADS_DIR, 'puzzles'), { maxAge: '1d' }));
+  app.use('/uploads/puzzles', express.static(path.join(UPLOADS_DIR, 'puzzles'), {
+    maxAge: '1d',
+    // Un SVG subido no puede ejecutar código aunque se abra directamente.
+    setHeaders: (res) => res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+  }));
 
   // API
   app.use('/api/auth', authRoutes);
   app.use('/api/plans', plansRoutes);
   app.use('/api/game', gameRoutes);
+  app.use('/api/rewards', rewardsRoutes);
   app.use('/api/wallet', walletRoutes);
   app.use('/api/referrals', referralsRoutes);
   app.use('/api/support', supportRoutes);
   app.use('/api/notifications', notificationsRoutes);
-  app.use('/api', publicRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api', publicRoutes);
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
 
   // Manejador de errores (incluye errores de multer).
   // eslint-disable-next-line no-unused-vars
@@ -51,7 +60,7 @@ async function buildApp() {
     const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 400 : 500);
     const message = err.code === 'LIMIT_FILE_SIZE'
       ? 'El archivo es demasiado grande (máximo 3 MB)'
-      : (err.message || 'Error interno');
+      : (status >= 500 ? 'Error interno. Inténtalo de nuevo.' : err.message);
     if (status >= 500) console.error('[worldpuz]', err);
     res.status(status).json({ error: message, code: err.code || undefined });
   });

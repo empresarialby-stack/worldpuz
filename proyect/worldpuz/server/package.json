@@ -2,7 +2,7 @@
   "name": "worldpuz-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Worldpuz API — Node.js + Express + SQLite (alternativa relacional a PostgreSQL)",
+  "description": "API de Worldpuz (Express y PostgreSQL)",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",

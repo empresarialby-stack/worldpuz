@@ -1,36 +1,26 @@
-import React from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
-import TopBar from '../../components/TopBar';
+import React, { useEffect, useRef } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 
 const MENU = [
-  { to: '/profile', icon: 'user', label: 'Mi cuenta', end: true },
-  { to: '/profile/wallet', icon: 'wallet', label: 'Billetera' },
-  { to: '/profile/deposits', icon: 'deposit', label: 'Depósitos' },
-  { to: '/profile/withdrawals', icon: 'withdraw', label: 'Retiros' },
-  { to: '/profile/history', icon: 'history', label: 'Historial de acciones' },
-  { to: '/profile/support', icon: 'support', label: 'Soporte' },
-  { to: '/profile/community', icon: 'community', label: 'Comunidad' }
+  ['/profile', 'Mi cuenta'], ['/profile/wallet', 'Billetera'], ['/profile/swap', 'Cambiar monedas'],
+  ['/profile/deposits', 'Depósitos'], ['/profile/withdrawals', 'Retiros'], ['/profile/history', 'Historial'],
+  ['/profile/support', 'Soporte'], ['/profile/community', 'Comunidad']
 ];
 
-// Centro de cuenta: navegación entre información personal, billetera,
-// depósitos, retiros, historial, soporte y comunidad.
-// SIN botón de cierre de sesión por diseño: la sesión queda fija en el
-// dispositivo para evitar cuentas múltiples (requisito de producto).
+// No hay botón de cerrar sesión: es una decisión del producto para evitar cuentas múltiples.
 export default function ProfileLayout() {
+  const { pathname } = useLocation();
+  const nav = useRef(null);
+  useEffect(() => { // en el móvil, la pestaña activa siempre a la vista
+    const tab = nav.current.querySelector('.active');
+    if (tab) nav.current.scrollLeft = tab.offsetLeft - (nav.current.clientWidth - tab.offsetWidth) / 2;
+  }, [pathname]);
   return (
-    <div className="app-shell">
-      <TopBar />
-      <div className="tabs-scroll">
-        <div className="tabs">
-          {MENU.map(m => (
-            <NavLink key={m.to} to={m.to} end={m.end}
-              className={({ isActive }) => `tab ${isActive ? 'tab-active' : ''}`}>
-              {m.label}
-            </NavLink>
-          ))}
-        </div>
-      </div>
+    <>
+      <nav ref={nav} className="tabs-scroll" aria-label="Tu perfil">
+        <div className="tabs">{MENU.map(([to, label]) => <NavLink key={to} to={to} end={to === '/profile'} className="tab">{label}</NavLink>)}</div>
+      </nav>
       <Outlet />
-    </div>
+    </>
   );
 }

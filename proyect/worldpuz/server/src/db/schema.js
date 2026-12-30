@@ -232,8 +232,86 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `;
 
+// Ampliaciones de la versión CoinsPuzz (idempotentes, no borran datos).
+//  · CPZ usa las mismas unidades enteras de 1e4 que USDT.
+//  · En transactions / activity_log / referral_bonuses la columna «amount_usdt»
+//    guarda el importe en la moneda que indique «currency».
+const DDL_COINS = `
+ALTER TABLE wallets ADD COLUMN IF NOT EXISTS available_coins    BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE wallets ADD COLUMN IF NOT EXISTS total_earned_coins BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE wallets ADD COLUMN IF NOT EXISTS total_bonus_coins  BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE transactions     ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'USDT';
+ALTER TABLE activity_log     ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'USDT';
+ALTER TABLE referral_bonuses ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'USDT';
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS reward_coins BIGINT;
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS daily_coins  BIGINT;
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS archived     SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE plans DROP CONSTRAINT IF EXISTS plans_level_key;
+CREATE UNIQUE INDEX IF NOT EXISTS plans_level_live ON plans(level) WHERE archived = 0;
+ALTER TABLE withdrawals  ADD COLUMN IF NOT EXISTS reserved     SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE game_results ADD COLUMN IF NOT EXISTS reward_coins BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE game_results ADD COLUMN IF NOT EXISTS claim_status TEXT NOT NULL DEFAULT 'claimed';
+
+CREATE TABLE IF NOT EXISTS roulette_prizes (
+  id     SERIAL PRIMARY KEY,
+  label  TEXT NOT NULL,
+  coins  BIGINT NOT NULL DEFAULT 0,
+  weight INTEGER NOT NULL DEFAULT 1,
+  active SMALLINT NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS roulette_spins (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id),
+  prize_id   INTEGER,
+  label      TEXT NOT NULL,
+  coins      BIGINT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','claimed')),
+  day_key    TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${NOW_ISO},
+  claimed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_spins_user ON roulette_spins(user_id, day_key);
+
+CREATE TABLE IF NOT EXISTS ad_views (
+  id           SERIAL PRIMARY KEY,
+  user_id      INTEGER NOT NULL REFERENCES users(id),
+  kind         TEXT NOT NULL CHECK (kind IN ('puzzle','spin')),
+  ref_id       INTEGER NOT NULL,
+  token        TEXT NOT NULL,
+  started_ms   BIGINT NOT NULL,
+  completed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ads_user ON ad_views(user_id);
+
+CREATE TABLE IF NOT EXISTS swaps (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id),
+  coins      BIGINT NOT NULL,
+  rate       NUMERIC NOT NULL,
+  fee_usdt   BIGINT NOT NULL DEFAULT 0,
+  net_usdt   BIGINT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${NOW_ISO}
+);
+CREATE INDEX IF NOT EXISTS idx_swaps_user ON swaps(user_id);
+
+CREATE TABLE IF NOT EXISTS app_secrets (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+`;
+
+const TABLES = ['users', 'plans', 'user_plans', 'puzzles', 'game_sessions', 'game_results', 'wallets',
+  'transactions', 'deposits', 'withdrawals', 'referrals', 'referral_bonuses', 'notifications',
+  'support_tickets', 'support_messages', 'announcements', 'admin_users', 'audit_logs', 'activity_log',
+  'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'app_secrets'];
+
 async function ensureSchema(execFn) {
   await execFn(DDL);
+  await execFn(DDL_COINS);
+  // La API es la única que lee la base: con RLS activo y sin políticas, la clave
+  // pública de Supabase no puede ver nada. El propietario (este servidor) no se ve afectado.
+  await execFn(TABLES.map(t => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join('\n'));
 }
 
-module.exports = { ensureSchema, DDL };
+module.exports = { ensureSchema };
