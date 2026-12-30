@@ -1,14 +1,12 @@
 const express = require('express');
 const path = require('path');
 const db = require('../../db');
-const { adminAuth } = require('../../middleware');
 const { supportUpload } = require('../../middleware/uploads');
 const { badRequest } = require('../../lib/util');
 const { notify, audit } = require('../../lib/activity');
 const { UPLOADS_DIR } = require('../../paths');
 
 const router = express.Router();
-router.use(adminAuth);
 const NOW = () => new Date().toISOString();
 
 router.get('/', async (req, res) => {

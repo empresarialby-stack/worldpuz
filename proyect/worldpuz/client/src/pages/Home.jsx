@@ -46,10 +46,10 @@ export default function Home() {
             <Earn to="/play" icon="puzzle" title="Puzzles gratis">
               {config ? `${config.freePuzzles} al día, +${cpz(config.freeReward)} ${coin.symbol} cada uno` : 'Todos los días'}
             </Earn>
-            <Earn to="/plans" icon="crown" title="Planes">Más puzzles al día, mejor premio y monedas diarias</Earn>
+            <Earn to="/plans" icon="crown" title="Planes">Mejor premio por puzzle, monedas cada día y sin anuncios</Earn>
             {config?.rouletteEnabled !== false && <Earn to="/roulette" icon="wheel" title="Ruleta">Tiradas cada día con premios en {coin.symbol}</Earn>}
             <Earn to="/invite" icon="gift" title="Referidos">
-              {config ? `+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, y ${config.referral.commissionPct} % de lo que gana con puzzles` : 'Premios por cada persona que invites'}
+              {config ? `+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, ${config.referral.commissionPct} % de lo que gana con puzzles${config.referral.validSpins > 0 ? ' y giros gratis de ruleta' : ''}` : 'Premios por cada persona que invites'}
             </Earn>
           </ul>
         </section>
@@ -59,7 +59,6 @@ export default function Home() {
         </section>
       </div>
 
-      <p className="note">Los premios y el valor de {coin.symbol} los fija la administración y pueden cambiar. No son una inversión ni una ganancia garantizada.</p>
     </>
   );
 }

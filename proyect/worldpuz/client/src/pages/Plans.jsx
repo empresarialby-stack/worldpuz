@@ -7,7 +7,7 @@ import Icon from '../components/Icons';
 import { cpz, usdt, dateShort } from '../format';
 
 export default function Plans() {
-  const { user, wallet, coin, toast, refreshMe } = useApp();
+  const { user, wallet, coin, config, toast, refreshMe } = useApp();
   const nav = useNavigate();
   const [plans, setPlans] = useState(null);
   const [error, setError] = useState(null);
@@ -36,7 +36,7 @@ export default function Plans() {
 
   return (
     <>
-      <PageHead title="Planes">Con un plan juegas más puzzles al día, cobras más por cada uno y no ves anuncios para canjearlos. Solo puedes tener un plan a la vez.</PageHead>
+      <PageHead title="Planes">Con un plan cobras más por cada puzzle, recibes monedas cada día y no ves anuncios para canjear los puzzles. Cada uno muestra su precio y lo que devuelve en total. Solo puedes tener un plan a la vez.</PageHead>
 
       {current && (
         <div className="card current-plan">
@@ -60,6 +60,8 @@ export default function Plans() {
                     <div><dt>Puzzles al día</dt><dd>{p.puzzlesPerDay}</dd></div>
                     <div><dt>Por cada puzzle</dt><dd><Coins value={p.rewardCoins} plus /></dd></div>
                     <div><dt>Cada día</dt><dd><Coins value={p.dailyCoins} plus /></dd></div>
+                    {p.extraSpins > 0 && <div><dt>Ruleta</dt><dd>+{p.extraSpins} al día</dd></div>}
+                    {p.returns && <div className="plan-total"><dt>Devuelve en total</dt><dd>unos {usdt(p.returns.usdt)} USDT</dd></div>}
                   </dl>
                   <Button className="btn-block" variant={mine || lower ? 'soft' : 'primary'} disabled={mine || lower}
                     onClick={() => (user ? setSelected(p) : nav('/login', { state: { from: { pathname: '/plans' } } }))}>
@@ -70,8 +72,6 @@ export default function Plans() {
             })}
           </ul>
         )}
-
-      <p className="note">Las monedas de cada plan son premios del juego. Su valor en USDT puede cambiar y no hay una ganancia garantizada.</p>
 
       <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? `Plan ${selected.name}` : ''}>
         {selected && (
@@ -87,7 +87,10 @@ export default function Plans() {
               <div><dt>Tu saldo</dt><dd>{usdt(wallet?.available)} USDT</dd></div>
               <div><dt>Incluye</dt><dd>{selected.puzzlesPerDay} puzzles al día de +{cpz(selected.rewardCoins)} {coin.symbol}</dd></div>
               <div><dt>Duración</dt><dd>{selected.durationDays} días</dd></div>
+              {selected.returns && <div><dt>Devuelve en total</dt><dd>unos {cpz(selected.returns.coins)} {coin.symbol} ({usdt(selected.returns.usdt)} USDT)</dd></div>}
             </dl>
+            <p className="muted small">Es el total si completas todos los puzzles{selected.extraSpins > 0 ? ', con el premio medio de la ruleta' : ''} y el valor actual de {coin.symbol}.</p>
+            {!current && selected.puzzlesPerDay < (config?.freePuzzles || 0) && <p className="muted small">Ahora, sin plan, tienes {config.freePuzzles} puzzles al día. Con este plan serán {selected.puzzlesPerDay}.</p>}
             {short ? (
               <>
                 <p className="muted">Te faltan {usdt(selected.price - (wallet?.available || 0))} USDT. Puedes depositar o cambiar tus {coin.symbol}.</p>

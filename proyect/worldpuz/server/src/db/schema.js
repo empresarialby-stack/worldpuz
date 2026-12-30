@@ -298,7 +298,21 @@ CREATE INDEX IF NOT EXISTS idx_swaps_user ON swaps(user_id);
 -- Tipo de aviso: deposit, withdrawal, payment, news, support, account, prize o general.
 ALTER TABLE notifications ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'general';
 ALTER TABLE user_plans    ADD COLUMN IF NOT EXISTS expiry_warned SMALLINT NOT NULL DEFAULT 0;
+-- Condiciones con las que se compró: cambiar un plan no afecta a quien ya lo tiene.
+ALTER TABLE user_plans    ADD COLUMN IF NOT EXISTS puzzles_per_day INTEGER;
+ALTER TABLE user_plans    ADD COLUMN IF NOT EXISTS reward_coins BIGINT;
+ALTER TABLE user_plans    ADD COLUMN IF NOT EXISTS daily_coins BIGINT;
 ALTER TABLE announcements DROP CONSTRAINT IF EXISTS announcements_kind_check;
+
+-- Invitados válidos: dan giros extra que se guardan hasta usarlos.
+ALTER TABLE users          ADD COLUMN IF NOT EXISTS bonus_spins INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE roulette_spins ADD COLUMN IF NOT EXISTS bonus       SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS validated_at TEXT;
+
+-- Equipo de administración: role es owner, admin o moderator.
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS permissions   TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS active        SMALLINT NOT NULL DEFAULT 1;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS deposit_proofs (
   deposit_id INTEGER PRIMARY KEY REFERENCES deposits(id) ON DELETE CASCADE,

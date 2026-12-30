@@ -114,7 +114,7 @@ async function whenReady() {
   // Requeridos aquí (no en la cabecera) para evitar la dependencia circular:
   // seed.js/schema.js requieren este módulo.
   const { ensureSchema } = require('./schema');
-  const { migrate } = require('./migrate');
+  const { migrate, adjustPlans } = require('./migrate');
   const { seed } = require('./seed');
   // Todo o nada: si algo falla, la base queda como estaba. El bloqueo evita que
   // dos instancias migren a la vez durante un despliegue.
@@ -123,6 +123,7 @@ async function whenReady() {
     await ensureSchema(exec);
     await migrate();
     await seed();
+    await adjustPlans();
   });
 }
 

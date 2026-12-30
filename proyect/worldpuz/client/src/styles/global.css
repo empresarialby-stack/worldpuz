@@ -85,6 +85,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .notices a.new { background: var(--accent-soft); }
 .notices li + li { border-top: 1px solid var(--line); }
 .notices b, .notices small { display: block; overflow-wrap: break-word; }
+.perms { border: 0; margin: 0 0 6px; padding: 0; }
+.perms small { display: block; color: var(--accent); }
+.perm-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.perm-tags .badge { white-space: normal; }
+.inactive { opacity: .6; }
 .check-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; cursor: pointer; }
 .check-row input { width: 20px; height: 20px; accent-color: var(--accent); }
 .bottom-nav { position: fixed; inset: auto 0 0; z-index: 40; display: flex; background: #121110; border-top: 1px solid var(--line); padding: 0 4px env(safe-area-inset-bottom); }
@@ -224,17 +229,23 @@ textarea.input { min-height: 96px; resize: vertical; }
 .price i { font-size: 13px; letter-spacing: 0; }
 .plans dl { display: grid; margin-bottom: auto; }
 .plans dl div { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.plans .plan-total dt, .plans .plan-total dd { color: var(--accent); font-weight: 700; }
 .plans dt { color: var(--muted); }
 .plans dd { font-weight: 600; }
 
 /* Puzzles */
 .play-head { display: grid; gap: 18px; }
 .gallery { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.gallery a, .gallery .off { display: block; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: var(--surface); color: var(--text); text-decoration: none; }
-.gallery a:hover { border-color: var(--accent); }
-.gallery .off { opacity: .45; }
+.gallery .done { display: block; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: var(--surface); color: var(--text); text-decoration: none; }
 .gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; }
-.gallery b { display: block; padding: 9px 12px; font-size: 14px; }
+.gallery .done small { display: block; padding: 0 12px 10px; }
+.gallery b { display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: 14px; }
+.day-done { display: grid; justify-items: center; gap: 10px; padding: 28px 18px; text-align: center; }
+.countdown { display: flex; gap: 10px; margin: 6px 0; }
+.countdown span { display: grid; justify-items: center; min-width: 78px; padding: 10px 8px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.countdown b { font-size: 34px; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.bonus-spins { margin-bottom: 14px; }
+.bonus-spins small, .bonus-spins b { display: block; }
 .prestart, .result { width: min(100%, 430px); justify-self: center; display: grid; gap: 14px; text-align: center; }
 .prestart img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
 .claim-line { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; margin: 4px 0; }

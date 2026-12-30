@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { adminApi } from './adminApi';
+import { adminApi, setAdminToken } from './adminApi';
 import { useAdmin } from './AdminApp';
 import { Card, Button, Field, Empty, Modal, Loader } from '../components/UI';
 import Icon from '../components/Icons';
@@ -9,6 +9,9 @@ import { dateTime } from '../format';
 const ANN_KINDS = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado', payment: 'Día de pago' };
 const YES_NO = [['1', 'Sí'], ['0', 'No']];
 const TEXT = ['coin_name', 'coin_symbol', 'support_email'];
+// [clave, etiqueta, permiso]
+const TABS = [['general', 'Moneda y premios', 'settings'], ['networks', 'Billeteras y redes', 'settings'], ['payments', 'Métodos de pago', 'settings'],
+  ['anns', 'Comunidad', 'community'], ['security', 'Seguridad'], ['audit', 'Auditoría', 'audit']];
 // [clave, etiqueta, ayuda, opciones]
 const GROUPS = [
   ['Moneda de la página', [
@@ -31,7 +34,9 @@ const GROUPS = [
   ['Referidos', [
     ['bonus_registration_coins', 'Monedas por invitado registrado'],
     ['bonus_registration_release', 'Cuándo se pagan', null, [['on_first_plan', 'Cuando compra su primer plan'], ['immediate', 'Al registrarse']]],
-    ['bonus_first_plan_pct', 'Bono por su primer plan (% del precio)'], ['commission_puzzle_pct', 'Comisión de sus puzzles (%)']
+    ['bonus_first_plan_pct', 'Bono por su primer plan (% del precio)'], ['commission_puzzle_pct', 'Comisión de sus puzzles (%)'],
+    ['referral_valid_days', 'Días con puzzle para ser válido', 'Días distintos en los que el invitado resuelve al menos un puzzle'],
+    ['referral_valid_spins', 'Giros gratis por invitado válido']
   ]],
   ['Retiros y soporte', [
     ['min_withdrawal_usdt', 'Retiro mínimo (USDT)'],
@@ -41,8 +46,10 @@ const GROUPS = [
 
 // Ajustes: comisiones, límites, redes de pago, anuncios de la comunidad y auditoría.
 export default function Settings() {
-  const { toast } = useAdmin();
-  const [tab, setTab] = useState(useSearchParams()[0].get('tab') || 'general');
+  const { toast, can } = useAdmin();
+  const tabs = TABS.filter(([, , need]) => !need || can(need));
+  const wanted = useSearchParams()[0].get('tab');
+  const [tab, setTab] = useState(tabs.some(([k]) => k === wanted) ? wanted : tabs[0][0]);
   const [cfg, setCfg] = useState(null);
   const [anns, setAnns] = useState(null);
   const [audit, setAudit] = useState(null);
@@ -50,9 +57,12 @@ export default function Settings() {
   const [busy, setBusy] = useState(false);
 
   const load = () => {
-    adminApi('/settings').then(setCfg).catch(() => setCfg({}));
-    adminApi('/settings/announcements').then(setAnns).catch(() => setAnns([]));
-    adminApi('/audit-logs?limit=80').then(setAudit).catch(() => setAudit([]));
+    if (!can('settings')) setCfg({});
+    else adminApi('/settings').then(setCfg).catch(() => setCfg({}));
+    if (!can('community')) setAnns([]);
+    else adminApi('/settings/announcements').then(setAnns).catch(() => setAnns([]));
+    if (!can('audit')) setAudit([]);
+    else adminApi('/audit-logs?limit=80').then(setAudit).catch(() => setAudit([]));
   };
   useEffect(() => { load(); }, []);
 
@@ -132,7 +142,7 @@ export default function Settings() {
         <p>Parámetros de la plataforma, redes de pago, comunidad y registro de auditoría.</p>
       </div>
       <div className="filters">
-        {[['general', 'Moneda y premios'], ['networks', 'Billeteras y redes'], ['payments', 'Métodos de pago'], ['anns', 'Comunidad'], ['security', 'Seguridad'], ['audit', 'Auditoría']].map(([k, l]) => (
+        {tabs.map(([k, l]) => (
           <button key={k} className={`tab ${tab === k ? 'tab-active' : ''}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -300,7 +310,8 @@ function PasswordForm({ toast }) {
     if (next !== repeat) return toast('Las contraseñas nuevas no coinciden', 'err');
     setBusy(true);
     try {
-      await adminApi('/password', { method: 'POST', body: { current, next } });
+      const { token } = await adminApi('/password', { method: 'POST', body: { current, next } });
+      setAdminToken(token);
       sessionStorage.removeItem('worldpuz_default_password');
       form.reset();
       toast('Contraseña cambiada');

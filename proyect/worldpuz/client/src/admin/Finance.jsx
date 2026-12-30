@@ -11,8 +11,9 @@ const STATUS = { pending: 'Por revisar', reviewing: 'En revisión', approved: 'A
 
 // Finanzas: depósitos por verificar, retiros por aprobar y movimientos.
 export default function Finance() {
-  const { toast } = useAdmin();
-  const [tab, setTab] = useState(useSearchParams()[0].get('tab') || 'deposits');
+  const { toast, can } = useAdmin();
+  const wanted = useSearchParams()[0].get('tab');
+  const [tab, setTab] = useState(!can('finance') ? 'setup' : wanted === 'setup' && !can('settings') ? 'deposits' : wanted || 'deposits');
   const [deposits, setDeposits] = useState(null);
   const [withdrawals, setWithdrawals] = useState(null);
   const [txs, setTxs] = useState(null);
@@ -29,9 +30,12 @@ export default function Finance() {
   const loadWithdrawals = () => adminApi(`/finance/withdrawals${wdrFilter ? `?status=${wdrFilter}` : ''}`).then(setWithdrawals).catch(() => setWithdrawals([]));
   const loadTxs = () => adminApi('/finance/transactions').then(setTxs).catch(() => setTxs([]));
 
-  useEffect(() => { loadTxs(); adminApi('/settings').then(c => setDepositsOpen(c.deposits_enabled === '1')).catch(() => {}); adminApi('/finance/swaps').then(setSwaps).catch(() => setSwaps([])); }, []);
-  useEffect(() => { loadDeposits(); }, [depFilter]);
-  useEffect(() => { loadWithdrawals(); }, [wdrFilter]);
+  useEffect(() => {
+    if (can('settings')) adminApi('/settings').then(c => setDepositsOpen(c.deposits_enabled === '1')).catch(() => {});
+    if (can('finance')) { loadTxs(); adminApi('/finance/swaps').then(setSwaps).catch(() => setSwaps([])); }
+  }, []);
+  useEffect(() => { if (can('finance')) loadDeposits(); }, [depFilter]);
+  useEffect(() => { if (can('finance')) loadWithdrawals(); }, [wdrFilter]);
 
   const act = async (path, okMsg, body) => {
     try { await adminApi(path, { method: 'POST', body }); toast(okMsg); loadDeposits(); loadWithdrawals(); loadTxs(); }
@@ -54,11 +58,11 @@ export default function Finance() {
         <p>Verifica depósitos, gestiona solicitudes de retiro y consulta todos los movimientos.</p>
       </div>
       <Tabs tabs={[
-        { key: 'setup', label: 'Configurar depósitos' },
-        { key: 'deposits', label: `Depósitos (${deposits?.length ?? '…'})` },
+        ...(can('settings') ? [{ key: 'setup', label: 'Configurar depósitos' }] : []),
+        ...(can('finance') ? [{ key: 'deposits', label: `Depósitos (${deposits?.length ?? '…'})` },
         { key: 'withdrawals', label: `Retiros (${withdrawals?.length ?? '…'})` },
         { key: 'swaps', label: 'Cambios de CPZ' },
-        { key: 'txs', label: 'Movimientos' }
+        { key: 'txs', label: 'Movimientos' }] : [])
       ]} active={tab} onChange={setTab} />
 
       {tab === 'setup' && <DepositSettings onChange={setDepositsOpen} />}

@@ -61,6 +61,7 @@ check('la configuración pública trae la moneda', cfg.coin.symbol === 'CPZ' && 
 check('una ruta desconocida devuelve 404', (await raw('GET', '/no-existe')).status === 404);
 check('sin sesión devuelve 401', (await raw('GET', '/game/status')).status === 401);
 const plans = await call('GET', '/plans');
+check('cada plan muestra el total que devuelve', plans.every(p => p.returns.coins >= p.dailyCoins * p.durationDays + p.rewardCoins * p.puzzlesPerDay * p.durationDays), plans[0]);
 check('planes ordenados con pago en monedas', plans.length >= 3 && plans.every((p, i) => p.rewardCoins >= 0 && (!i || p.level > plans[i - 1].level)));
 
 // Registro, acceso y referidos
@@ -94,10 +95,14 @@ await refuses('demasiado rápido', 'TOO_FAST', 'POST', '/game/finish', { session
 s = (await call('POST', '/game/start', {}, B.token)).session;
 await sleep(1100);
 await refuses('piezas mal puestas', 'INVALID_PLACEMENT', 'POST', '/game/finish', { sessionId: s.sessionId, token: s.token, placements: [...s.trayOrder].reverse() }, B.token);
-const chosen = (await call('GET', '/game/puzzles', undefined, B.token)).puzzles[3];
-s = (await call('POST', '/game/start', { puzzleId: chosen.id }, B.token)).session;
-check('se juega el puzzle elegido', s.puzzleId === chosen.id && new Set([...s.preSlots, ...s.trayOrder]).size === 9);
+const day = () => call('GET', '/game/today', undefined, B.token);
+const t1 = await day(), t2 = await day();
+check('recargar no cambia el puzzle que toca', t1.puzzle.id === t2.puzzle.id && t1.done.length === 1 && t1.puzzle.name !== t1.done[0].name, { t1, t2 });
+s = (await call('POST', '/game/start', { puzzleId: t1.puzzle.id + 1 }, B.token)).session;
+check('no se puede elegir otro puzzle', s.puzzleId === t1.puzzle.id && new Set([...s.preSlots, ...s.trayOrder]).size === 9, s);
 r = await play(B);
+const t3 = await day();
+check('al terminar: resumen de hoy y cuenta atrás', t3.puzzle === null && t3.remaining === 0 && t3.done.length === 2 && t3.resetsInMs > 0 && t3.resetsInMs <= 86400000, t3);
 await refuses('límite diario', 'DAILY_LIMIT', 'POST', '/game/start', {}, B.token);
 const pendingFree = { kind: 'puzzle', refId: r.result.resultId };
 
@@ -147,6 +152,50 @@ await call('PUT', `/admin/roulette/${prize.id}`, { label: 'Otro', coins: 9, weig
 check('el admin edita premios', (await call('GET', '/admin/roulette', undefined, admin)).prizes.some(p => p.id === prize.id && p.coins === 9 && !p.active));
 await call('DELETE', `/admin/roulette/${prize.id}`, undefined, admin);
 check('el admin quita premios', (await call('GET', '/admin/roulette', undefined, admin)).prizes.length === old.length);
+
+// Invitado válido: un giro extra, una sola vez, que se gasta después de los del día
+const D = await newUser(A.ref);
+const spinsOf = async (u) => call('GET', '/rewards/roulette', undefined, u.token);
+await settings({ referral_valid_days: 2 });
+const s0 = await spinsOf(A);
+await play(D);
+check('un día no basta para ser válido', (await spinsOf(A)).bonusSpins === s0.bonusSpins && (await call('GET', '/referrals', undefined, A.token)).guests.some(g => g.id === D.id && g.days === 1 && !g.valid));
+await settings({ referral_valid_days: 1 });
+await play(D);
+const s1 = await spinsOf(A);
+check('un invitado válido da un giro gratis', s1.bonusSpins === s0.bonusSpins + 1 && (await call('GET', '/notifications', undefined, A.token)).notifications.some(x => x.kind === 'spin'), { s0, s1 });
+const extra = await Promise.all(Array.from({ length: s1.spinsLeft + 2 }, () => raw('POST', '/rewards/roulette/spin', {}, A.token)));
+const s2 = await spinsOf(A);
+check('los giros gratis se gastan una vez', extra.filter(x => x.status === 200).length === s1.spinsLeft && s2.bonusSpins === 0 && s2.spinsLeft === 0, { s1, s2 });
+
+// Equipo y permisos
+const modName = `mod_${uniq}`;
+await refuses('una cuenta necesita permisos', null, 'POST', '/admin/team', { username: modName, password: 'ClaveModerador1', role: 'moderator', permissions: ['inventado'] }, admin);
+await refuses('contraseña corta', null, 'POST', '/admin/team', { username: modName, password: 'corta', role: 'moderator', permissions: ['users'] }, admin);
+const mod = await call('POST', '/admin/team', { username: modName, password: 'ClaveModerador1', role: 'moderator', permissions: ['users', 'tickets'] }, admin);
+const modLogin = () => raw('POST', '/admin/login', { username: modName, password: 'ClaveModerador1' });
+let mt = (await modLogin()).json.token;
+const codes = async (token, paths) => Object.fromEntries(await Promise.all(paths.map(async ([m, p, b]) => [`${m} ${p}`, (await raw(m, p, b, token)).status])));
+const yes = await codes(mt, [['GET', '/admin/me'], ['GET', '/admin/users'], ['GET', '/admin/tickets']]);
+const no = await codes(mt, [['GET', '/admin/team'], ['POST', '/admin/team', {}], ['GET', '/admin/settings'], ['PUT', '/admin/settings', { coin_value_usdt: 5 }], ['GET', '/admin/settings/announcements'],
+  ['GET', '/admin/finance/deposits'], ['POST', '/admin/finance/deposits/1/approve', {}], ['GET', '/admin/plans'], ['GET', '/admin/roulette'], ['GET', '/admin/library/puzzles'], ['GET', '/admin/referrals'],
+  ['GET', '/admin/stats/overview'], ['GET', '/admin/audit-logs'], ['POST', `/admin/users/${A.id}/adjust`, { amount: 5, currency: 'USDT', reason: 'x' }]]);
+check('el moderador entra solo donde tiene permiso', Object.values(yes).every(x => x === 200) && Object.values(no).every(x => x === 403), { yes, no });
+await call('PUT', `/admin/team/${mod.id}`, { role: 'admin', permissions: ['settings'] }, admin);
+const after = await codes(mt, [['GET', '/admin/users'], ['GET', '/admin/plans'], ['POST', '/admin/plans', {}], ['DELETE', '/admin/plans/1']]);
+check('los permisos nuevos valen al momento', after['GET /admin/users'] === 403 && after['GET /admin/plans'] === 200 && after['POST /admin/plans'] === 403 && after['DELETE /admin/plans/1'] === 403, after);
+await call('POST', `/admin/team/${mod.id}/password`, { password: 'ClaveModerador2' }, admin);
+check('cambiar su contraseña cierra su sesión', (await raw('GET', '/admin/me', undefined, mt)).status === 401 && (await modLogin()).status === 400);
+mt = (await call('POST', '/admin/login', { username: modName, password: 'ClaveModerador2' })).token;
+const own = await call('POST', '/admin/password', { current: 'ClaveModerador2', next: 'ClaveModerador3' }, mt);
+check('al cambiar la propia se sigue dentro', (await raw('GET', '/admin/me', undefined, mt)).status === 401 && (await raw('GET', '/admin/me', undefined, own.token)).status === 200);
+await call('PUT', `/admin/team/${mod.id}`, { role: 'moderator', permissions: ['users'], active: false }, admin);
+check('una cuenta desactivada no entra', (await raw('GET', '/admin/me', undefined, own.token)).status === 401 && (await raw('POST', '/admin/login', { username: modName, password: 'ClaveModerador3' })).status === 400);
+const owner = (await call('GET', '/admin/team', undefined, admin)).members.find(m => m.role === 'owner');
+await refuses('la cuenta principal no se quita', 'OWNER_LOCKED', 'DELETE', `/admin/team/${owner.id}`, undefined, admin);
+await refuses('la cuenta principal no pierde permisos', 'OWNER_LOCKED', 'PUT', `/admin/team/${owner.id}`, { role: 'moderator', permissions: ['users'] }, admin);
+await call('DELETE', `/admin/team/${mod.id}`, undefined, admin);
+check('una cuenta quitada desaparece', !(await call('GET', '/admin/team', undefined, admin)).members.some(m => m.id === mod.id));
 
 // Canje de monedas
 const C = await newUser();
@@ -242,10 +291,15 @@ const level = 99;
 const np = await call('POST', '/admin/plans', { level, name: 'Prueba', price: 1, dailyCoins: 1, rewardCoins: 2, puzzlesPerDay: 1, durationDays: 5 }, admin);
 const adminPlans = await call('GET', '/admin/plans', undefined, admin);
 const mine = adminPlans.find(p => p.level === level);
-check('crear plan con su devolución calculada', mine?.returns.pct === 15 * 0.01 / 1 * 100, { np, mine });
+const wheel = (await call('GET', '/rewards/roulette', undefined, C.token)).prizes;
+const spinAvg = wheel.reduce((sum, p) => sum + p.coins * p.chance / 100, 0); // con plan hay una tirada más al día
+check('crear plan con su devolución calculada', !!mine && Math.abs(mine.returns.coins - (1 * 5 + (2 * 1 + spinAvg) * 6)) < 0.06, { np, mine });
 await call('PUT', `/admin/plans/${mine.id}`, { level, name: 'Prueba 2', price: 1, dailyCoins: 1, rewardCoins: 3, puzzlesPerDay: 1, durationDays: 5 }, admin);
 check('editar plan', (await call('GET', '/plans')).find(p => p.id === mine.id)?.rewardCoins === 3);
 await call('POST', `/plans/${mine.id}/purchase`, {}, C.token);
+await call('PUT', `/admin/plans/${mine.id}`, { level, name: 'Prueba 2', price: 1, dailyCoins: 9, rewardCoins: 9, puzzlesPerDay: 9, durationDays: 5 }, admin);
+const bought = await call('GET', '/game/today', undefined, C.token);
+check('quien ya compró conserva sus condiciones', bought.reward === 3 && bought.quota === 1, bought);
 await call('DELETE', `/admin/plans/${mine.id}`, undefined, admin);
 check('un plan quitado ya no se vende', !(await call('GET', '/plans')).some(p => p.id === mine.id));
 const pay = (await notes(C)).nextPayment;

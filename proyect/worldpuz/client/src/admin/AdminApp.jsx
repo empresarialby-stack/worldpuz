@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { adminApi, getAdminToken, setAdminToken } from './adminApi';
-import { Button, Field, Toasts } from '../components/UI';
+import { Button, Empty, Field, Loader, Toasts } from '../components/UI';
 import Icon, { LogoMark } from '../components/Icons';
 
 import Dashboard from './Dashboard';
@@ -14,23 +14,27 @@ import Stats from './Stats';
 import Settings from './Settings';
 import Tickets from './Tickets';
 import Roulette from './Roulette';
+import Team from './Team';
 
 // Panel de administración independiente y protegido (/admin).
 const TABS = [
-  { to: '/admin', icon: 'chart', label: 'Panel', end: true },
-  { to: '/admin/users', icon: 'users', label: 'Usuarios' },
-  { to: '/admin/plans', icon: 'card', label: 'Planes' },
-  { to: '/admin/roulette', icon: 'wheel', label: 'Ruleta' },
-  { to: '/admin/library', icon: 'image', label: 'Puzzles' },
-  { to: '/admin/finance', icon: 'cash', label: 'Finanzas' },
-  { to: '/admin/referrals', icon: 'gift', label: 'Referidos' },
-  { to: '/admin/stats', icon: 'trophy', label: 'Estadísticas' },
-  { to: '/admin/tickets', icon: 'support', label: 'Tickets' },
-  { to: '/admin/settings', icon: 'settings', label: 'Ajustes' }
+  { to: '/admin', icon: 'chart', label: 'Panel', end: true, needs: ['stats'], page: <Dashboard /> },
+  { to: '/admin/users', icon: 'users', label: 'Usuarios', needs: ['users'], page: <Users /> },
+  { to: '/admin/plans', icon: 'card', label: 'Planes', needs: ['plans'], page: <PlansAdmin /> },
+  { to: '/admin/roulette', icon: 'wheel', label: 'Ruleta', needs: ['roulette'], page: <Roulette /> },
+  { to: '/admin/library', icon: 'image', label: 'Puzzles', needs: ['library'], page: <Library /> },
+  { to: '/admin/finance', icon: 'cash', label: 'Finanzas', needs: ['finance', 'settings'], page: <Finance /> },
+  { to: '/admin/referrals', icon: 'gift', label: 'Referidos', needs: ['referrals'], page: <Referrals /> },
+  { to: '/admin/stats', icon: 'trophy', label: 'Estadísticas', needs: ['stats'], page: <Stats /> },
+  { to: '/admin/tickets', icon: 'support', label: 'Tickets', needs: ['tickets'], page: <Tickets /> },
+  { to: '/admin/team', icon: 'shield', label: 'Equipo', owner: true, page: <Team /> },
+  { to: '/admin/settings', icon: 'settings', label: 'Ajustes', page: <Settings /> } // todos pueden cambiar su contraseña
 ];
 
 export default function AdminApp() {
   const [token, setTokenState] = useState(getAdminToken());
+  const [me, setMe] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [toasts, setToasts] = useState([]);
   const toast = (message, type = 'ok') => {
     const id = Date.now() + Math.random();
@@ -44,10 +48,19 @@ export default function AdminApp() {
     return () => window.removeEventListener('admin-logout', out);
   }, []);
 
+  // Los permisos se piden al entrar. El servidor los comprueba en cada petición.
+  const loadMe = () => { setFailed(false); adminApi('/me').then(setMe).catch(e => { if (e.status !== 401) setFailed(true); }); };
+  useEffect(() => { setMe(null); if (token) loadMe(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const logout = () => { setAdminToken(null); setTokenState(null); };
   const loggedIn = () => { setTokenState(getAdminToken()); };
 
   if (!token) return <><AdminLogin onLogin={loggedIn} toast={toast} /><Toasts items={toasts} /></>;
+
+  if (failed) return <Empty icon="info" title="No se pudo conectar con el servidor"><Button variant="soft" onClick={loadMe}>Reintentar</Button></Empty>;
+  if (!me) return <><Loader /><Toasts items={toasts} /></>;
+  const can = (...permissions) => permissions.some(p => me.permissions.includes(p));
+  const tabs = TABS.filter(t => (t.owner ? me.role === 'owner' : !t.needs || can(...t.needs)));
 
   return (
     <div className="admin-shell">
@@ -60,7 +73,7 @@ export default function AdminApp() {
       </div>
 
       <div className="admin-tabs">
-        {TABS.map(t => (
+        {tabs.map(t => (
           <NavLink key={t.to} to={t.to} end={t.end}
             className="tab">
             <Icon name={t.icon} size={15} />&nbsp;{t.label}
@@ -68,19 +81,10 @@ export default function AdminApp() {
         ))}
       </div>
 
-      <AdminCtx.Provider value={{ toast }}>
+      <AdminCtx.Provider value={{ toast, me, can }}>
         <Routes>
-          <Route index element={<Dashboard />} />
-          <Route path="users" element={<Users />} />
-          <Route path="plans" element={<PlansAdmin />} />
-          <Route path="roulette" element={<Roulette />} />
-          <Route path="library" element={<Library />} />
-          <Route path="finance" element={<Finance />} />
-          <Route path="referrals" element={<Referrals />} />
-          <Route path="stats" element={<Stats />} />
-          <Route path="tickets" element={<Tickets />} />
-          <Route path="settings" element={<Settings />} />
-          <Route path="*" element={<Navigate to="/admin" replace />} />
+          {tabs.map(t => (t.end ? <Route key={t.to} index element={t.page} /> : <Route key={t.to} path={t.to.slice('/admin/'.length)} element={t.page} />))}
+          <Route path="*" element={<Navigate to={tabs[0].to} replace />} />
         </Routes>
       </AdminCtx.Provider>
 
@@ -89,7 +93,7 @@ export default function AdminApp() {
   );
 }
 
-export const AdminCtx = React.createContext({ toast: () => {} });
+export const AdminCtx = React.createContext({ toast: () => {}, can: () => false });
 export const useAdmin = () => React.useContext(AdminCtx);
 
 function AdminLogin({ onLogin, toast }) {

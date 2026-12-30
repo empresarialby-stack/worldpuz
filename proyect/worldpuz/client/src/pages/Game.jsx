@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { get, post } from '../api';
 import { assetUrl } from '../asset';
 import { useApp } from '../context/AppContext';
@@ -13,7 +13,6 @@ const SIZE = GRID * CELL;
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 export default function Game() {
-  const { puzzleId } = useParams();
   const nav = useNavigate();
   const { toast, refreshMe } = useApp();
   const [data, setData] = useState(null);
@@ -24,20 +23,17 @@ export default function Game() {
   const [result, setResult] = useState(null);
   const [prize, setPrize] = useState(null);
 
-  // Elige la imagen aquí para que la que se enseña antes sea la que se juega.
-  const choose = useCallback((list, id) => list.find(p => String(p.id) === id) || list[Math.floor(Math.random() * list.length)] || null, []);
-
   const load = useCallback(() => {
     setError(null);
-    get('/game/puzzles').then(d => { setData(d); setPuzzle(choose(d.puzzles, puzzleId)); }).catch(e => setError(e.message));
-  }, [puzzleId, choose]);
-  useEffect(load, [load]);
+    return get('/game/today').then(d => { setData(d); setPuzzle(d.puzzle); }).catch(e => setError(e.message));
+  }, []);
+  useEffect(() => { load(); }, [load]);
 
   const start = async (p) => {
     setStarting(true);
     try {
       await loadImage(assetUrl(p.image)); // el tiempo no corre mientras carga la imagen
-      const { session: s } = await post('/game/start', { puzzleId: p.id });
+      const { session: s } = await post('/game/start');
       setResult(null);
       setSession({ ...s, endsAt: Date.now() + s.timeSeconds * 1000 });
     } catch (e) {
@@ -66,15 +62,16 @@ export default function Game() {
     }
   }, [session, refreshMe, toast, nav]);
 
-  const again = () => {
-    const next = choose(data.puzzles.filter(p => p.id !== puzzle.id), '');
-    setSession(null); setResult(null); setPuzzle(next || puzzle);
-    if (next) nav(`/play/${next.id}`, { replace: true });
+  const again = async () => {
+    setStarting(true);
+    await load();
+    setSession(null); setResult(null);
+    setStarting(false);
   };
 
   if (error) return <Empty icon="info" title="No se pudo abrir el puzzle" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!data) return <Loader label="Preparando el puzzle…" />;
-  if (!puzzle) return <Empty icon="puzzle" title="Todavía no hay puzzles" hint="Vuelve más tarde." />;
+  if (!puzzle && !session) return <Navigate to="/play" replace />; // sin puzzles por hoy
 
   if (!session) {
     return (
@@ -83,10 +80,8 @@ export default function Game() {
         <h1>{puzzle.name}</h1>
         <p className="muted">Fíjate bien en la imagen. Tendrás {data.timeSeconds} segundos para colocar las {data.piecesToDrag} piezas que faltan.</p>
         <p className="claim-line">Premio <Coins value={data.reward + data.bonus} plus size={22} /></p>
-        {data.remaining > 0
-          ? <Button className="btn-lg btn-block" disabled={starting} onClick={() => start(puzzle)}>{starting ? 'Preparando…' : 'Empezar'}</Button>
-          : <p>Ya completaste tus puzzles de hoy.</p>}
-        <Link className="btn btn-ghost btn-block" to="/play">Elegir otra imagen</Link>
+        <Button className="btn-lg btn-block" disabled={starting} onClick={() => start(puzzle)}>{starting ? 'Preparando…' : 'Empezar'}</Button>
+        <Link className="btn btn-ghost btn-block" to="/play">Volver</Link>
       </div>
     );
   }
@@ -111,10 +106,10 @@ export default function Game() {
                   <Icon name="play" size={18} /> Ver anuncio y canjear
                 </Button>
               )}
-              {data.remaining > 0 && <Button className="btn-block" variant={result.needsAd && !result.claimed ? 'soft' : 'primary'} onClick={again}>Otro puzzle ({data.remaining} hoy)</Button>}
+              {data.remaining > 0 && <Button className="btn-block" disabled={starting} variant={result.needsAd && !result.claimed ? 'soft' : 'primary'} onClick={again}>Otro puzzle ({data.remaining} hoy)</Button>}
             </>
           )}
-          <Link className="btn btn-ghost btn-block" to="/play">Volver a los puzzles</Link>
+          <Link className="btn btn-ghost btn-block" to="/play">{data.remaining > 0 ? 'Volver a los puzzles' : 'Ver los puzzles de hoy'}</Link>
         </div>
       )}
       <AdClaim prize={prize} onClose={() => setPrize(null)} onDone={() => { setPrize(null); setResult(r => ({ ...r, claimed: true })); }} />

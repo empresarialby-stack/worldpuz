@@ -7,7 +7,7 @@ import { cpz, dateShort, dateTime, money, signed, usdt } from '../format';
 
 // Gestión de usuarios: búsqueda, saldos, planes, suspensión, ajustes y referidos.
 export default function Users() {
-  const { toast } = useAdmin();
+  const { toast, can } = useAdmin();
   const [q, setQ] = useState('');
   const [list, setList] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -131,9 +131,9 @@ export default function Users() {
               {detail.status === 'active'
                 ? <Button variant="danger" onClick={() => setStatus(detail.id, 'suspend')}><Icon name="lock" size={14} /> Suspender</Button>
                 : <Button variant="success" onClick={() => setStatus(detail.id, 'reactivate')}><Icon name="check" size={14} /> Reactivar</Button>}
-              <Button variant="orange" onClick={() => setAdjust({ id: detail.id, username: detail.username, currency: 'CPZ', amount: '', reason: '' })}>
+              {can('balances') && <Button variant="orange" onClick={() => setAdjust({ id: detail.id, username: detail.username, currency: 'CPZ', amount: '', reason: '' })}>
                 <Icon name="edit" size={14} /> Ajustar saldo
-              </Button>
+              </Button>}
             </div>
           </>
         )}

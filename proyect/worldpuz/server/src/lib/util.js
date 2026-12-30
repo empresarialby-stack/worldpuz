@@ -12,6 +12,9 @@ function dayKey(resetHour = 0) {
   return d.toISOString().slice(0, 10);
 }
 
+// Momento (ms) en que empieza el siguiente día de juego.
+const nextDayStart = (resetHour = 0) => Date.parse(`${dayKey(resetHour)}T00:00:00Z`) + (24 + Number(resetHour || 0)) * 3600 * 1000;
+
 function dayDiff(a, b) {
   // días enteros entre dos claves YYYY-MM-DD
   return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
@@ -66,4 +69,4 @@ function badRequest(msg, code) {
   return e;
 }
 
-module.exports = { U, n2u, u2n, dayKey, dayDiff, shuffle, refCode, token, isEmail, isUsername, isUrlSafeAddress, maskUsername, avatarColor, badRequest };
+module.exports = { U, n2u, u2n, dayKey, nextDayStart, dayDiff, shuffle, refCode, token, isEmail, isUsername, isUrlSafeAddress, maskUsername, avatarColor, badRequest };

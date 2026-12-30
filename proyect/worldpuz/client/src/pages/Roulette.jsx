@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { get, post } from '../api';
 import { useApp } from '../context/AppContext';
 import AdClaim, { PendingList, usePending } from '../components/AdClaim';
 import { Button, Coins, Empty, Loader, PageHead } from '../components/UI';
-import { CoinMark } from '../components/Icons';
+import Icon, { CoinMark } from '../components/Icons';
 
 const SPIN_MS = 4600;
 const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
@@ -38,7 +39,7 @@ export default function Roulette() {
       }
       if (!alive.current) return;
       setWon({ kind: 'spin', refId: out.spinId, coins: out.coins, label: out.label, needsAd: out.needsAd });
-      setData(d => ({ ...d, spinsLeft: out.spinsLeft }));
+      setData(d => ({ ...d, spinsLeft: out.spinsLeft, dailyLeft: out.dailyLeft, bonusSpins: out.bonusSpins }));
       if (i < 0) load(); // cambiaron los premios mientras tanto
     } catch (e) {
       toast(e.message, 'err');
@@ -61,7 +62,7 @@ export default function Roulette() {
             {won ? (won.coins > 0
               ? <p className="claim-line">Te ha tocado <Coins value={won.coins} plus size={24} /></p>
               : <p>Esta vez no hubo premio.</p>)
-              : <p className="muted">{spinning ? 'Girando…' : data.spinsLeft > 0 ? `Te quedan ${data.spinsLeft} de ${data.spinsTotal} tiradas hoy` : 'Ya usaste tus tiradas de hoy. Vuelve mañana.'}</p>}
+              : <p className="muted">{spinning ? 'Girando…' : data.dailyLeft > 0 ? `Te quedan ${data.dailyLeft} de ${data.spinsTotal} tiradas hoy` : data.bonusSpins > 0 ? 'Ya usaste las tiradas de hoy, pero tienes giros gratis.' : 'Ya usaste tus tiradas de hoy. Vuelve mañana.'}</p>}
           </div>
           {won?.coins > 0 && <Button className="btn-lg btn-block" onClick={() => setPrize(won)}>{won.needsAd ? 'Ver anuncio y canjear' : 'Canjear'}</Button>}
           {(!won?.coins || data.spinsLeft > 0) && (
@@ -71,6 +72,11 @@ export default function Roulette() {
           )}
         </section>
         <section>
+          <Link to="/invite" className="card linkcard bonus-spins">
+            <Icon name="gift" size={22} />
+            <span className="grow"><b>{data.bonusSpins === 1 ? '1 giro gratis' : `${data.bonusSpins} giros gratis`}</b><small>Ganas más con cada invitado válido. No caducan.</small></span>
+            <Icon name="chevron" size={18} />
+          </Link>
           <PendingList items={spinning ? [] : pending.filter(p => p.refId !== won?.refId)} onClaim={setPrize} />
           <div className="card">
             <h2>Premios y probabilidades</h2>

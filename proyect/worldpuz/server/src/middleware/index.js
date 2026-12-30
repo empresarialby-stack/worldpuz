@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const cfg = require('../config');
 const db = require('../db');
 const { badRequest } = require('../lib/util');
+const { permissionsOf } = require('../lib/team');
 
 // Autenticación de usuarios (JWT). Además comprueba el estado de la cuenta.
 async function auth(req, res, next) {
@@ -29,14 +30,26 @@ async function adminAuth(req, res, next) {
   try {
     const payload = jwt.verify(token, cfg.jwtSecret);
     if (payload.role !== 'admin') return res.status(403).json({ error: 'Acceso restringido' });
-    const admin = await db.get('SELECT id, username FROM admin_users WHERE id = ?', [payload.sub]);
-    if (!admin) return res.status(401).json({ error: 'Administrador no encontrado' });
+    const admin = await db.get('SELECT id, username, role, permissions, active, token_version FROM admin_users WHERE id = ?', [payload.sub]);
+    if (!admin || !admin.active || (payload.v || 0) !== admin.token_version) return res.status(401).json({ error: 'Sesión administrativa cerrada' });
+    req.admin = { id: admin.id, username: admin.username, role: admin.role, permissions: permissionsOf(admin) };
     req.adminId = admin.id;
     req.adminName = admin.username;
     next();
   } catch {
     return res.status(401).json({ error: 'Sesión administrativa inválida' });
   }
+}
+
+// Exige al menos uno de los permisos indicados. Va siempre después de adminAuth.
+const allow = (...permissions) => (req, res, next) => {
+  if (permissions.some(p => req.admin.permissions.includes(p))) return next();
+  res.status(403).json({ error: 'Tu cuenta no tiene permiso para esto', code: 'FORBIDDEN' });
+};
+
+function ownerOnly(req, res, next) {
+  if (req.admin.role === 'owner') return next();
+  res.status(403).json({ error: 'Solo la cuenta principal puede gestionar el equipo', code: 'FORBIDDEN' });
 }
 
 // Limitador de solicitudes simple por IP (protege /auth contra fuerza bruta).
@@ -65,4 +78,4 @@ function requireFields(body, fields) {
   }
 }
 
-module.exports = { auth, adminAuth, rateLimit, requireFields };
+module.exports = { auth, adminAuth, allow, ownerOnly, rateLimit, requireFields };

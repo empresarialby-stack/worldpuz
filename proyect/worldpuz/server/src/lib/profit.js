@@ -1,5 +1,5 @@
 const db = require('../db');
-const { dayKey, dayDiff, u2n } = require('./util');
+const { dayKey, nextDayStart, dayDiff, u2n } = require('./util');
 const { getNumber } = require('./settings');
 const { credit, lockUser } = require('./ledger');
 const { notify } = require('./activity');
@@ -13,7 +13,7 @@ async function accrueUser(userId) {
   const plan = await db.tx(async () => {
     await lockUser(userId);
     const up = await db.get(`
-      SELECT up.id, up.last_accrual_day, up.expires_at, up.expiry_warned, p.daily_coins, p.name
+      SELECT up.id, up.last_accrual_day, up.expires_at, up.expiry_warned, up.daily_coins, p.name
       FROM user_plans up JOIN plans p ON p.id = up.plan_id
       WHERE up.user_id = ? AND up.status = 'active'`, [userId]);
     if (!up) return null;
@@ -47,7 +47,7 @@ async function nextPayment(userId) {
   const plan = await activePlan(userId);
   if (!plan || !Number(plan.daily_coins)) return null;
   const hour = await getNumber('daily_reset_hour_utc');
-  const at = new Date(Date.parse(`${dayKey(hour)}T00:00:00Z`) + (24 + hour) * 3600 * 1000);
+  const at = new Date(nextDayStart(hour));
   const payDay = new Date(at.getTime() - hour * 3600 * 1000).toISOString().slice(0, 10);
   if (payDay > plan.expires_at.slice(0, 10)) return null;
   return { coins: u2n(plan.daily_coins), at: at.toISOString(), plan: plan.name, endsAt: plan.expires_at };

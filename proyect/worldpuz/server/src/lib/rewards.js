@@ -83,19 +83,21 @@ const activePrizes = () => db.all('SELECT * FROM roulette_prizes WHERE active = 
 async function spinsState(userId) {
   const plan = await activePlan(userId);
   const key = dayKey(await getNumber('daily_reset_hour_utc'));
-  const used = await db.get('SELECT COUNT(*) AS c FROM roulette_spins WHERE user_id = ? AND day_key = ?', [userId, key]);
+  const used = await db.get('SELECT COUNT(*) AS c FROM roulette_spins WHERE user_id = ? AND day_key = ? AND bonus = 0', [userId, key]);
   const total = await getNumber(plan ? 'roulette_plan_spins' : 'roulette_free_spins');
-  return { key, total, left: Math.max(0, total - Number(used.c)) };
+  const { bonus_spins: bonus } = await db.get('SELECT bonus_spins FROM users WHERE id = ?', [userId]);
+  const daily = Math.max(0, total - Number(used.c));
+  return { key, total, daily, bonus, left: daily + bonus };
 }
 
 async function rouletteInfo(userId) {
   const prizes = await activePrizes();
   const weight = prizes.reduce((s, p) => s + p.weight, 0);
-  const { total, left } = await spinsState(userId);
+  const { total, daily, bonus, left } = await spinsState(userId);
   return {
     enabled: await isOn('roulette_enabled') && prizes.length >= 2,
     prizes: prizes.map(p => ({ id: p.id, label: p.label, coins: u2n(p.coins), chance: p.weight / weight * 100 })),
-    spinsTotal: total, spinsLeft: left, needsAd: await needsAd('spin', userId)
+    spinsTotal: total, dailyLeft: daily, bonusSpins: bonus, spinsLeft: left, needsAd: await needsAd('spin', userId)
   };
 }
 
@@ -107,14 +109,17 @@ async function spin(userId) {
     const state = await spinsState(userId);
     if (state.left <= 0) throw badRequest('Ya usaste tus tiradas de hoy', 'NO_SPINS');
 
+    const useBonus = state.daily <= 0; // primero se gastan las del día
+    if (useBonus) await db.run('UPDATE users SET bonus_spins = bonus_spins - 1 WHERE id = ?', [userId]);
     let n = crypto.randomInt(prizes.reduce((s, p) => s + p.weight, 0));
     const prize = prizes.find(p => (n -= p.weight) < 0);
     const status = Number(prize.coins) > 0 ? 'pending' : 'claimed';
-    const r = await db.run('INSERT INTO roulette_spins (user_id, prize_id, label, coins, status, day_key) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
-      [userId, prize.id, prize.label, prize.coins, status, state.key]);
+    const r = await db.run('INSERT INTO roulette_spins (user_id, prize_id, label, coins, status, day_key, bonus) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id',
+      [userId, prize.id, prize.label, prize.coins, status, state.key, useBonus ? 1 : 0]);
     return {
       spinId: r.lastInsertRowid, prizeId: prize.id, label: prize.label, coins: u2n(prize.coins),
-      needsAd: status === 'pending' && await needsAd('spin', userId), spinsLeft: state.left - 1
+      needsAd: status === 'pending' && await needsAd('spin', userId), spinsLeft: state.left - 1,
+      dailyLeft: useBonus ? 0 : state.daily - 1, bonusSpins: useBonus ? state.bonus - 1 : state.bonus
     };
   });
 }
