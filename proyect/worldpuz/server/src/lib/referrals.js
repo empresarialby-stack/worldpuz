@@ -64,7 +64,7 @@ async function creditBonus(referrerId, refereeId, kind, amountU, description) {
 
 async function pay(userId, bonusId, amountU, currency, description) {
   await credit(userId, 'referral_bonus', amountU, { currency, refType: 'referral_bonus', refId: bonusId, description });
-  await notify(userId, 'Bonificación recibida', `${description}: +${u2n(amountU).toFixed(2)} ${currency}`);
+  await notify(userId, 'Bonificación recibida', `${description}: +${u2n(amountU).toFixed(2)} ${currency}`, 'prize');
 }
 
 module.exports = { onRegister, onFirstPlan, onPuzzleReward, releaseBonus };

@@ -44,7 +44,7 @@ router.post('/:id/reply', supportUpload.single('image'), async (req, res) => {
     await db.run('INSERT INTO support_messages (ticket_id, sender, body, image_path) VALUES (?, ?, ?, ?)', [t.id, 'admin', body, image]);
     await db.run("UPDATE support_tickets SET status = 'answered', updated_at = ? WHERE id = ?", [NOW(), t.id]);
   });
-  await notify(t.user_id, 'Respuesta de soporte', 'El equipo ha respondido a tu ticket.');
+  await notify(t.user_id, 'Respuesta de soporte', 'El equipo ha respondido a tu ticket.', 'support');
   await audit(req.adminId, req.adminName, 'reply_ticket', 'ticket', t.id, '');
   res.json({ ok: true });
 });

@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
 import { Card, Button, Field, Empty, Modal, Loader } from '../components/UI';
 import Icon from '../components/Icons';
 import { dateTime } from '../format';
 
+const ANN_KINDS = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado', payment: 'Día de pago' };
 const YES_NO = [['1', 'Sí'], ['0', 'No']];
 const TEXT = ['coin_name', 'coin_symbol', 'support_email'];
 // [clave, etiqueta, ayuda, opciones]
@@ -31,8 +33,8 @@ const GROUPS = [
     ['bonus_registration_release', 'Cuándo se pagan', null, [['on_first_plan', 'Cuando compra su primer plan'], ['immediate', 'Al registrarse']]],
     ['bonus_first_plan_pct', 'Bono por su primer plan (% del precio)'], ['commission_puzzle_pct', 'Comisión de sus puzzles (%)']
   ]],
-  ['Depósitos y retiros', [
-    ['min_deposit_usdt', 'Depósito mínimo (USDT)'], ['min_withdrawal_usdt', 'Retiro mínimo (USDT)'],
+  ['Retiros y soporte', [
+    ['min_withdrawal_usdt', 'Retiro mínimo (USDT)'],
     ['withdrawal_fee_pct', 'Comisión de retiro (%)'], ['support_email', 'Correo de soporte']
   ]]
 ];
@@ -40,7 +42,7 @@ const GROUPS = [
 // Ajustes: comisiones, límites, redes de pago, anuncios de la comunidad y auditoría.
 export default function Settings() {
   const { toast } = useAdmin();
-  const [tab, setTab] = useState('general');
+  const [tab, setTab] = useState(useSearchParams()[0].get('tab') || 'general');
   const [cfg, setCfg] = useState(null);
   const [anns, setAnns] = useState(null);
   const [audit, setAudit] = useState(null);
@@ -65,9 +67,7 @@ export default function Settings() {
   const addNetworkItem = (listKey) => {
     setCfg(c => {
       const list = JSON.parse(c[listKey] || '[]');
-      list.push(listKey === 'deposit_networks'
-        ? { key: 'RED' + (list.length + 1), name: 'Nueva red', address: '', feeNote: '' }
-        : { key: 'RED' + (list.length + 1), name: 'Nueva red' });
+      list.push({ key: 'RED' + (list.length + 1), name: 'Nueva red' });
       return { ...c, [listKey]: JSON.stringify(list) };
     });
   };
@@ -106,7 +106,7 @@ export default function Settings() {
   const save = async () => {
     setBusy(true);
     try {
-      await adminApi('/settings', { method: 'PUT', body: cfg });
+      await adminApi('/settings', { method: 'PUT', body: { ...cfg, deposit_networks: undefined, deposits_enabled: undefined, min_deposit_usdt: undefined } });
       toast('Ajustes guardados y registrados en auditoría');
       load();
     } catch (e) { toast(e.message, 'err'); }
@@ -115,15 +115,14 @@ export default function Settings() {
 
   const saveAnn = async () => {
     try {
-      await adminApi('/settings/announcements', { method: 'POST', body: annModal });
-      toast('Anuncio publicado');
+      const { notified } = await adminApi('/settings/announcements', { method: 'POST', body: annModal });
+      toast(notified ? `Publicado. Avisados: ${notified}` : 'Publicado');
       setAnnModal(null);
       load();
     } catch (e) { toast(e.message, 'err'); }
   };
 
   if (!cfg || !anns || !audit) return <Loader />;
-  const depositNets = JSON.parse(cfg.deposit_networks || '[]');
   const withdrawNets = JSON.parse(cfg.withdraw_networks || '[]');
 
   return (
@@ -160,28 +159,10 @@ export default function Settings() {
 
       {tab === 'networks' && (
         <>
-          <Card >
+          <Card>
             <h3>Direcciones para recibir depósitos</h3>
-            <small style={{ display: 'block', marginBottom: 10, color: 'var(--muted)' }}>
-              Los usuarios envían USDT a estas direcciones. Una red sin dirección no se muestra. Comprueba cada dirección antes de guardar: los envíos a una dirección errónea no se pueden recuperar.
-            </small>
-            {depositNets.map((n, i) => (
-              <div key={i} className="net-editor">
-                <div className="form-row">
-                  <Field label="Red"><input className="input" value={n.name} onChange={e => setNetworkItem('deposit_networks', i, 'name', e.target.value)} /></Field>
-                  <Field label="Clave" hint="Identificador interno (TRC20, BEP20…)"><input className="input" value={n.key} onChange={e => setNetworkItem('deposit_networks', i, 'key', e.target.value)} /></Field>
-                </div>
-                <Field label="Dirección de la billetera"><input className="input mono" value={n.address} onChange={e => setNetworkItem('deposit_networks', i, 'address', e.target.value)} /></Field>
-                <Field label="Comisión de red (nota)"><input className="input" value={n.feeNote || ''} onChange={e => setNetworkItem('deposit_networks', i, 'feeNote', e.target.value)} /></Field>
-                <div className="actions-row">
-                  <Button variant="danger" onClick={() => removeNetworkItem('deposit_networks', i)}><Icon name="trash" size={12} /> Quitar red</Button>
-                </div>
-              </div>
-            ))}
-            <div className="actions-row" style={{ marginBottom: 10 }}>
-              <Button variant="soft" onClick={() => addNetworkItem('deposit_networks')}><Icon name="plus" size={13} /> Añadir red de depósito</Button>
-            </div>
-            <Button className="btn-block" variant="primary" onClick={save} disabled={busy}>Guardar billeteras y redes</Button>
+            <p className="muted">Se configuran junto al botón de abrir y cerrar depósitos.</p>
+            <Link className="btn btn-soft" to="/admin/finance?tab=setup">Configurar depósitos</Link>
           </Card>
           <Card>
             <h3>Redes para retiros</h3>
@@ -208,7 +189,7 @@ export default function Settings() {
         <Card >
           <h3>Métodos de pago aceptados</h3>
           <small style={{ display: 'block', marginBottom: 10, color: 'var(--muted)' }}>
-            Se muestran a los usuarios en la pantalla de Depósitos: billeteras propias, Binance Pay, transferencias, etc.
+            El usuario los elige en Depósitos cuando los depósitos están abiertos: Binance Pay, transferencias, etc. Escribe en los detalles todo lo que necesita para pagarte.
           </small>
           {payMethods().map((m, i) => (
             <div key={i} className="net-editor">
@@ -235,14 +216,14 @@ export default function Settings() {
       {tab === 'anns' && (
         <>
           <div className="filters">
-            <Button variant="primary" onClick={() => setAnnModal({ title: '', body: '', kind: 'news' })}>
+            <Button variant="primary" onClick={() => setAnnModal({ title: '', body: '', kind: 'news', notify: true })}>
               <Icon name="plus" size={14} /> Nueva publicación
             </Button>
           </div>
           {anns.length === 0 ? <Empty icon="globe" title="Sin publicaciones" /> : anns.map(a => (
             <Card key={a.id} style={{ opacity: a.active ? 1 : 0.55 }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-                <span className="badge st-closed">{a.kind}</span>
+                <span className="badge st-closed">{ANN_KINDS[a.kind]}</span>
                 <b>{a.title}</b>
                 <small style={{ marginLeft: 'auto' }}>{dateTime(a.createdAt)}</small>
               </div>
@@ -296,10 +277,12 @@ export default function Settings() {
                 <option value="announcement">Anuncio</option>
                 <option value="update">Novedad</option>
                 <option value="official">Comunicado oficial</option>
+                <option value="payment">Día de pago</option>
               </select>
             </Field>
             <Field label="Título"><input className="input" value={annModal.title} onChange={e => setAnnModal(a => ({ ...a, title: e.target.value }))} /></Field>
             <Field label="Contenido"><textarea className="input" style={{ minHeight: 120 }} value={annModal.body} onChange={e => setAnnModal(a => ({ ...a, body: e.target.value }))} /></Field>
+            <label className="check-row"><input type="checkbox" checked={annModal.notify} onChange={e => setAnnModal(a => ({ ...a, notify: e.target.checked }))} /> Avisar a todos los usuarios en su campana</label>
             <Button className="btn-block" variant="primary" onClick={saveAnn}>Publicar</Button>
           </>
         )}

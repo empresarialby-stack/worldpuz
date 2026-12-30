@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const db = require('./index');
 const cfg = require('../config');
 const { getSetting, setSetting } = require('../lib/settings');
+const { isPlaceholder, parseList } = require('../lib/deposits');
 
 // Migraciones de datos que se ejecutan una sola vez (o son inofensivas si se repiten).
 
@@ -58,7 +59,7 @@ async function ensureJwtSecret() {
 // una sesión antigua nunca coincida con una cuenta nueva.
 const RESET_BACKUP = 'respaldo_lanzamiento';
 const RESET_TABLES = [
-  'users', 'user_plans', 'wallets', 'transactions', 'deposits', 'withdrawals', 'swaps',
+  'users', 'user_plans', 'wallets', 'transactions', 'deposits', 'deposit_proofs', 'withdrawals', 'swaps',
   'game_sessions', 'game_results', 'roulette_spins', 'ad_views', 'referrals', 'referral_bonuses',
   'notifications', 'support_tickets', 'support_messages', 'activity_log', 'audit_logs'
 ];
@@ -76,11 +77,19 @@ async function resetForLaunch() {
   });
 }
 
+// Vacía las direcciones de depósito de ejemplo para que nadie envíe dinero ahí.
+async function clearExampleAddresses() {
+  const list = parseList(await getSetting('deposit_networks'));
+  if (!list.some(n => n.address && isPlaceholder(n.address))) return;
+  await setSetting('deposit_networks', JSON.stringify(list.map(n => (isPlaceholder(n.address) ? { ...n, address: '' } : n))));
+}
+
 async function migrate() {
   await migrateCoins();
   await enforceSinglePlan();
   await ensureJwtSecret();
   await resetForLaunch();
+  await clearExampleAddresses();
 }
 
 module.exports = { migrate };

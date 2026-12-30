@@ -295,6 +295,16 @@ CREATE TABLE IF NOT EXISTS swaps (
 );
 CREATE INDEX IF NOT EXISTS idx_swaps_user ON swaps(user_id);
 
+-- Tipo de aviso: deposit, withdrawal, payment, news, support, account, prize o general.
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'general';
+ALTER TABLE user_plans    ADD COLUMN IF NOT EXISTS expiry_warned SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE announcements DROP CONSTRAINT IF EXISTS announcements_kind_check;
+
+CREATE TABLE IF NOT EXISTS deposit_proofs (
+  deposit_id INTEGER PRIMARY KEY REFERENCES deposits(id) ON DELETE CASCADE,
+  data       BYTEA NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS app_secrets (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -304,7 +314,7 @@ CREATE TABLE IF NOT EXISTS app_secrets (
 const TABLES = ['users', 'plans', 'user_plans', 'puzzles', 'game_sessions', 'game_results', 'wallets',
   'transactions', 'deposits', 'withdrawals', 'referrals', 'referral_bonuses', 'notifications',
   'support_tickets', 'support_messages', 'announcements', 'admin_users', 'audit_logs', 'activity_log',
-  'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'app_secrets'];
+  'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'deposit_proofs', 'app_secrets'];
 
 async function ensureSchema(execFn) {
   await execFn(DDL);

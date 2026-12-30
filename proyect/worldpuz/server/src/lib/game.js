@@ -147,7 +147,7 @@ async function payPuzzle(userId, resultId, puzzleName, totalU) {
 }
 
 async function afterPayout(userId, title, body) {
-  await notify(userId, title, body);
+  await notify(userId, title, body, 'prize');
   broadcast('ranking', await computeRanking(10));
 }
 

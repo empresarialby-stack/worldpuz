@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { adminApi, getAdminToken } from './adminApi';
 import { useAdmin } from './AdminApp';
 import { Card, Button, Tabs, Empty, Modal, Field, Loader, PrivateFile } from '../components/UI';
 import Icon from '../components/Icons';
+import DepositSettings from './DepositSettings';
 import { cpz, dateTime, money, rate, signed, usdt } from '../format';
 
 const STATUS = { pending: 'Por revisar', reviewing: 'En revisión', approved: 'Aprobado', processing: 'Por enviar', completed: 'Completado', rejected: 'Rechazado' };
@@ -10,7 +12,7 @@ const STATUS = { pending: 'Por revisar', reviewing: 'En revisión', approved: 'A
 // Finanzas: depósitos por verificar, retiros por aprobar y movimientos.
 export default function Finance() {
   const { toast } = useAdmin();
-  const [tab, setTab] = useState('deposits');
+  const [tab, setTab] = useState(useSearchParams()[0].get('tab') || 'deposits');
   const [deposits, setDeposits] = useState(null);
   const [withdrawals, setWithdrawals] = useState(null);
   const [txs, setTxs] = useState(null);
@@ -20,17 +22,19 @@ export default function Finance() {
   const [reject, setReject] = useState(null); // {kind, id}
   const [rejectNote, setRejectNote] = useState('');
   const [proofFile, setProofFile] = useState(null);
+  const [approve, setApprove] = useState(null); // {id, username, network, declared, amount}
+  const [depositsOpen, setDepositsOpen] = useState(null);
 
   const loadDeposits = () => adminApi(`/finance/deposits${depFilter ? `?status=${depFilter}` : ''}`).then(setDeposits).catch(() => setDeposits([]));
   const loadWithdrawals = () => adminApi(`/finance/withdrawals${wdrFilter ? `?status=${wdrFilter}` : ''}`).then(setWithdrawals).catch(() => setWithdrawals([]));
   const loadTxs = () => adminApi('/finance/transactions').then(setTxs).catch(() => setTxs([]));
 
-  useEffect(() => { loadTxs(); adminApi('/finance/swaps').then(setSwaps).catch(() => setSwaps([])); }, []);
+  useEffect(() => { loadTxs(); adminApi('/settings').then(c => setDepositsOpen(c.deposits_enabled === '1')).catch(() => {}); adminApi('/finance/swaps').then(setSwaps).catch(() => setSwaps([])); }, []);
   useEffect(() => { loadDeposits(); }, [depFilter]);
   useEffect(() => { loadWithdrawals(); }, [wdrFilter]);
 
-  const act = async (path, okMsg) => {
-    try { await adminApi(path, { method: 'POST' }); toast(okMsg); loadDeposits(); loadWithdrawals(); loadTxs(); }
+  const act = async (path, okMsg, body) => {
+    try { await adminApi(path, { method: 'POST', body }); toast(okMsg); loadDeposits(); loadWithdrawals(); loadTxs(); }
     catch (e) { toast(e.message, 'err'); }
   };
 
@@ -50,14 +54,25 @@ export default function Finance() {
         <p>Verifica depósitos, gestiona solicitudes de retiro y consulta todos los movimientos.</p>
       </div>
       <Tabs tabs={[
+        { key: 'setup', label: 'Configurar depósitos' },
         { key: 'deposits', label: `Depósitos (${deposits?.length ?? '…'})` },
         { key: 'withdrawals', label: `Retiros (${withdrawals?.length ?? '…'})` },
         { key: 'swaps', label: 'Cambios de CPZ' },
         { key: 'txs', label: 'Movimientos' }
       ]} active={tab} onChange={setTab} />
 
+      {tab === 'setup' && <DepositSettings onChange={setDepositsOpen} />}
+
       {tab === 'deposits' && (
         <>
+          {depositsOpen === false && (
+            <Card>
+              <div className="switch-row">
+                <span className="grow"><h3>Los depósitos están cerrados</h3><p className="muted">Pon tus direcciones y ábrelos para empezar a recibir.</p></span>
+                <Button onClick={() => setTab('setup')}>Configurar depósitos</Button>
+              </div>
+            </Card>
+          )}
           <div className="filters">
             {[['pending', 'Pendientes'], ['approved', 'Aprobados'], ['rejected', 'Rechazados'], ['', 'Todos']].map(([k, l]) => (
               <button key={k} className={`tab ${depFilter === k ? 'tab-active' : ''}`} onClick={() => setDepFilter(k)}>{l}</button>
@@ -86,7 +101,7 @@ export default function Finance() {
                         <td>
                           {d.status === 'pending' && (
                             <div className="actions-row">
-                              <Button variant="success" onClick={() => act(`/finance/deposits/${d.id}/approve`, 'Depósito aprobado y acreditado')}>Aprobar</Button>
+                              <Button variant="success" onClick={() => setApprove({ id: d.id, username: d.username, network: d.network, declared: d.amount, amount: d.amount })}>Aprobar</Button>
                               <Button variant="danger" onClick={() => setReject({ kind: 'deposits', id: d.id })}>Rechazar</Button>
                             </div>
                           )}
@@ -172,7 +187,7 @@ export default function Finance() {
                       <td>#{t.id}</td>
                       <td><b>{t.username}</b> <small>#{t.userId}</small></td>
                       <td><span className="badge st-closed">{t.type}</span></td>
-                      <td className={t.amount >= 0 ? 'tx-amount plus' : 'tx-amount minus'} style={{ fontWeight: 800 }}>{signed(t.amount, t.currency)}</td>
+                      <td className={t.amount >= 0 ? 'plus' : ''} style={{ fontWeight: 800 }}>{signed(t.amount, t.currency)}</td>
                       <td>{money(t.balanceAfter, t.currency)}</td>
                       <td><small>{t.description}</small></td>
                       <td><small>{dateTime(t.createdAt)}</small></td>
@@ -184,6 +199,22 @@ export default function Finance() {
           </Card>
         )
       )}
+
+      <Modal open={!!approve} onClose={() => setApprove(null)} title="Aprobar depósito">
+        {approve && (
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            await act(`/finance/deposits/${approve.id}/approve`, 'Depósito aprobado y acreditado', { amount: Number(approve.amount) });
+            setApprove(null);
+          }}>
+            <p>Comprueba en tu billetera que el dinero de <b>{approve.username}</b> llegó por {approve.network}. Al aprobar se suma a su saldo.</p>
+            <Field label="Cantidad recibida (USDT)" hint={`El usuario indicó ${usdt(approve.declared)}. Escribe lo que llegó de verdad.`}>
+              <input className="input" type="number" min="0.01" step="any" required value={approve.amount} onChange={e => setApprove(a => ({ ...a, amount: e.target.value }))} />
+            </Field>
+            <Button className="btn-block">Aprobar y sumar al saldo</Button>
+          </form>
+        )}
+      </Modal>
 
       <Modal open={!!reject} onClose={() => setReject(null)} title="Rechazar con motivo">
         <Field label="Motivo (el usuario lo verá)">

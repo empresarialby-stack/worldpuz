@@ -5,6 +5,7 @@ const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 let toastSeq = 0;
+const TOAST_KINDS = ['deposit', 'withdrawal', 'payment', 'news', 'support']; // lo demás ya se ve en su pantalla
 const DEFAULT_COIN = { name: 'CoinsPuzz', symbol: 'CPZ', value: 0.01 };
 const wsUrl = () => {
   const url = new URL(`${API_BASE || window.location.origin}/ws`);
@@ -97,7 +98,10 @@ export function AppProvider({ children }) {
         const { type, payload } = JSON.parse(ev.data);
         if (type === 'activity') setActivity(a => [payload, ...(a || []).filter(x => x.id !== payload.id)].slice(0, 30));
         if (type === 'ranking') setRanking(payload);
-        if (type === 'notification') { setUnread(u => u + 1); refreshMe(); }
+        if (type === 'notification') {
+          refreshMe();
+          if (TOAST_KINDS.includes(payload.kind)) toast(payload.title);
+        }
       };
       ws.onclose = () => {
         if (closed) return;
@@ -107,7 +111,7 @@ export function AppProvider({ children }) {
     };
     connect();
     return () => { closed = true; clearTimeout(retry); ws.close(); };
-  }, [userId, refreshMe]);
+  }, [userId, refreshMe, toast]);
 
   const enter = useCallback(async (path, body) => {
     const out = await post(path, body);

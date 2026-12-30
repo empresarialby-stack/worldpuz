@@ -1,6 +1,6 @@
 const db = require('../db');
 const { u2n, maskUsername } = require('./util');
-const { broadcast, sendToUser } = require('../ws');
+const { broadcast, sendToUser, sendToUsers } = require('../ws');
 
 // Lo que se publica en el banner de Inicio. Compras, depósitos y retiros quedan
 // solo en el registro interno.
@@ -19,9 +19,16 @@ async function logActivity(kind, user, message, amountU = null, currency = 'CPZ'
   });
 }
 
-async function notify(userId, title, body = '') {
-  const info = await db.run('INSERT INTO notifications (user_id, title, body) VALUES (?, ?, ?) RETURNING id', [userId, title, body]);
-  sendToUser(userId, 'notification', { id: info.lastInsertRowid, title, body, createdAt: new Date().toISOString() });
+async function notify(userId, title, body = '', kind = 'general') {
+  const info = await db.run('INSERT INTO notifications (user_id, title, body, kind) VALUES (?, ?, ?, ?) RETURNING id', [userId, title, body, kind]);
+  sendToUser(userId, 'notification', { id: info.lastInsertRowid, title, body, kind, createdAt: new Date().toISOString() });
+}
+
+// Un mismo aviso para todos los usuarios activos.
+async function notifyAll(title, body, kind) {
+  const r = await db.run("INSERT INTO notifications (user_id, title, body, kind) SELECT id, ?, ?, ? FROM users WHERE status = 'active'", [title, body, kind]);
+  sendToUsers('notification', { title, body, kind, createdAt: new Date().toISOString() });
+  return r.changes;
 }
 
 async function audit(adminId, adminName, action, entity, entityId, details) {
@@ -29,4 +36,4 @@ async function audit(adminId, adminName, action, entity, entityId, details) {
     [adminId, adminName || '', action, entity || '', entityId || null, typeof details === 'string' ? details : JSON.stringify(details || {})]);
 }
 
-module.exports = { logActivity, notify, audit, PUBLIC_KINDS };
+module.exports = { logActivity, notify, notifyAll, audit, PUBLIC_KINDS };

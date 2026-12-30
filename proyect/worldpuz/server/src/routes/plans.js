@@ -47,7 +47,7 @@ router.post('/:id/purchase', auth, async (req, res) => {
 
   await logActivity('plan', user, `adquirió el plan ${plan.name} (nivel ${plan.level})`, Number(plan.price_usdt), 'USDT');
   await notify(req.userId, 'Plan activado',
-    `${plan.name} activo hasta el ${expires.slice(0, 10).split('-').reverse().join('/')}, con ${plan.puzzles_per_day} puzzles al día.${replaced ? ` Sustituye a ${replaced}.` : ''}`);
+    `${plan.name} activo hasta el ${expires.slice(0, 10).split('-').reverse().join('/')}, con ${plan.puzzles_per_day} puzzles al día.${replaced ? ` Sustituye a ${replaced}.` : ''}`, 'account');
   res.json({ user: await getUserFull(req.userId), wallet: await getWallet(req.userId) });
 });
 

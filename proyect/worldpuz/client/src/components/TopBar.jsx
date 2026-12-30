@@ -4,10 +4,11 @@ import { useApp } from '../context/AppContext';
 import { cpz, usdt } from '../format';
 import { Avatar } from './UI';
 import { LogoMark, CoinMark } from './Icons';
+import NotificationBell from './Notifications';
 import { NAV } from './nav';
 
 export default function TopBar() {
-  const { user, wallet, unread, coin } = useApp();
+  const { user, wallet, coin } = useApp();
   return (
     <header className="topbar">
       <div className="topbar-in">
@@ -21,8 +22,9 @@ export default function TopBar() {
               <span><CoinMark size={16} /> {cpz(wallet?.coins)} <i>{coin.symbol}</i></span>
               <span>{usdt(wallet?.available)} <i>USDT</i></span>
             </Link>
-            <Link to="/profile" className="avatar-link" aria-label={unread ? `Tu perfil, ${unread} avisos sin leer` : 'Tu perfil'}>
-              <Avatar name={user.username} size={34} />{unread > 0 && <span className="unread-dot" />}
+            <NotificationBell />
+            <Link to="/profile" className="avatar-link" aria-label="Tu perfil">
+              <Avatar name={user.username} size={34} />
             </Link>
           </div>
         ) : (

@@ -53,7 +53,7 @@ export default function Dashboard() {
         <h3>Antes de abrir al público</h3>
         <ul className="rows">
           <li><span className="grow">Cambia la contraseña de administrador si sigues usando la inicial.</span><Link to="/admin/settings">Ajustes</Link></li>
-          <li><span className="grow">Los depósitos se activan al poner tus direcciones de billetera.</span><Link to="/admin/settings">Ajustes</Link></li>
+          <li><span className="grow">Pon tus direcciones de billetera y abre los depósitos.</span><Link to="/admin/finance?tab=setup">Depósitos</Link></li>
           <li><span className="grow">Revisa cuánto devuelve cada plan sobre su precio.</span><Link to="/admin/plans">Planes</Link></li>
         </ul>
       </Card>

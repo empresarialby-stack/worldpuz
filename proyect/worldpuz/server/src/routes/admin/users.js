@@ -66,14 +66,14 @@ router.get('/:id', async (req, res) => {
 
 router.post('/:id/suspend', async (req, res) => {
   await db.run("UPDATE users SET status = 'suspended' WHERE id = ?", [req.params.id]);
-  await notify(req.params.id, 'Cuenta suspendida', 'Tu cuenta ha sido suspendida. Contacta con soporte.');
+  await notify(req.params.id, 'Cuenta suspendida', 'Tu cuenta ha sido suspendida. Contacta con soporte.', 'account');
   await audit(req.adminId, req.adminName, 'suspend_user', 'user', req.params.id, '');
   res.json({ ok: true });
 });
 
 router.post('/:id/reactivate', async (req, res) => {
   await db.run("UPDATE users SET status = 'active' WHERE id = ?", [req.params.id]);
-  await notify(req.params.id, 'Cuenta reactivada', 'Tu cuenta vuelve a estar activa. ¡Bienvenido de nuevo!');
+  await notify(req.params.id, 'Cuenta reactivada', 'Tu cuenta vuelve a estar activa. ¡Bienvenido de nuevo!', 'account');
   await audit(req.adminId, req.adminName, 'reactivate_user', 'user', req.params.id, '');
   res.json({ ok: true });
 });
@@ -91,7 +91,7 @@ router.post('/:id/adjust', async (req, res) => {
   const balanceAfter = amountU > 0
     ? await credit(u.id, 'admin_adjustment', amountU, { currency, refType: 'admin', refId: req.adminId, description: `Ajuste administrativo: ${reason}` })
     : await debit(u.id, 'admin_adjustment', -amountU, { currency, refType: 'admin', refId: req.adminId, description: `Ajuste administrativo: ${reason}` });
-  await notify(u.id, 'Saldo ajustado', `${amount > 0 ? '+' : ''}${amount.toFixed(2)} ${currency}: ${reason}`);
+  await notify(u.id, 'Saldo ajustado', `${amount > 0 ? '+' : ''}${amount.toFixed(2)} ${currency}: ${reason}`, 'account');
   await audit(req.adminId, req.adminName, 'adjust_balance', 'user', u.id, { amount, currency, reason });
   res.json({ ok: true, balanceAfter: u2n(balanceAfter) });
 });
