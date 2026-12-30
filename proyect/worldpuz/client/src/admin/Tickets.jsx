@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { assetUrl } from '../asset';
-import { adminApi } from './adminApi';
+import { adminApi, getAdminToken } from './adminApi';
 import { useAdmin } from './AdminApp';
-import { Card, Button, Empty, Loader, Field } from '../components/UI';
+import { Card, Button, Empty, Loader, PrivateFile } from '../components/UI';
 import Icon from '../components/Icons';
 import { dateTime } from '../format';
+
+const STATUS = { open: 'Abierto', answered: 'Respondido', closed: 'Cerrado' };
 
 // Tickets de soporte: responder con texto e imágenes, cerrar conversaciones.
 export default function Tickets() {
@@ -18,7 +19,7 @@ export default function Tickets() {
   const endRef = useRef(null);
 
   const load = () => adminApi(`/tickets${filter ? `?status=${filter}` : ''}`).then(setList).catch(() => setList([]));
-  useEffect(load, [filter]);
+  useEffect(() => { load(); }, [filter]);
 
   const open = async (id) => {
     try {
@@ -73,16 +74,16 @@ export default function Tickets() {
               <small style={{ display: 'block', color: 'var(--muted)' }}>Usuario {current.ticket.username} · #{current.ticket.userId}</small>
             </div>
             <div className="actions-row">
-              <span className={`badge st-${current.ticket.status}`}>{current.ticket.status}</span>
+              <span className={`badge st-${current.ticket.status}`}>{STATUS[current.ticket.status]}</span>
               {current.ticket.status !== 'closed' && <Button variant="soft" onClick={close}>Cerrar ticket</Button>}
-              <Button variant="ghost" onClick={() => setCurrent(null)}>← Volver</Button>
+              <Button variant="ghost" onClick={() => setCurrent(null)}>Volver</Button>
             </div>
           </div>
           <div className="chat">
             {current.messages.map(m => (
               <div key={m.id} className={`msg msg-${m.sender === 'admin' ? 'admin' : 'user'}`}>
                 {m.body}
-                {m.image && <img src={assetUrl(m.image)} alt="adjunto" />}
+                {m.image && <PrivateFile url={m.image} token={getAdminToken()} alt="Imagen adjunta" />}
                 <span className="msg-time">{m.sender === 'admin' ? 'Soporte' : m.sender === 'user' ? current.ticket.username : 'Admin'} · {dateTime(m.createdAt)}</span>
               </div>
             ))}
@@ -91,7 +92,7 @@ export default function Tickets() {
           {current.ticket.status !== 'closed' && (
             <div className="composer">
               <input className="input" type="file" accept="image/*" onChange={e => setImage(e.target.files[0] || null)}
-                style={{ flex: 'none', width: 'auto', maxWidth: 120, fontSize: 11 }} />
+                aria-label="Adjuntar imagen" />
               <textarea className="input" value={reply} onChange={e => setReply(e.target.value)} placeholder="Escribe la respuesta al usuario…" />
               <Button variant="primary" onClick={send} disabled={busy}><Icon name="send" size={16} /></Button>
             </div>
@@ -101,14 +102,14 @@ export default function Tickets() {
         !list ? <Loader /> : list.length === 0 ? <Empty icon="support" title="Sin tickets" /> : (
           <Card>
             {list.map(t => (
-              <div className="menu-item" key={t.id} onClick={() => open(t.id)}>
+              <button type="button" className="menu-item" key={t.id} onClick={() => open(t.id)}>
                 <span className="icon-btn"><Icon name="support" size={16} /></span>
                 <div className="grow" style={{ minWidth: 0 }}>
                   <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.subject}</b>
                   <small>#{t.id} · {t.username} · {t.messages} mensajes · {dateTime(t.updatedAt)}</small>
                 </div>
-                <span className={`badge st-${t.status}`}>{t.status}</span>
-              </div>
+                <span className={`badge st-${t.status}`}>{STATUS[t.status]}</span>
+              </button>
             ))}
           </Card>
         )

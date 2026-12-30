@@ -1,36 +1,36 @@
 const db = require('../db');
 const { dayKey, dayDiff, u2n } = require('./util');
-const { getSetting } = require('./settings');
-const { credit } = require('./ledger');
+const { getNumber } = require('./settings');
+const { credit, lockUser } = require('./ledger');
 const { notify } = require('./activity');
 
-// Ganancia diaria de los planes activos: se acredita por cada día transcurrido
-// desde el último devengo, con tope a la vigencia del plan. Se ejecuta en dos
-// momentos: al consultar la cuenta (devengo diferido) y en un ciclo interno del servidor.
+// Monedas diarias del plan: se acreditan por cada día transcurrido hasta el fin
+// de la vigencia, al consultar la cuenta y en un ciclo interno del servidor.
 async function accrueUser(userId) {
-  const rows = await db.all(`
-    SELECT up.id, up.last_accrual_day, up.expires_at, p.daily_profit_usdt, p.name, p.duration_days
-    FROM user_plans up JOIN plans p ON p.id = up.plan_id
-    WHERE up.user_id = ? AND up.status = 'active'`, [userId]);
-  for (const up of rows) {
-    const today = dayKey(Number(await getSetting('daily_reset_hour_utc', 0)));
-    const diff = dayDiff(up.last_accrual_day, today);
-    if (diff <= 0) continue;
-    const remainingDays = Math.max(0, dayDiff(today, up.expires_at.slice(0, 10)));
-    const days = Math.min(diff, remainingDays);
-    if (days <= 0) {
-      await db.run("UPDATE user_plans SET status = 'expired' WHERE id = ? AND expires_at <= ?", [up.id, new Date().toISOString()]);
-      continue;
+  const paid = await db.tx(async () => {
+    await lockUser(userId);
+    const up = await db.get(`
+      SELECT up.id, up.last_accrual_day, up.expires_at, p.daily_coins, p.name
+      FROM user_plans up JOIN plans p ON p.id = up.plan_id
+      WHERE up.user_id = ? AND up.status = 'active'`, [userId]);
+    if (!up) return null;
+    const today = dayKey(await getNumber('daily_reset_hour_utc'));
+    const lastDay = up.expires_at.slice(0, 10) < today ? up.expires_at.slice(0, 10) : today;
+    const days = dayDiff(up.last_accrual_day, lastDay);
+    const amountU = Number(up.daily_coins) * Math.max(0, days);
+    if (days > 0) await db.run('UPDATE user_plans SET last_accrual_day = ? WHERE id = ?', [lastDay, up.id]);
+    if (amountU > 0) {
+      await credit(userId, 'daily_profit', amountU, {
+        currency: 'CPZ', refType: 'user_plan', refId: up.id,
+        description: `Monedas diarias de ${up.name} (${days} ${days === 1 ? 'día' : 'días'})`
+      });
     }
-    const amountU = Number(up.daily_profit_usdt) * days;
-    await credit(userId, 'daily_profit', amountU, {
-      refType: 'user_plan',
-      refId: up.id,
-      description: `Ganancia diaria ${up.name} (${days} ${days === 1 ? 'día' : 'días'})`
-    });
-    await db.run('UPDATE user_plans SET last_accrual_day = ? WHERE id = ?', [today, up.id]);
-    await notify(userId, 'Ganancia diaria acreditada', `${up.name}: +${u2n(amountU).toFixed(2)} USDT`);
-  }
+    if (up.expires_at <= new Date().toISOString()) {
+      await db.run("UPDATE user_plans SET status = 'expired' WHERE id = ?", [up.id]);
+    }
+    return amountU > 0 ? { name: up.name, amountU } : null;
+  });
+  if (paid) await notify(userId, 'Monedas diarias acreditadas', `${paid.name}: +${u2n(paid.amountU).toFixed(2)} CPZ`);
 }
 
 async function accrueAll() {

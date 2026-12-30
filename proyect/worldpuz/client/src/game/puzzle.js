@@ -1,139 +1,58 @@
-// Geometría de piezas de rompecabezas (canvas 2D).
-// Tablero 3×3 = 9 PIEZAS con salientes/entrantes intercalados como piezas
-// reales: las aristas internas encajan entre piezas vecinas (una «out»
-// siempre enfrente de una «in»). La imagen aparece CASI COMPLETA: el servidor
-// pre-coloca 6 piezas y deja 3 en la bandeja.
-
+// Geometría de las piezas. Cada celda mide 100 unidades y las piezas se dibujan
+// en SVG, así se ven nítidas a cualquier tamaño.
 export const GRID = 3;
-export const TAB = 0.18; // radio del saliente como fracción de la celda
+export const CELL = 100;
+export const PAD = 27; // lo que sobresale una pestaña
 
-const flip = (mode) => (mode === 'out' ? 'in' : 'out');
+export const slotCol = (slot) => slot % GRID;
+export const slotRow = (slot) => Math.floor(slot / GRID);
+export const slotName = (slot) => `fila ${slotRow(slot) + 1}, columna ${slotCol(slot) + 1}`;
 
-// Índice determinista de cada arista interna (estable entre sesiones).
-// Horizontal: separa la fila r-1 de la r en la columna c.
-// Vertical: separa la columna c-1 de la c en la fila r.
-function edgeH(row, col) { return ((row * GRID + col) % 2) ? 'in' : 'out'; }
-function edgeV(row, col) { return ((GRID * GRID + row * GRID + col) % 2) ? 'out' : 'in'; }
+// Perfil de una pestaña [avance, altura]. Es simétrico: las dos piezas vecinas
+// recorren la misma curva en sentidos opuestos y encajan sin huecos.
+const TAB = [[.2, 0], [.5, -.1], [.4, .1], [.3, .3], [.7, .3], [.6, .1], [.5, -.1], [.8, 0], [1, 0]];
 
-// Configuración de aristas de la pieza (col,row): 'flat' | 'out' | 'in'.
-export function edgesFor(col, row) {
-  return {
-    top: row === 0 ? 'flat' : edgeH(row, col),
-    bottom: row === GRID - 1 ? 'flat' : flip(edgeH(row + 1, col)),
-    left: col === 0 ? 'flat' : edgeV(row, col),
-    right: col === GRID - 1 ? 'flat' : flip(edgeV(row, col + 1))
-  };
-}
+const sideways = (row, col) => ((row + col) % 2 ? 1 : -1);   // arista entre (row, col-1) y (row, col)
+const upright = (row, col) => ((row * 2 + col) % 2 ? -1 : 1); // arista entre (row-1, col) y (row, col)
 
-export const ALL_EDGES = Array.from({ length: GRID * GRID }, (_, i) => edgesFor(i % GRID, Math.floor(i / GRID)));
-
-function norm(a) { const TAU = Math.PI * 2; return ((a % TAU) + TAU) % TAU; }
-
-function sweepContains(a0, a1, ccw, aB) {
-  const span = norm(ccw ? a0 - a1 : a1 - a0);
-  const rel = norm(ccw ? a0 - aB : aB - a0);
-  return rel <= span + 1e-9;
-}
-
-// Dibuja un tramo de arista con saliente semicircular (out) o entrante (in).
-function edgeTo(ctx, x0, y0, x1, y1, mode, nx, ny, r) {
-  if (!mode || mode === 'flat') { ctx.lineTo(x1, y1); return; }
-  const dx = x1 - x0, dy = y1 - y0;
-  const len = Math.hypot(dx, dy) || 1;
-  const tx = dx / len, ty = dy / len;
-  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-  const bx = mode === 'out' ? nx : -nx;
-  const by = mode === 'out' ? ny : -ny;
-  const sx = mx - tx * r, sy = my - ty * r;
-  const ex = mx + tx * r, ey = my + ty * r;
-  ctx.lineTo(sx, sy);
-  const a0 = Math.atan2(sy - my, sx - mx);
-  const a1 = Math.atan2(ey - my, ex - mx);
-  const aB = Math.atan2(by, bx);
-  const ccw = !sweepContains(a0, a1, false, aB);
-  ctx.arc(mx, my, r, a0, a1, ccw);
-  ctx.lineTo(x1, y1);
-}
-
-// Trazado completo de la pieza (celda s×s con salientes que sobresalen hasta r).
-export function piecePath(ctx, s, edges) {
-  const r = s * TAB;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  edgeTo(ctx, 0, 0, s, 0, edges.top, 0, -1, r);
-  edgeTo(ctx, s, 0, s, s, edges.right, 1, 0, r);
-  edgeTo(ctx, s, s, 0, s, edges.bottom, 0, 1, r);
-  edgeTo(ctx, 0, s, 0, 0, edges.left, -1, 0, r);
-  ctx.closePath();
-}
-
-// Construye el canvas de una pieza recortando la imagen del tablero.
-export function buildPieceCanvas(img, s, col, row, edges, boardS) {
-  const pad = Math.ceil(s * TAB) + 3;
-  const c = document.createElement('canvas');
-  c.width = s + pad * 2;
-  c.height = s + pad * 2;
-  const g = c.getContext('2d');
-  g.translate(pad, pad);
-  piecePath(g, s, edges);
-  g.save();
-  g.clip();
-  g.drawImage(img, -col * s, -row * s, boardS, boardS);
-  // leve sombreado interior para dar volumen
-  g.globalAlpha = 0.18;
-  const grad = g.createLinearGradient(0, 0, s, s);
-  grad.addColorStop(0, 'rgba(255,255,255,0.28)');
-  grad.addColorStop(0.5, 'rgba(255,255,255,0)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.4)');
-  g.fillStyle = grad;
-  g.fillRect(-pad, -pad, s + pad * 2, s + pad * 2);
-  g.restore();
-  // contorno luminoso
-  piecePath(g, s, edges);
-  g.strokeStyle = 'rgba(255,255,255,0.55)';
-  g.lineWidth = Math.max(1.4, s * 0.012);
-  g.stroke();
-  return { canvas: c, pad };
-}
-
-// Tablero inicial: imagen fantasma tenue como guía + las piezas ya colocadas
-// en pleno color + siluetas punteadas en los huecos que faltan.
-export function drawInitialBoard(canvas, img, s, preSlots) {
-  const size = s * GRID;
-  canvas.width = size;
-  canvas.height = size;
-  const g = canvas.getContext('2d');
-  g.clearRect(0, 0, size, size);
-
-  // guía: imagen completa muy tenue (mantiene el reto sin dar pistas duras)
-  g.save();
-  g.globalAlpha = 0.12;
-  g.drawImage(img, 0, 0, size, size);
-  g.restore();
-
-  // piezas ya colocadas por el servidor (la imagen casi completa)
-  for (const slot of preSlots) {
-    const col = slot % GRID, row = Math.floor(slot / GRID);
-    g.save();
-    g.translate(col * s, row * s);
-    piecePath(g, s, edgesFor(col, row));
-    g.clip();
-    g.drawImage(img, -col * s, -row * s, size, size);
-    g.restore();
+// Contorno de una pieza con su esquina superior izquierda en (x, y).
+export function piecePath(slot, x = slotCol(slot) * CELL, y = slotRow(slot) * CELL) {
+  const row = slotRow(slot), col = slotCol(slot);
+  const last = GRID - 1;
+  // [inicio, dirección, normal hacia fuera, sentido: 1 sale, -1 entra, 0 recta]
+  const sides = [
+    [[0, 0], [1, 0], [0, -1], row === 0 ? 0 : upright(row, col)],
+    [[1, 0], [0, 1], [1, 0], col === last ? 0 : -sideways(row, col + 1)],
+    [[1, 1], [-1, 0], [0, 1], row === last ? 0 : -upright(row + 1, col)],
+    [[0, 1], [0, -1], [-1, 0], col === 0 ? 0 : sideways(row, col)]
+  ];
+  const at = ([sx, sy], [dx, dy], [nx, ny], t, h) =>
+    `${+(x + (sx + dx * t + nx * h) * CELL).toFixed(2)} ${+(y + (sy + dy * t + ny * h) * CELL).toFixed(2)}`;
+  let d = `M${x} ${y}`;
+  for (const [s, dir, n, sign] of sides) {
+    if (!sign) { d += `L${at(s, dir, n, 1, 0)}`; continue; }
+    const p = TAB.map(([t, h]) => at(s, dir, n, t, h * sign));
+    for (let i = 0; i < 9; i += 3) d += `C${p[i]},${p[i + 1]},${p[i + 2]}`;
   }
+  return `${d}Z`;
+}
 
-  // siluetas punteadas de los huecos pendientes
-  g.save();
-  g.setLineDash([6, 8]);
-  g.strokeStyle = 'rgba(255,255,255,0.14)';
-  for (let i = 0; i < GRID * GRID; i++) {
-    if (preSlots.includes(i)) continue;
-    const col = i % GRID, row = Math.floor(i / GRID);
-    g.save();
-    g.translate(col * s, row * s);
-    piecePath(g, s, edgesFor(col, row));
-    g.stroke();
-    g.restore();
+// Hueco más cercano a un punto de la página, o null si queda lejos del tablero.
+export function nearestSlot(boardRect, px, py) {
+  const cell = boardRect.width / GRID;
+  let best = null;
+  for (let slot = 0; slot < GRID * GRID; slot++) {
+    const dist = Math.hypot(px - boardRect.left - (slotCol(slot) + .5) * cell, py - boardRect.top - (slotRow(slot) + .5) * cell);
+    if (dist < cell * .62 && (!best || dist < best.dist)) best = { slot, dist };
   }
-  g.restore();
+  return best ? best.slot : null;
+}
+
+export function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = resolve;
+    img.onerror = () => reject(new Error('No se pudo cargar la imagen del puzzle. Inténtalo de nuevo.'));
+    img.src = url;
+  });
 }

@@ -1,15 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import Icon from './Icons';
+import React, { useEffect, useRef, useState } from 'react';
+import Icon, { CoinMark } from './Icons';
+import { cpz } from '../format';
+import { assetUrl } from '../asset';
 
-// Avatar generado a partir de las iniciales y un color determinista.
-export function Avatar({ name = '?', color = '#22e06b', size = 40, showDot = false }) {
-  const initials = String(name).slice(0, 2).toUpperCase();
+export function Avatar({ name = '?', size = 36 }) {
   return (
-    <span className="avatar-wrap" style={{ width: size, height: size }}>
-      <span className="avatar" style={{ width: size, height: size, background: `linear-gradient(140deg, ${color}, #1c2440)`, fontSize: size * 0.36 }}>
-        {initials}
-      </span>
-      {showDot && <span className="avatar-dot" />}
+    <span className="avatar" style={{ width: size, height: size, fontSize: size * .36 }} aria-hidden="true">
+      {String(name).slice(0, 2).toUpperCase()}
     </span>
   );
 }
@@ -34,23 +31,50 @@ export function Pill({ children, variant = 'dark', className = '' }) {
   return <span className={`pill pill-${variant} ${className}`}>{children}</span>;
 }
 
-export function Progress({ value, max = 100, variant = 'green' }) {
+export function Progress({ value, max = 100, variant = '' }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (
     <div className="progress">
-      <div className={`progress-fill progress-${variant}`} style={{ width: `${pct}%` }} />
+      <div className={`progress-fill ${variant}`} style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-export function Modal({ open, onClose, title, children, wide = false }) {
+// Ventana sobre la página. Con `locked` no se cierra al tocar fuera ni con Escape.
+export function Modal({ open, onClose, title, children, wide = false, locked = false }) {
+  const box = useRef(null);
+  const close = useRef(onClose);
+  close.current = locked ? null : onClose;
+  useEffect(() => {
+    if (!open) return undefined;
+    const before = document.activeElement;
+    box.current?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') close.current?.();
+      if (e.key !== 'Tab') return;
+      const items = [...box.current.querySelectorAll('button:not(:disabled), a[href], input, select, textarea')];
+      if (!items.length) return;
+      const edge = e.shiftKey ? items[0] : items[items.length - 1];
+      if (document.activeElement === edge || document.activeElement === box.current) {
+        e.preventDefault();
+        (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+      before?.focus?.();
+    };
+  }, [open]);
   if (!open) return null;
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`} onClick={e => e.stopPropagation()}>
+    <div className="modal-backdrop" onPointerDown={e => { if (e.target === e.currentTarget) close.current?.(); }}>
+      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={box}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Cerrar"><Icon name="close" size={18} /></button>
+          {!locked && <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar"><Icon name="close" size={18} /></button>}
         </div>
         <div className="modal-body">{children}</div>
       </div>
@@ -58,12 +82,13 @@ export function Modal({ open, onClose, title, children, wide = false }) {
   );
 }
 
-export function Empty({ icon = 'box', title, hint }) {
+export function Empty({ icon = 'info', title, hint, children }) {
   return (
     <div className="empty">
-      <Icon name={icon} size={38} />
+      <Icon name={icon} size={34} />
       <strong>{title}</strong>
       {hint && <span>{hint}</span>}
+      {children}
     </div>
   );
 }
@@ -82,7 +107,7 @@ export function Tabs({ tabs, active, onChange }) {
     <div className="tabs-scroll">
       <div className="tabs">
         {tabs.map(t => (
-          <button key={t.key} className={`tab ${active === t.key ? 'tab-active' : ''}`} onClick={() => onChange(t.key)}>
+          <button type="button" key={t.key} aria-pressed={active === t.key} className={`tab ${active === t.key ? 'tab-active' : ''}`} onClick={() => onChange(t.key)}>
             {t.label}
           </button>
         ))}
@@ -120,7 +145,7 @@ export function CopyButton({ text, label = 'Copiar', onDone }) {
     setTimeout(() => setOk(false), 2000);
   };
   return (
-    <Button variant={ok ? 'success' : 'soft'} onClick={copy}>
+    <Button type="button" variant={ok ? 'success' : 'soft'} onClick={copy}>
       <Icon name={ok ? 'check' : 'copy'} size={16} /> {ok ? '¡Copiado!' : label}
     </Button>
   );
@@ -128,10 +153,37 @@ export function CopyButton({ text, label = 'Copiar', onDone }) {
 
 export function Toasts({ items }) {
   return (
-    <div className="toasts">
+    <div className="toasts" role="status">
       {items.map(t => (
         <div key={t.id} className={`toast toast-${t.type}`}>{t.message}</div>
       ))}
     </div>
   );
+}
+
+// Cantidad de CoinsPuzz con su moneda.
+export function Coins({ value, plus = false, size = 16 }) {
+  return <span className="coins"><CoinMark size={size} />{plus ? '+' : ''}{cpz(value)}</span>;
+}
+
+export function PageHead({ title, children }) {
+  return <div className="page-head"><h1>{title}</h1>{children && <p>{children}</p>}</div>;
+}
+
+// Archivo privado (comprobantes y adjuntos): se descarga con la sesión de quien lo ve.
+export function PrivateFile({ url, token, alt }) {
+  const [file, setFile] = useState(null);
+  useEffect(() => {
+    let stop = false;
+    let src;
+    setFile(null);
+    fetch(assetUrl(url), { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => { if (!r.ok) throw new Error(); return r.blob(); })
+      .then(b => { if (!stop) { src = URL.createObjectURL(b); setFile({ src, image: b.type.startsWith('image/') }); } })
+      .catch(() => { if (!stop) setFile({ error: true }); });
+    return () => { stop = true; if (src) URL.revokeObjectURL(src); };
+  }, [url, token]);
+  if (!file) return <small>Cargando archivo…</small>;
+  if (file.error) return <small>El archivo ya no está disponible.</small>;
+  return file.image ? <img src={file.src} alt={alt} /> : <a href={file.src} target="_blank" rel="noreferrer">Abrir archivo</a>;
 }

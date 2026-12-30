@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import App from './App';
+import '@fontsource-variable/sora';
 import './styles/global.css';
 
 createRoot(document.getElementById('root')).render(

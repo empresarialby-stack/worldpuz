@@ -5,13 +5,11 @@ const { n2u, avatarColor } = require('../lib/util');
 const { DEFAULTS } = require('../lib/settings');
 const { ensureWallet } = require('../lib/ledger');
 
-// Datos iniciales. ON CONFLICT DO NOTHING: los valores demo se cargan la
-// primera vez y NO sobrescriben cambios posteriores hechos desde el panel
-// administrativo. Sin niveles: los puzzles se eligen al azar y cada plan
-// tiene su propio pago por puzzle (reward_per_puzzle_usdt).
+// Datos iniciales. Sin niveles: los puzzles se eligen al azar y cada plan
+// tiene su propio pago por puzzle (reward_coins).
 
 const PLANS = [
-  // [nivel, nombre, precio, ganancia diaria, puzzles diarios, pago por puzzle]
+  // [nivel, nombre, precio, ganancia diaria, puzzles diarios, pago por puzzle] · importes en USDT
   [1,  'Explorador',    5,   0.10, 2,  0.05],
   [2,  'Iniciado',      10,  0.20, 3,  0.07],
   [3,  'Aprendiz',      15,  0.30, 3,  0.10],
@@ -62,34 +60,49 @@ const PUZZLES = [
 ];
 
 const ANNOUNCEMENTS = [
-  ['official', 'Bienvenida a Worldpuz', 'Resuelve puzzles de criptomonedas, consigue recompensas, invita amigos y escala posiciones en la comunidad. La biblioteca de puzzles crece cada semana con nuevos proyectos cripto. Recuerda: las ganancias mostradas son parámetros ilustrativos y no constituyen rendimientos garantizados.'],
-  ['news', 'Puzzles aleatorios con pago por plan', 'Cada partida sale un puzzle aleatorio de la biblioteca: la imagen aparece casi completa y solo arrastras las piezas que faltan. Cada plan tiene su propio pago por puzzle y su cantidad diaria de partidas.'],
-  ['update', 'Novedades del panel de cuenta', 'Historial completo de movimientos, retiros con comisión calculada automáticamente, soporte con imágenes adjuntas y acceso con Google: entra con tu cuenta de Google y la sesión queda fija en el dispositivo.']
+  ['official', 'Bienvenida a Worldpuz', 'Resuelve puzzles de criptomonedas, gana CoinsPuzz, invita a tus amigos y sube en el ranking. Las recompensas pueden cambiar y no son rendimientos garantizados.'],
+  ['update', 'Llega CoinsPuzz', 'CoinsPuzz (CPZ) es la moneda de Worldpuz. La ganas con puzzles, en la ruleta y con tus invitados, y puedes cambiarla por USDT desde tu perfil.']
 ];
 
+// Se guardan solo en tablas vacías: lo que el administrador borre o renombre no reaparece.
+const ROULETTE = [
+  // [texto, monedas, peso]
+  ['1 CPZ', 1, 30], ['3 CPZ', 3, 22], ['Sin premio', 0, 16], ['5 CPZ', 5, 14],
+  ['10 CPZ', 10, 9], ['2 CPZ', 2, 6], ['25 CPZ', 25, 2], ['100 CPZ', 100, 1]
+];
+
+const isEmpty = async (table) => !(await db.get(`SELECT 1 AS x FROM ${table} LIMIT 1`));
+
 async function seed() {
-  for (const [level, name, price, daily, puzzles, rpp] of PLANS) {
-    await db.run(`INSERT INTO plans (id, level, name, price_usdt, daily_profit_usdt, reward_per_puzzle_usdt, puzzles_per_day, duration_days)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
-      [level, level, name, n2u(price), n2u(daily), n2u(rpp), puzzles, DURATION_DAYS]);
-  }
-  // El seed inserta ids explícitos: alinea la secuencia para los planes que cree el admin.
-  await db.run(`SELECT setval(pg_get_serial_sequence('plans', 'id'), (SELECT COALESCE(MAX(id), 1) FROM plans))`);
-
-  for (const [key, name, coin] of PUZZLES) {
-    const existing = await db.get('SELECT id FROM puzzles WHERE name = ?', [name]);
-    if (!existing) {
-      await db.run('INSERT INTO puzzles (name, coin, image_path) VALUES (?, ?, ?)', [name, coin, `/puzzles/${key}.svg`]);
-    }
-  }
-
   for (const [k, v] of Object.entries(DEFAULTS)) {
     await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', [k, String(v)]);
   }
 
-  for (const [kind, title, body] of ANNOUNCEMENTS) {
-    const existing = await db.get('SELECT id FROM announcements WHERE title = ?', [title]);
-    if (!existing) await db.run('INSERT INTO announcements (title, body, kind) VALUES (?, ?, ?)', [title, body, kind]);
+  if (await isEmpty('plans')) {
+    const value = Number(DEFAULTS.coin_value_usdt);
+    for (const [level, name, price, daily, puzzles, rpp] of PLANS) {
+      await db.run(`INSERT INTO plans (id, level, name, price_usdt, daily_profit_usdt, reward_per_puzzle_usdt, puzzles_per_day, duration_days, daily_coins, reward_coins)
+                    VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?)`,
+        [level, level, name, n2u(price), puzzles, DURATION_DAYS, n2u(daily / value), n2u(rpp / value)]);
+    }
+  }
+
+  if (await isEmpty('puzzles')) {
+    for (const [key, name, coin] of PUZZLES) {
+      await db.run('INSERT INTO puzzles (name, coin, image_path) VALUES (?, ?, ?)', [name, coin, `/puzzles/${key}.svg`]);
+    }
+  }
+
+  if (await isEmpty('roulette_prizes')) {
+    for (const [label, coins, weight] of ROULETTE) {
+      await db.run('INSERT INTO roulette_prizes (label, coins, weight) VALUES (?, ?, ?)', [label, n2u(coins), weight]);
+    }
+  }
+
+  if (await isEmpty('announcements')) {
+    for (const [kind, title, body] of ANNOUNCEMENTS) {
+      await db.run('INSERT INTO announcements (title, body, kind) VALUES (?, ?, ?)', [title, body, kind]);
+    }
   }
 
   // Administrador
@@ -101,6 +114,7 @@ async function seed() {
   }
 
   // Cuenta demo documentada (para probar la plataforma; se puede suspender/borrar desde el admin)
+  if (!cfg.demoPassword) return;
   const demoExists = await db.get('SELECT id FROM users WHERE lower(username) = lower(?)', [cfg.demoUsername]);
   if (!demoExists) {
     const info = await db.run(`INSERT INTO users (username, email, password_hash, avatar_color, ref_code)

@@ -28,7 +28,8 @@ async function userRow(u) {
     plan: plan ? `${plan.name} (N${plan.level})` : null,
     planExpires: plan ? plan.expires_at : null,
     available: w ? u2n(Number(w.available_usdt)) : 0,
-    totalEarned: w ? u2n(Number(w.total_earned_usdt)) : 0,
+    coins: w ? u2n(w.available_coins) : 0,
+    totalEarned: w ? u2n(w.total_earned_coins) : 0,
     totalDeposited: w ? u2n(Number(w.total_deposited_usdt)) : 0,
     totalWithdrawn: w ? u2n(Number(w.total_withdrawn_usdt)) : 0
   };
@@ -53,8 +54,8 @@ router.get('/:id', async (req, res) => {
   const u = await db.get('SELECT * FROM users WHERE id = ?', [req.params.id]);
   if (!u) return res.status(404).json({ error: 'Usuario no encontrado' });
   const base = await userRow(u);
-  base.transactions = (await db.all('SELECT type, amount_usdt, balance_after_usdt, description, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 50', [u.id]))
-    .map(t => ({ type: t.type, amount: u2n(Number(t.amount_usdt)), balanceAfter: u2n(Number(t.balance_after_usdt)), description: t.description, createdAt: t.created_at }));
+  base.transactions = (await db.all('SELECT type, currency, amount_usdt, balance_after_usdt, description, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 50', [u.id]))
+    .map(t => ({ type: t.type, currency: t.currency, amount: u2n(Number(t.amount_usdt)), balanceAfter: u2n(Number(t.balance_after_usdt)), description: t.description, createdAt: t.created_at }));
   base.plans = await db.all(`SELECT p.name, p.level, up.status, up.started_at, up.expires_at FROM user_plans up JOIN plans p ON p.id = up.plan_id WHERE up.user_id = ? ORDER BY up.id DESC`, [u.id]);
   const refs = await db.get('SELECT COUNT(*) AS c FROM referrals WHERE referrer_id = ?', [u.id]);
   const pzs = await db.get('SELECT COUNT(*) AS c FROM game_results WHERE user_id = ?', [u.id]);
@@ -82,15 +83,16 @@ router.post('/:id/adjust', async (req, res) => {
   const amount = Number(req.body?.amount);
   const reason = String(req.body?.reason || '').trim();
   if (!Number.isFinite(amount) || amount === 0) throw badRequest('Cantidad de ajuste inválida');
+  const currency = req.body?.currency === 'CPZ' ? 'CPZ' : 'USDT';
   if (!reason) throw badRequest('Indica el motivo del ajuste');
   const u = await db.get('SELECT id, username FROM users WHERE id = ?', [req.params.id]);
   if (!u) return res.status(404).json({ error: 'Usuario no encontrado' });
   const amountU = n2u(amount);
   const balanceAfter = amountU > 0
-    ? await credit(u.id, 'admin_adjustment', amountU, { refType: 'admin', refId: req.adminId, description: `Ajuste administrativo: ${reason}` })
-    : await debit(u.id, 'admin_adjustment', -amountU, { refType: 'admin', refId: req.adminId, description: `Ajuste administrativo: ${reason}` });
-  await notify(u.id, 'Saldo ajustado', `${amount > 0 ? '+' : ''}${amount.toFixed(2)} USDT — ${reason}`);
-  await audit(req.adminId, req.adminName, 'adjust_balance', 'user', u.id, { amount, reason });
+    ? await credit(u.id, 'admin_adjustment', amountU, { currency, refType: 'admin', refId: req.adminId, description: `Ajuste administrativo: ${reason}` })
+    : await debit(u.id, 'admin_adjustment', -amountU, { currency, refType: 'admin', refId: req.adminId, description: `Ajuste administrativo: ${reason}` });
+  await notify(u.id, 'Saldo ajustado', `${amount > 0 ? '+' : ''}${amount.toFixed(2)} ${currency}: ${reason}`);
+  await audit(req.adminId, req.adminName, 'adjust_balance', 'user', u.id, { amount, currency, reason });
   res.json({ ok: true, balanceAfter: u2n(balanceAfter) });
 });
 

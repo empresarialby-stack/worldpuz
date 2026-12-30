@@ -7,6 +7,9 @@ const { computeRanking } = require('./lib/ranking');
 const { broadcast } = require('./ws');
 const db = require('./db');
 
+// Un fallo suelto se registra; no debe tumbar el servidor para todos.
+process.on('unhandledRejection', (e) => console.error('[worldpuz] promesa sin capturar', e));
+
 // PostgreSQL: la conexión se prepara primero (pool + esquema + seed) y después
 // se abre el puerto HTTP con la API y el WebSocket.
 db.whenReady().then(async () => {
@@ -26,7 +29,7 @@ db.whenReady().then(async () => {
 
   // Ranking en tiempo real (cada 30 s).
   setInterval(() => {
-    computeRanking(10).then((r) => broadcast('ranking', r)).catch(() => {});
+    computeRanking(10).then((r) => broadcast('ranking', r)).catch((e) => console.error(e));
   }, 30000).unref();
 
   server.listen(cfg.port, () => {

@@ -1,110 +1,117 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { get } from '../api';
-import TopBar from '../components/TopBar';
-import ActivityFeed from '../components/ActivityFeed';
+import LiveBanner from '../components/LiveBanner';
 import Ranking from '../components/Ranking';
-import { Card, Progress } from '../components/UI';
-import Icon from '../components/Icons';
-import { usdt } from '../format';
+import { Progress } from '../components/UI';
+import Icon, { CoinMark } from '../components/Icons';
+import { cpz, rate, usdt } from '../format';
+import { piecePath } from '../game/puzzle';
 
-// Inicio: presentación de Worldpuz, actividad en vivo, ranking y estadísticas personales.
 export default function Home() {
-  const { user, wallet, refreshWallet, gameStatus, refreshGameStatus } = useHomeData();
-  const nav = useNavigate();
-
-  return (
-    <div className="app-shell">
-      <TopBar />
-
-      <section className="hero">
-        <svg className="hero-deco" style={{ right: -18, top: 14, animation: 'floatY 5s ease-in-out infinite' }} width="74" height="74" viewBox="0 0 64 64">
-          <path d="M14 8h12c-1.5 4 1 8 6 8s7.5-4 6-8h12v14c4-1.5 8 1 8 6s-4 7.5-8 6v14H36c1.5 4-1 8-6 8s-7.5-4-6-8H14V36c4 1.5 8-1 8-6s-4-7.5-8-6V8z" fill="rgba(34,224,107,0.25)" />
-        </svg>
-        <svg className="hero-deco" style={{ left: -14, bottom: 10, animation: 'floatY 6s ease-in-out infinite reverse' }} width="52" height="52" viewBox="0 0 64 64">
-          <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(74,168,255,0.4)" strokeWidth="3" strokeDasharray="8 7" />
-        </svg>
-        <span className="hero-badge"><Icon name="fire" size={13} filled /> UNIVERSO WORLDPUZ</span>
-        <h1 className="hero-title">
-          RESUELVE <span className="neon">PUZZLES DE CRIPTOMONEDAS</span> Y DESCUBRE EL UNIVERSO DE WORLDPUZ
-        </h1>
-        <p className="hero-sub">Completa desafíos, consigue recompensas, invita amigos y escala posiciones en la comunidad</p>
-        <div className="hero-actions">
-          <button className="btn btn-primary" onClick={() => nav('/play')}>
-            <Icon name="puzzle" size={17} filled /> Comenzar a jugar
-          </button>
-          <button className="btn btn-ghost" onClick={() => nav('/plans')}>
-            <Icon name="card" size={16} /> Ver planes
-          </button>
-        </div>
-      </section>
-
-      <ActivityFeed />
-
-      <h3 className="section-title"><Icon name="trophy" size={17} /> Ranking de los 10 primeros</h3>
-      <Card><Ranking /></Card>
-
-      <h3 className="section-title"><Icon name="chart" size={17} /> Tus estadísticas</h3>
-      <div className="stats-grid">
-        <div className="stat-tile">
-          <div className="stat-value">{usdt(gameStatus?.earnedToday || 0)}</div>
-          <div className="stat-label">Ganancias de hoy (USDT)</div>
-        </div>
-        <div className="stat-tile">
-          <div className="stat-value white">{gameStatus?.completedToday ?? 0}/{gameStatus?.quota ?? '—'}</div>
-          <div className="stat-label">Puzzles completados hoy</div>
-        </div>
-        <div className="stat-tile">
-          <div className="stat-value white">{gameStatus?.remaining ?? 0}</div>
-          <div className="stat-label">Puzzles restantes hoy</div>
-        </div>
-        <div className="stat-tile">
-          <div className="stat-value white">{wallet ? usdt(wallet.available) : '0.00'}</div>
-          <div className="stat-label">Saldo disponible (USDT)</div>
-        </div>
-      </div>
-
-      <Card className="goal-card">
-        <GoalProgress />
-      </Card>
-    </div>
-  );
-}
-
-// Progreso hacia la meta mínima de retiro (configurable en el panel admin).
-function GoalProgress() {
-  const [cfg, setCfg] = useState(null);
-  const { wallet } = useApp();
-  useEffect(() => { get('/config').then(setCfg).catch(() => {}); }, []);
-  const goal = cfg?.minWithdrawal ?? 10;
-  const avail = wallet?.available ?? 0;
+  const { user, coin, config } = useApp();
   return (
     <>
-      <div className="goal-head">
-        <span>Meta de retiro: <b style={{ color: 'var(--text)' }}>{usdt(goal)} USDT</b> ({cfg?.withdrawalGoalNote || 'TRC-20'})</span>
-        <span>{Math.min(100, Math.round((avail / goal) * 100))}%</span>
+      <section className="hero">
+        <div>
+          <h1>Completa puzzles y gana <em>{coin.name}</em></h1>
+          <p>Coloca las piezas, gira la ruleta e invita a tus amigos. Cada premio suma {coin.symbol}, la moneda de Worldpuz, que puedes cambiar por USDT.</p>
+          <div className="actions">
+            <Link className="btn btn-primary btn-lg" to={user ? '/play' : '/register'}>{user ? 'Jugar ahora' : 'Crear cuenta gratis'}</Link>
+            <Link className="btn btn-ghost btn-lg" to="/plans">Ver planes</Link>
+          </div>
+          <p className="rate-chip"><CoinMark size={20} /> 1 {coin.symbol} = {rate(coin.value)} USDT</p>
+        </div>
+        <HeroPuzzle />
+      </section>
+
+      <LiveBanner />
+      {user && <Today />}
+
+      <section>
+        <h2 className="section-title">Cómo funciona</h2>
+        <ol className="steps">
+          <li><b>Crea tu cuenta</b><p>Es gratis. Recibes un código propio para invitar a otras personas.</p></li>
+          <li><b>Completa un puzzle</b><p>Verás la imagen casi terminada. Arrastra las tres piezas que faltan a su lugar antes de que acabe el tiempo.</p></li>
+          <li><b>Canjea el premio</b><p>Sin plan, miras un anuncio breve para recibir tus {coin.symbol}. Con un plan se suman al instante.</p></li>
+          <li><b>Cámbialo por USDT</b><p>Desde tu perfil conviertes {coin.symbol} en USDT y pides el retiro a tu billetera.</p></li>
+        </ol>
+      </section>
+
+      <div className="two-cols">
+        <section>
+          <h2 className="section-title">Cómo ganar {coin.symbol}</h2>
+          <ul className="earn">
+            <Earn to="/play" icon="puzzle" title="Puzzles gratis">
+              {config ? `${config.freePuzzles} al día, +${cpz(config.freeReward)} ${coin.symbol} cada uno` : 'Todos los días'}
+            </Earn>
+            <Earn to="/plans" icon="crown" title="Planes">Más puzzles al día, mejor premio y monedas diarias</Earn>
+            {config?.rouletteEnabled !== false && <Earn to="/roulette" icon="wheel" title="Ruleta">Tiradas cada día con premios en {coin.symbol}</Earn>}
+            <Earn to="/invite" icon="gift" title="Referidos">
+              {config ? `+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, y ${config.referral.commissionPct} % de lo que gana con puzzles` : 'Premios por cada persona que invites'}
+            </Earn>
+          </ul>
+        </section>
+        <section>
+          <h2 className="section-title">Ranking</h2>
+          <div className="card"><Ranking /></div>
+        </section>
       </div>
-      <Progress value={avail} max={goal} />
-      <div className="goal-head" style={{ marginTop: 7 }}>
-        <span>Disponible: {usdt(avail)} USDT</span>
-        {avail < goal
-          ? <span>Faltan {usdt(goal - avail)} USDT</span>
-          : <Link to="/profile/withdrawals">¡Ya puedes retirar! →</Link>}
-      </div>
+
+      <p className="note">Los premios y el valor de {coin.symbol} los fija la administración y pueden cambiar. No son una inversión ni una ganancia garantizada.</p>
     </>
   );
 }
 
-// Refresca el estado de juego al entrar al Inicio.
-function useHomeData() {
-  const ctx = useApp();
-  const [gameStatus, setGameStatus] = useState(ctx.gameStatus);
-  useEffect(() => {
-    let alive = true;
-    get('/game/status').then(s => { if (alive) setGameStatus(s); }).catch(() => {});
-    return () => { alive = false; };
-  }, []);
-  useEffect(() => { ctx.refreshWallet(); }, []);
-  return { ...ctx, gameStatus, refreshGameStatus: () => {} };
+function Earn({ to, icon, title, children }) {
+  return (
+    <li><Link to={to}><span className="tile-icon"><Icon name={icon} size={20} /></span><span className="grow"><b>{title}</b><small>{children}</small></span><Icon name="chevron" size={18} /></Link></li>
+  );
+}
+
+// Puzzle de portada: una pieza se coloca sola al cargar la página.
+function HeroPuzzle() {
+  const others = [0, 1, 2, 3, 4, 6, 7, 8].map(s => piecePath(s)).join('');
+  const piece = piecePath(5);
+  return (
+    <svg className="hero-puzzle" viewBox="-6 -6 350 336" role="img" aria-label="Puzzle con una pieza por colocar">
+      <defs><clipPath id="hp-rest"><path d={others} /></clipPath><clipPath id="hp-one"><path d={piece} /></clipPath></defs>
+      <rect width="300" height="300" rx="4" fill="var(--bg)" />
+      <path d={piece} fill="#0003" stroke="var(--accent)" strokeWidth="1.500" strokeDasharray="5 5" />
+      <image href="/puzzles/btc.svg" width="300" height="300" clipPath="url(#hp-rest)" />
+      <path d={others} fill="none" stroke="#0009" strokeWidth="1.500" />
+      <g className="hero-piece">
+        <image href="/puzzles/btc.svg" width="300" height="300" clipPath="url(#hp-one)" />
+        <path d={piece} fill="none" stroke="var(--accent)" strokeWidth="3" />
+      </g>
+    </svg>
+  );
+}
+
+function Today() {
+  const { wallet, config, coin, activity } = useApp();
+  const [game, setGame] = useState(null);
+  useEffect(() => { get('/game/status').then(setGame).catch(() => {}); }, [activity]);
+  const goal = config?.minWithdrawal || 0;
+  const total = (wallet?.available || 0) + (wallet?.coins || 0) * coin.value;
+  return (
+    <section className="card today">
+      <h2>Tu día</h2>
+      <dl className="figures">
+        <div><dt>Ganado hoy</dt><dd>{cpz(game?.earnedToday)} <i>{coin.symbol}</i></dd></div>
+        <div><dt>Puzzles de hoy</dt><dd>{game ? `${game.completedToday} de ${game.quota}` : '…'}</dd></div>
+        <div><dt>Tus monedas</dt><dd>{cpz(wallet?.coins)} <i>{coin.symbol}</i></dd></div>
+        <div><dt>Tu saldo</dt><dd>{usdt(wallet?.available)} <i>USDT</i></dd></div>
+      </dl>
+      {goal > 0 && (
+        <div className="goal">
+          <span>{total >= goal
+            ? <>Ya alcanzas el retiro mínimo de {usdt(goal)} USDT. <Link to="/profile/withdrawals">Pedir retiro</Link></>
+            : <>Tienes el valor de {usdt(total)} USDT de los {usdt(goal)} necesarios para retirar</>}</span>
+          <Progress value={total} max={goal} />
+        </div>
+      )}
+    </section>
+  );
 }

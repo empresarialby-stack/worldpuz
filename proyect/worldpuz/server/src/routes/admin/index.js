@@ -18,7 +18,22 @@ router.post('/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 20 }), async (r
   }
   await audit(admin.id, admin.username, 'login', 'session', admin.id, 'Inicio de sesión administrativo');
   const token = jwt.sign({ sub: admin.id, role: 'admin' }, cfg.jwtSecret, { expiresIn: '12h' });
-  res.json({ token, admin: { id: admin.id, username: admin.username, role: admin.role } });
+  res.json({
+    token, admin: { id: admin.id, username: admin.username, role: admin.role },
+    defaultPassword: password === cfg.defaultAdminPassword
+  });
+});
+
+// Cambiar la contraseña propia. ADMIN_PASSWORD solo se usa al crear la cuenta.
+router.post('/password', adminAuth, rateLimit({ max: 10 }), async (req, res) => {
+  const { current, next } = req.body || {};
+  const admin = await db.get('SELECT password_hash FROM admin_users WHERE id = ?', [req.adminId]);
+  if (!bcrypt.compareSync(String(current || ''), admin.password_hash)) throw badRequest('La contraseña actual no es correcta');
+  if (String(next || '').length < 10) throw badRequest('La nueva contraseña debe tener al menos 10 caracteres');
+  if (next === cfg.defaultAdminPassword) throw badRequest('Esa contraseña es pública. Elige otra');
+  await db.run('UPDATE admin_users SET password_hash = ? WHERE id = ?', [bcrypt.hashSync(String(next), 10), req.adminId]);
+  await audit(req.adminId, req.adminName, 'change_password', 'admin', req.adminId, '');
+  res.json({ ok: true });
 });
 
 router.use('/users', require('./users'));
@@ -26,6 +41,7 @@ router.use('/plans', require('./plans'));
 router.use('/library', require('./library'));
 router.use('/finance', require('./finance'));
 router.use('/referrals', require('./referrals'));
+router.use('/roulette', require('./roulette'));
 router.use('/stats', require('./stats'));
 router.use('/settings', adminAuth, require('./settings'));
 router.use('/tickets', require('./tickets'));

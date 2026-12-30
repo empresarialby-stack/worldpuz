@@ -26,7 +26,7 @@ function makeUpload(subdir, exts) {
     fileFilter: (req, file, cb) => {
       const ext = path.extname(file.originalname || '').toLowerCase();
       if (exts.includes(ext)) return cb(null, true);
-      cb(new Error(`Formato no permitido. Usa: ${exts.join(', ')}`));
+      cb(Object.assign(new Error(`Formato no permitido. Usa: ${exts.join(', ')}`), { status: 400 }));
     }
   });
 }

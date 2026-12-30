@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Button, Field } from '../components/UI';
 import { LogoMark } from '../components/Icons';
-import GoogleButton from '../components/GoogleButton';
+import GoogleButton, { googleEnabled } from '../components/GoogleButton';
 
 export default function Register() {
   const { register, googleLogin, toast } = useApp();
@@ -26,7 +26,7 @@ export default function Register() {
     setBusy(true);
     try {
       await register({ ...form, ref: form.ref.trim() || undefined });
-      toast('¡Cuenta creada! Bienvenido a Worldpuz');
+      toast('Cuenta creada');
       nav('/', { replace: true });
     } catch (err) {
       toast(err.message, 'err');
@@ -35,12 +35,15 @@ export default function Register() {
     }
   };
 
-  const onGoogle = async (credential) => {
+  const onGoogleError = useCallback((m) => toast(m, 'err'), [toast]);
+  const googleRef = useRef();
+  const onGoogle = useCallback((credential) => googleRef.current(credential), []);
+  googleRef.current = async (credential) => {
     if (googleBusy) return;
     setGoogleBusy(true);
     try {
       await googleLogin(credential, form.ref.trim() || refParam || undefined);
-      toast('Cuenta lista con Google. ¡Bienvenido!');
+      toast('Cuenta lista con Google');
       nav('/', { replace: true });
     } catch (err) {
       toast(err.message, 'err');
@@ -52,33 +55,33 @@ export default function Register() {
   return (
     <div className="auth-shell">
       <div className="auth-card">
-        <div className="auth-logo">
-          <LogoMark size={58} />
-          <div className="auth-title">Crea tu cuenta</div>
-          <small>Únete a la comunidad de Worldpuz</small>
+        <Link to="/" className="auth-logo" aria-label="Volver a Inicio"><LogoMark size={56} /></Link>
+        <div className="auth-intro">
+          <h1>Crea tu cuenta</h1>
+          {refParam && <p className="badge ok">Te invitaron con el código {refParam}</p>}
         </div>
         <form onSubmit={submit}>
-          <Field label="NOMBRE DE USUARIO" hint="3-20 caracteres: letras, números o _">
-            <input className="input" value={form.username} onChange={set('username')} placeholder="Tu alias cripto" required />
+          <Field label="Nombre de usuario" hint="De 3 a 20 letras, números o guiones bajos">
+            <input className="input" value={form.username} onChange={set('username')} autoComplete="username" required />
           </Field>
-          <Field label="CORREO (GMAIL)">
-            <input className="input" type="email" value={form.email} onChange={set('email')} placeholder="tucorreo@gmail.com" required />
+          <Field label="Correo de Gmail">
+            <input className="input" type="email" value={form.email} onChange={set('email')} placeholder="tucorreo@gmail.com" autoComplete="email" required />
           </Field>
-          <Field label="CONTRASEÑA" hint="Mínimo 8 caracteres">
-            <input className="input" type="password" value={form.password} onChange={set('password')} placeholder="Elige una contraseña segura" required />
+          <Field label="Contraseña" hint="Mínimo 8 caracteres">
+            <input className="input" type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required />
           </Field>
-          <Field label="CÓDIGO DE INVITACIÓN (OPCIONAL)">
-            <input className="input" value={form.ref} onChange={set('ref')} placeholder="Código de quien te invitó" />
+          <Field label="Código de invitación (opcional)">
+            <input className="input" value={form.ref} onChange={set('ref')} />
           </Field>
-          <Button className="btn-lg" disabled={busy || googleBusy}>{busy ? 'Creando cuenta…' : 'Registrarme'}</Button>
+          <Button className="btn-lg btn-block" disabled={busy || googleBusy}>{busy ? 'Creando cuenta…' : 'Crear cuenta'}</Button>
         </form>
-        <div className="auth-divider"><span>o</span></div>
-        <GoogleButton onCredential={onGoogle} onError={(m) => toast(m, 'err')} />
+        {googleEnabled && <div className="auth-divider"><span>o</span></div>}
+        <GoogleButton onCredential={onGoogle} onError={onGoogleError} />
         {googleBusy && <small style={{ display: 'block', textAlign: 'center', marginTop: 8 }}>Vinculando tu cuenta de Google…</small>}
         <div className="auth-alt">
-          ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
+          ¿Ya tienes cuenta? <Link to={`/login${refParam ? `?ref=${encodeURIComponent(refParam)}` : ''}`}>Inicia sesión</Link>
         </div>
-        <small className="session-note">La sesión queda fija en este dispositivo.</small>
+        <small className="session-note">Tu sesión se mantiene abierta en este dispositivo.</small>
       </div>
     </div>
   );

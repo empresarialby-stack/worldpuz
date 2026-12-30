@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { adminApi, getAdminToken, setAdminToken } from './adminApi';
 import { Button, Field, Toasts } from '../components/UI';
-import Icon from '../components/Icons';
-import { LogoMark } from '../components/Icons';
+import Icon, { LogoMark } from '../components/Icons';
 
 import Dashboard from './Dashboard';
 import Users from './Users';
@@ -14,13 +13,15 @@ import Referrals from './Referrals';
 import Stats from './Stats';
 import Settings from './Settings';
 import Tickets from './Tickets';
+import Roulette from './Roulette';
 
 // Panel de administración independiente y protegido (/admin).
 const TABS = [
   { to: '/admin', icon: 'chart', label: 'Panel', end: true },
   { to: '/admin/users', icon: 'users', label: 'Usuarios' },
   { to: '/admin/plans', icon: 'card', label: 'Planes' },
-  { to: '/admin/library', icon: 'image', label: 'Biblioteca' },
+  { to: '/admin/roulette', icon: 'wheel', label: 'Ruleta' },
+  { to: '/admin/library', icon: 'image', label: 'Puzzles' },
   { to: '/admin/finance', icon: 'cash', label: 'Finanzas' },
   { to: '/admin/referrals', icon: 'gift', label: 'Referidos' },
   { to: '/admin/stats', icon: 'trophy', label: 'Estadísticas' },
@@ -37,17 +38,23 @@ export default function AdminApp() {
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4200);
   };
 
+  useEffect(() => {
+    const out = () => setTokenState(null); // la API rechazó la sesión
+    window.addEventListener('admin-logout', out);
+    return () => window.removeEventListener('admin-logout', out);
+  }, []);
+
   const logout = () => { setAdminToken(null); setTokenState(null); };
   const loggedIn = () => { setTokenState(getAdminToken()); };
 
-  if (!token) return <AdminLogin onLogin={loggedIn} toast={toast} />;
+  if (!token) return <><AdminLogin onLogin={loggedIn} toast={toast} /><Toasts items={toasts} /></>;
 
   return (
     <div className="admin-shell">
       <div className="admin-topbar">
-        <div className="topbar-brand">
+        <div className="brand">
           <LogoMark size={30} />
-          <span className="topbar-title" style={{ fontSize: 18 }}>Worldpuz <span style={{ color: 'var(--orange)' }}>Admin</span></span>
+          <span>Administración</span>
         </div>
         <button className="btn btn-soft btn-sm" onClick={logout}><Icon name="logout" size={14} /> Salir</button>
       </div>
@@ -55,8 +62,8 @@ export default function AdminApp() {
       <div className="admin-tabs">
         {TABS.map(t => (
           <NavLink key={t.to} to={t.to} end={t.end}
-            className={({ isActive }) => `admin-tab ${isActive ? 'admin-tab-active' : ''}`}>
-            <Icon name={t.icon} size={15} /> {t.label}
+            className="tab">
+            <Icon name={t.icon} size={15} />&nbsp;{t.label}
           </NavLink>
         ))}
       </div>
@@ -66,6 +73,7 @@ export default function AdminApp() {
           <Route index element={<Dashboard />} />
           <Route path="users" element={<Users />} />
           <Route path="plans" element={<PlansAdmin />} />
+          <Route path="roulette" element={<Roulette />} />
           <Route path="library" element={<Library />} />
           <Route path="finance" element={<Finance />} />
           <Route path="referrals" element={<Referrals />} />
@@ -100,6 +108,7 @@ function AdminLogin({ onLogin, toast }) {
     try {
       const out = await adminApi('/login', { method: 'POST', body: { username, password } });
       setAdminToken(out.token);
+      sessionStorage.setItem('worldpuz_default_password', out.defaultPassword ? '1' : '');
       onLogin();
       toast(`Sesión administrativa iniciada (${out.admin.username})`);
     } catch (err) {
@@ -111,20 +120,19 @@ function AdminLogin({ onLogin, toast }) {
 
   return (
     <div className="auth-shell">
-      <div className="auth-card" style={{ borderColor: 'rgba(255,122,26,0.45)' }}>
-        <div className="auth-logo">
+      <div className="auth-card">
+        <div className="auth-intro">
           <LogoMark size={52} />
-          <div className="auth-title">Panel Admin</div>
-          <small>Acceso restringido a administradores</small>
+          <h1>Administración</h1>
         </div>
         <form onSubmit={submit}>
-          <Field label="USUARIO ADMINISTRADOR">
+          <Field label="Usuario administrador">
             <input className="input" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" required />
           </Field>
-          <Field label="CONTRASEÑA">
+          <Field label="Contraseña">
             <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
           </Field>
-          <Button className="btn-lg" variant="orange" disabled={busy}>{busy ? 'Verificando…' : 'Acceder al panel'}</Button>
+          <Button className="btn-lg btn-block" disabled={busy}>{busy ? 'Verificando…' : 'Acceder al panel'}</Button>
         </form>
       </div>
     </div>

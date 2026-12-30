@@ -1,85 +1,53 @@
-import React, { useEffect, useState } from 'react';
-import { assetUrl } from '../asset';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { get } from '../api';
-import TopBar from '../components/TopBar';
-import { Card, Loader, Empty, Button } from '../components/UI';
+import { assetUrl } from '../asset';
+import { useApp } from '../context/AppContext';
+import AdClaim, { PendingList, usePending } from '../components/AdClaim';
+import { Button, Coins, Empty, Loader, PageHead } from '../components/UI';
 import Icon from '../components/Icons';
-import { usdt } from '../format';
 
-// Biblioteca de puzzles: SIN niveles ni bloqueos. El botón principal lanza un
-// puzzle aleatorio; también puede elegirse una imagen concreta de la galería.
-// La recompensa por puzzle es la del plan activo del usuario.
 export default function Play() {
-  const nav = useNavigate();
+  const { user } = useApp();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [pending, reloadPending] = usePending('puzzle');
+  const [prize, setPrize] = useState(null);
 
-  useEffect(() => {
-    get('/game/puzzles').then(setData).catch(e => setError(e.message));
-  }, []);
+  const load = useCallback(() => { setError(null); get('/game/puzzles').then(setData).catch(e => setError(e.message)); }, []);
+  useEffect(load, [load]);
+
+  const closePrize = useCallback(() => { setPrize(null); reloadPending(); }, [reloadPending]);
+
+  if (error) return <Empty icon="info" title="No se pudieron cargar los puzzles" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
+  if (!data) return <Loader label="Cargando puzzles…" />;
+  const can = data.remaining > 0;
 
   return (
-    <div className="app-shell app-shell-wide">
-      <TopBar />
-      <div className="page-head">
-        <h2>Puzzles de criptomonedas</h2>
-        <p>Cada partida sale un puzzle aleatorio: la imagen llega casi completa y solo colocas las piezas que faltan.</p>
-      </div>
+    <>
+      <PageHead title="Puzzles">Elige una imagen y coloca las tres piezas que faltan.</PageHead>
 
-      <Card className="card-glow" style={{ textAlign: 'center' }}>
-        <h3 style={{ marginBottom: 4 }}>Tu partida de hoy</h3>
-        {!data ? <small>Cargando…</small> : (
-          <>
-            <div className="play-counters">
-              <span className="pill pill-green"><Icon name="check" size={13} /> {data.completedToday} completados</span>
-              <span className="pill pill-dark"><Icon name="puzzle" size={13} /> {data.remaining} restantes</span>
-              <span className="pill pill-orange"><Icon name="clock" size={13} /> Límite diario: {data.quota}</span>
-            </div>
-            <div className="reward-pill" style={{ marginTop: 10 }}>
-              <Icon name="coin" size={14} />
-              {data.rewardSource === 'plan' && data.plan
-                ? `Pago por puzzle (${data.plan.name}): +${usdt(data.reward)} USDT`
-                : `Pago por puzzle: +${usdt(data.reward)} USDT`}
-            </div>
-            <Button className="btn-lg" variant="primary" style={{ marginTop: 12 }}
-              onClick={() => nav('/play/random')} disabled={data.remaining <= 0}>
-              <Icon name="puzzle" size={17} filled /> {data.remaining > 0 ? 'Jugar puzzle aleatorio' : 'Sin puzzles disponibles hoy'}
-            </Button>
-            <small style={{ display: 'block', marginTop: 8 }}>
-              {data.source === 'free'
-                ? 'Puzzles gratuitos del día — con un plan tendrás más partidas y mejor pago'
-                : 'Cantidad diaria según tu plan activo'}
-            </small>
-          </>
-        )}
-      </Card>
+      <section className="card play-head">
+        <dl className="figures">
+          <div><dt>Te quedan hoy</dt><dd>{data.remaining} <i>de {data.quota}</i></dd></div>
+          <div><dt>Premio por puzzle</dt><dd><Coins value={data.reward + data.bonus} plus size={20} /></dd></div>
+          <div><dt>Tiempo</dt><dd>{data.timeSeconds} <i>s</i></dd></div>
+        </dl>
+        {can ? <Link className="btn btn-primary btn-lg" to="/play/random"><Icon name="puzzle" size={18} /> Jugar uno al azar</Link>
+          : <p className="muted">Ya completaste los de hoy. Vuelve mañana{user.plan ? '.' : ' o '}{!user.plan && <Link to="/plans">consigue más con un plan</Link>}{!user.plan && '.'}</p>}
+        {!user.plan && can && <p className="muted small">Sin plan, verás un anuncio breve para canjear cada premio. <Link to="/plans">Con un plan no hay anuncios</Link>.</p>}
+      </section>
 
-      {error && <Empty icon="info" title="No se pudo cargar la biblioteca" hint={error} />}
-      {!data && !error && <Loader />}
+      <PendingList items={pending} onClaim={setPrize} />
 
-      {data && (
-        <>
-          <div className="section-title"><Icon name="image" size={16} /> Biblioteca ({data.puzzles.length})</div>
-          <div className="level-grid">
-            {data.puzzles.map(p => (
-              <div key={p.id} className="level-card" onClick={() => nav(`/play/${p.id}`)}>
-                <div className="level-cover">
-                  <img src={assetUrl(p.image)} alt={p.name} loading="lazy" />
-                </div>
-                <div className="level-body">
-                  <div className="level-coin">{p.name}</div>
-                  <div className="level-meta">
-                    <span className="pill pill-dark" style={{ padding: '2px 8px' }}><Icon name="timer" size={11} /> {data.timeSeconds}s</span>
-                    <span className="pill pill-dark" style={{ padding: '2px 8px' }}>9 piezas</span>
-                  </div>
-                  <div className="level-reward">+{usdt(data.reward)}<small style={{ color: 'var(--muted)', fontWeight: 700 }}> por puzzle</small></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+      <ul className="gallery">
+        {data.puzzles.map(p => {
+          const body = <><img src={assetUrl(p.image)} alt="" loading="lazy" width="400" height="400" /><b>{p.name}</b></>;
+          return <li key={p.id}>{can ? <Link to={`/play/${p.id}`}>{body}</Link> : <div className="off">{body}</div>}</li>;
+        })}
+      </ul>
+
+      <AdClaim prize={prize} onClose={() => setPrize(null)} onDone={closePrize} />
+    </>
   );
 }

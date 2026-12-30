@@ -4,7 +4,7 @@ import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
 import { Card, Button, Modal, Field, Empty, Loader } from '../components/UI';
 import Icon from '../components/Icons';
-import { usdt, dateTime } from '../format';
+import { cpz, dateTime } from '../format';
 
 // Biblioteca de puzzles: subir imágenes (SVG/PNG/JPG/WEBP), editarlas,
 // activar/desactivar y consultar estadísticas de uso.
@@ -20,7 +20,7 @@ export default function Library() {
   const load = () => {
     adminApi('/library/puzzles').then(setPuzzles).catch(() => setPuzzles([]));
   };
-  useEffect(load, []);
+  useEffect(() => { load(); }, []);
 
   const doUpload = async (e) => {
     e.preventDefault();
@@ -63,7 +63,7 @@ export default function Library() {
   return (
     <>
       <div className="page-head">
-        <h2>Biblioteca de puzzles</h2>
+        <h2>Puzzles</h2>
         <p>Sube imágenes de criptomonedas: cada partida elige una al azar entre las activas.</p>
       </div>
       <div className="filters">
@@ -78,9 +78,9 @@ export default function Library() {
               <div className="lib-body">
                 <b style={{ fontSize: 13.5 }}>{p.name}</b>
                 <small style={{ display: 'block', color: 'var(--muted)' }}>
-                  {p.coin || '—'} · {p.plays} jugadas · {usdt(p.paid)} USDT pagados
+                  {p.coin ? `${p.coin}, ` : ''}{p.plays} jugadas, {cpz(p.paid)} CPZ pagados
                 </small>
-                <small style={{ display: 'block', color: 'var(--muted-2)', marginTop: 2 }}>{dateTime(p.createdAt)}</small>
+                <small style={{ display: 'block', color: 'var(--muted)', marginTop: 2 }}>{dateTime(p.createdAt)}</small>
                 <div className="actions-row" style={{ marginTop: 8 }}>
                   <Button variant={p.active ? 'danger' : 'success'} onClick={() => togglePuzzle(p)}>{p.active ? 'Desactivar' : 'Activar'}</Button>
                   <Button variant="soft" onClick={() => setEdit({ id: p.id, name: p.name, coin: p.coin, image: p.image, imageFile: null })}>
@@ -95,9 +95,9 @@ export default function Library() {
 
       <Modal open={uploadOpen} onClose={() => setUploadOpen(false)} title="Subir imagen de puzzle" wide>
         <form onSubmit={doUpload}>
-          <Field label="NOMBRE DE LA IMAGEN"><input className="input" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Ej: Bitcoin" required /></Field>
-          <Field label="CRIPTOMONEDA / TEMÁTICA"><input className="input" value={form.coin} onChange={e => setForm(f => ({ ...f, coin: e.target.value }))} placeholder="Ej: BTC" /></Field>
-          <Field label="ARCHIVO" hint="SVG, PNG, JPG o WEBP · máximo 3 MB">
+          <Field label="Nombre de la imagen"><input className="input" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Ej: Bitcoin" required /></Field>
+          <Field label="Criptomoneda / temática"><input className="input" value={form.coin} onChange={e => setForm(f => ({ ...f, coin: e.target.value }))} placeholder="Ej: BTC" /></Field>
+          <Field label="Archivo" hint="SVG, PNG, JPG o WEBP · máximo 3 MB">
             <input className="input" type="file" accept=".svg,.png,.jpg,.jpeg,.webp" onChange={e => setForm(f => ({ ...f, image: e.target.files[0] || null }))} required />
           </Field>
           <Button className="btn-block" variant="primary" disabled={busy}>{busy ? 'Subiendo…' : 'Subir a la biblioteca'}</Button>
@@ -108,9 +108,9 @@ export default function Library() {
         {edit && (
           <>
             <img src={assetUrl(edit.image)} alt="" style={{ width: 140, borderRadius: 14, display: 'block', margin: '0 auto 12px' }} />
-            <Field label="NOMBRE"><input className="input" value={edit.name} onChange={e => setEdit(s => ({ ...s, name: e.target.value }))} /></Field>
-            <Field label="CRIPTOMONEDA / TEMÁTICA"><input className="input" value={edit.coin} onChange={e => setEdit(s => ({ ...s, coin: e.target.value }))} /></Field>
-            <Field label="REEMPLAZAR IMAGEN (OPCIONAL)" hint="SVG, PNG, JPG o WEBP · máximo 3 MB">
+            <Field label="Nombre"><input className="input" value={edit.name} onChange={e => setEdit(s => ({ ...s, name: e.target.value }))} /></Field>
+            <Field label="Criptomoneda / temática"><input className="input" value={edit.coin} onChange={e => setEdit(s => ({ ...s, coin: e.target.value }))} /></Field>
+            <Field label="Reemplazar imagen (opcional)" hint="SVG, PNG, JPG o WEBP · máximo 3 MB">
               <input className="input" type="file" accept=".svg,.png,.jpg,.jpeg,.webp" onChange={e => setEdit(s => ({ ...s, imageFile: e.target.files[0] || null }))} />
             </Field>
             <Button className="btn-block" variant="primary" onClick={saveEdit} disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button>

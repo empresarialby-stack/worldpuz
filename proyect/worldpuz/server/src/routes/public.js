@@ -1,41 +1,44 @@
 const express = require('express');
 const db = require('../db');
 const { u2n } = require('../lib/util');
+const { getSetting, getNumber, isOn, getCoin } = require('../lib/settings');
 const { computeRanking } = require('../lib/ranking');
+const { PUBLIC_KINDS } = require('../lib/activity');
 
 const router = express.Router();
 
 // Configuración pública mínima para la interfaz.
 router.get('/config', async (req, res) => {
-  const { getSetting } = require('../lib/settings');
   res.json({
-    minDeposit: Number(await getSetting('min_deposit_usdt', '5')),
-    minWithdrawal: Number(await getSetting('min_withdrawal_usdt', '10')),
-    withdrawalFeePct: Number(await getSetting('withdrawal_fee_pct', '2')),
-    withdrawalGoalNote: await getSetting('withdrawal_goal_note', 'TRC-20'),
-    supportEmail: await getSetting('support_email', ''),
-    siteUrl: await getSetting('site_url', '')
+    coin: await getCoin(),
+    freePuzzles: await getNumber('free_daily_puzzles'),
+    freeReward: await getNumber('free_puzzle_reward_coins'),
+    rouletteEnabled: await isOn('roulette_enabled'),
+    referral: {
+      registrationBonus: await getNumber('bonus_registration_coins'),
+      registrationRelease: await getSetting('bonus_registration_release'),
+      firstPlanPct: await getNumber('bonus_first_plan_pct'),
+      commissionPct: await getNumber('commission_puzzle_pct')
+    },
+    minDeposit: await getNumber('min_deposit_usdt'),
+    minWithdrawal: await getNumber('min_withdrawal_usdt'),
+    withdrawalFeePct: await getNumber('withdrawal_fee_pct'),
+    supportEmail: await getSetting('support_email')
   });
 });
 
-// Actividad real de la comunidad (últimos movimientos registrados).
+// Banner de Inicio: registros, puzzles completados con plan y premios de la ruleta.
 router.get('/activity', async (req, res) => {
-  const limit = Math.min(Number(req.query.limit) || 25, 50);
-  const rows = await db.all('SELECT id, kind, username, message, amount_usdt, created_at FROM activity_log ORDER BY id DESC LIMIT ?', [limit]);
+  const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 50);
+  const rows = await db.all(`SELECT id, kind, username, message, amount_usdt, currency, created_at FROM activity_log
+    WHERE kind IN (${PUBLIC_KINDS.map(() => '?').join(',')}) ORDER BY id DESC LIMIT ?`, [...PUBLIC_KINDS, limit]);
   res.json(rows.map(r => ({
-    id: r.id,
-    kind: r.kind,
-    username: r.username,
-    message: r.message,
-    amount: r.amount_usdt != null ? u2n(Number(r.amount_usdt)) : null,
-    createdAt: r.created_at
+    id: r.id, kind: r.kind, username: r.username, message: r.message, currency: r.currency,
+    amount: r.amount_usdt != null ? u2n(r.amount_usdt) : null, createdAt: r.created_at
   })));
 });
 
-// Ranking público (top 10).
-router.get('/ranking', async (req, res) => {
-  res.json(await computeRanking(10));
-});
+router.get('/ranking', async (req, res) => res.json(await computeRanking(10)));
 
 // Comunidad: noticias, anuncios y comunicados oficiales.
 router.get('/announcements', async (req, res) => {

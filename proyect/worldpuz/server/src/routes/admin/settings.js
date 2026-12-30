@@ -1,35 +1,43 @@
 const express = require('express');
 const db = require('../../db');
 const { adminAuth } = require('../../middleware');
-const { getSettings, setSetting, DEFAULTS } = require('../../lib/settings');
+const { getSettings, setSetting, DEFAULTS, NUMERIC } = require('../../lib/settings');
 const { badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
 
 const router = express.Router();
 router.use(adminAuth);
 
-const EDITABLE = Object.keys(DEFAULTS).concat([
-  'min_game_seconds', 'game_time_grace_seconds'
-]);
+const LISTS = ['deposit_networks', 'withdraw_networks', 'payment_methods'];
 
 router.get('/', async (req, res) => {
   res.json(await getSettings());
 });
 
 router.put('/', async (req, res) => {
-  const body = req.body || {};
+  const current = await getSettings();
   const changes = {};
-  for (const [key, value] of Object.entries(body)) {
-    if (!EDITABLE.includes(key)) continue;
-    if (key === 'deposit_networks' || key === 'withdraw_networks' || key === 'payment_methods') {
-      // las redes y métodos se envían como JSON validado desde el cliente
-      const parsed = JSON.parse(value);
+  // Primero se valida todo y después se guarda: nunca queda a medias.
+  for (const [key, raw] of Object.entries(req.body || {})) {
+    if (!(key in DEFAULTS)) continue;
+    const value = String(raw).trim();
+    if (value === current[key]) continue;
+    if (LISTS.includes(key)) {
+      let parsed = null;
+      try { parsed = JSON.parse(value); } catch { /* se rechaza abajo */ }
       if (!Array.isArray(parsed)) throw badRequest(`${key} debe ser una lista`);
     }
-    await setSetting(key, value);
+    if (NUMERIC[key]) {
+      const [min, max] = NUMERIC[key];
+      const n = Number(value);
+      if (value === '' || !Number.isFinite(n) || n < min || n > max) throw badRequest(`Valor no válido en ${key}: usa un número entre ${min} y ${max}`);
+    }
     changes[key] = value;
   }
-  if (Object.keys(changes).length === 0) throw badRequest('Sin cambios válidos');
+  if (Object.keys(changes).length === 0) return res.json(current);
+  await db.tx(async () => {
+    for (const [key, value] of Object.entries(changes)) await setSetting(key, value);
+  });
   await audit(req.adminId, req.adminName, 'update_settings', 'settings', null, changes);
   res.json(await getSettings());
 });

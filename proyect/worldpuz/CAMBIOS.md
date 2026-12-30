@@ -1,0 +1,81 @@
+# Cambios de la primera versión de Worldpuz
+
+30 de diciembre de 2026
+
+![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
+![Planes, ruleta, referidos y cambio de monedas](docs/screenshots/movil-2.jpg)
+
+## Lo nuevo
+
+### CoinsPuzz (CPZ)
+- La web tiene su propia moneda. Todo lo que se gana (puzzles, ruleta, planes y referidos) se paga en CPZ.
+- Su valor se cambia en **Administración, Ajustes**. Sale con 1 CPZ = 0,01 USDT.
+- Cada usuario tiene dos saldos: CPZ para lo ganado y USDT para depósitos, planes y retiros.
+
+### 1. Inicio
+- Explica cómo funciona la web y cómo ganar CPZ.
+- Banner en vivo con los usuarios que se unen, los que completan puzzles con plan y los resultados de la ruleta. Los nombres salen recortados (`mar***`) por privacidad.
+- Ranking de los que más ganan y resumen del día de cada usuario.
+
+### 2. Planes
+- Solo se puede tener un plan. Al comprar uno superior se pierde el anterior, y la web lo avisa antes de confirmar.
+- No se puede comprar el mismo plan otra vez ni uno inferior mientras el actual siga activo.
+- En administración se pueden crear, editar, ocultar y quitar. También se ve cuánto devuelve cada plan respecto a su precio.
+
+### 3. Puzzles y diseño
+- 26 ilustraciones nuevas, cada una con su moneda y su escena.
+- Piezas con forma real de rompecabezas. Se arrastran, se tocan o se mueven con el teclado. Solo encajan en su sitio, y si te equivocas la pieza vuelve a la bandeja.
+- Web en negro y amarillo, con una textura suave de líneas de puzzle, para móvil y escritorio.
+- **Anuncio simulado.** Sin plan hay que verlo para canjear cada premio. Con plan el premio se suma al momento. Si se cierra la web, el premio queda guardado para canjearlo después.
+
+### 4. Referidos
+- Cada cuenta recibe un código y un enlace. Quien se registra con cualquiera de los dos queda como invitado.
+- Bonos editables: 50 CPZ y el 5 % cuando el invitado compra su primer plan, y el 10 % de lo que gana con puzzles.
+
+### 5. Ruleta
+- El servidor sortea el premio y la rueda se detiene en él. Las probabilidades están a la vista.
+- Los administradores editan premios, monedas, probabilidad, tiradas por día y si quienes tienen plan ven anuncio. De salida lo ven todos, con 1 tirada diaria sin plan y 2 con plan.
+
+### 6. Perfil
+- **Cambiar monedas**: de CPZ a USDT al valor que fija administración, con mínimo y comisión editables.
+- Depósitos, retiros, historial, soporte y comunidad se mantienen, con el diseño nuevo.
+- Al pedir un retiro el dinero queda reservado, y vuelve al saldo si se rechaza.
+
+### 7. Administración
+- Sección nueva de ruleta, ajustes de la moneda y de los anuncios, lista de cambios de moneda y formulario para cambiar la contraseña.
+
+## Errores corregidos
+- Subir de plan no cerraba el anterior y podía cerrar el de otro usuario.
+- Con dos planes activos fallaba el ranking y completar un puzzle tumbaba el servidor.
+- No se podía entrar en `/admin` si la web se compilaba sin la dirección de la API.
+- La conexión en tiempo real fallaba con la web y la API en dominios distintos.
+- Si la API tardaba en despertar, la web pasaba a un modo de prueba con datos falsos. Ahora avisa, espera y conserva la sesión.
+- No se veían las imágenes de los comprobantes ni las de soporte.
+- La conexión cifrada con Supabase podía fallar según cómo se escribiera la dirección de la base.
+
+## Lo que se quitó
+- El modo de demostración del navegador, que mostraba datos y saldos inventados.
+- La creación automática de la cuenta `demo`, cuya contraseña era pública.
+- Las direcciones de depósito de ejemplo. Los depósitos aparecen desactivados hasta poner las reales.
+- Archivos y dependencias sin uso (`js-sha256`, pruebas y esquema antiguos).
+
+## Dependencias
+- React Router pasa a la versión 7 y Vite a la 6 para cerrar avisos de seguridad. `npm audit` queda en 0 avisos.
+- Requiere Node.js 20 o superior.
+
+## Pruebas
+- 76 comprobaciones de la API, sin errores, con una base nueva y con una base de la versión anterior.
+- Recorrido completo en navegador, en móvil y escritorio, incluida la administración.
+- Web y API en direcciones distintas, con cortes de conexión y servidor lento.
+- No se ha probado en Vercel, Render ni Supabase reales.
+
+## Antes de publicar
+1. Hacer una copia de la base de Supabase. La actualización es automática en el primer arranque.
+2. Comprobar que Vercel tiene `VITE_API_URL` y Render tiene `DATABASE_URL`. Los pasos están en [DEPLOY.md](DEPLOY.md).
+3. Cambiar la contraseña de administrador en **Ajustes, Seguridad**. La de ejemplo es pública.
+4. Si la base ya tenía la cuenta `demo`, suspenderla desde **Usuarios**. Actualizar no la borra.
+5. Escribir las direcciones de depósito.
+6. En Render, añadir un disco si se quieren conservar los comprobantes e imágenes subidas.
+
+**Importante:** los planes de ejemplo devuelven cerca del 120 % de su precio en 30 días. Sin ingresos propios, ese
+dinero solo puede salir de nuevos depósitos. Conviene no aceptar dinero real hasta cambiarlo y consultarlo con un abogado.

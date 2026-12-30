@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { adminApi } from './adminApi';
 import { Card, Loader, Empty } from '../components/UI';
 import Icon from '../components/Icons';
-import { usdt } from '../format';
+import { Link } from 'react-router-dom';
+import { cpz, usdt } from '../format';
 
 // Panel general: KPIs de toda la plataforma.
 export default function Dashboard() {
@@ -11,19 +12,21 @@ export default function Dashboard() {
 
   if (!data) return <Loader />;
   const kpis = [
-    { label: 'Usuarios registrados', value: data.users, cls: 'neon' },
+    { label: 'Usuarios registrados', value: data.users },
     { label: 'Usuarios activos', value: data.usersActive },
     { label: 'Nuevos (7 días)', value: data.usersNew7d },
-    { label: 'Planes activos', value: data.activePlans, cls: 'neon' },
+    { label: 'Planes activos', value: data.activePlans },
     { label: 'Puzzles completados', value: data.puzzlesCompleted },
-    { label: 'Recompensas acreditadas', value: usdt(data.rewardsCredited), cls: 'neon' },
-    { label: 'Depósitos aprobados', value: usdt(data.depositsApproved) },
-    { label: 'Depósitos pendientes', value: data.depositsPending, cls: 'orange' },
-    { label: 'Retiros completados', value: usdt(data.withdrawalsCompleted) },
-    { label: 'Retiros por revisar', value: data.withdrawalsPending, cls: 'orange' },
+    { label: 'CPZ repartidos', value: cpz(data.rewardsCredited) },
+    { label: 'CPZ en manos de usuarios', value: cpz(data.coinsHeld) },
+    { label: 'USDT que deberías si todos retiraran hoy', value: usdt(data.owedUsdt), cls: 'hot' },
+    { label: 'Tiradas de ruleta', value: data.spins },
+    { label: 'Depósitos aprobados (USDT)', value: usdt(data.depositsApproved) },
+    { label: 'Depósitos pendientes', value: data.depositsPending, cls: 'hot' },
+    { label: 'Retiros aprobados (USDT)', value: usdt(data.withdrawalsCompleted) },
+    { label: 'Retiros por revisar', value: data.withdrawalsPending, cls: 'hot' },
     { label: 'Referidos', value: data.referrals },
-    { label: 'Bonos de referidos pagados', value: usdt(data.referralBonusesPaid) },
-    { label: 'Tickets abiertos', value: data.openTickets, cls: 'orange' }
+    { label: 'Tickets abiertos', value: data.openTickets, cls: 'hot' }
   ];
 
   return (
@@ -35,6 +38,9 @@ export default function Dashboard() {
       {!data.users && data.users !== undefined ? (
         <Empty icon="chart" title="Sin datos todavía" hint="Cuando la plataforma tenga actividad aparecerán las métricas." />
       ) : null}
+      {sessionStorage.getItem('worldpuz_default_password') === '1' && (
+        <div className="warn" role="alert"><Icon name="lock" size={20} /><p><b>Tu contraseña es la inicial y está publicada en el repositorio.</b> Cámbiala en Ajustes, sección Seguridad.</p></div>
+      )}
       <div className="kpi-grid">
         {kpis.map(k => (
           <div className="kpi" key={k.label}>
@@ -43,13 +49,12 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
-      <Card style={{ marginTop: 12 }}>
-        <h3 style={{ fontSize: 15, display: 'flex', gap: 8, alignItems: 'center' }}><Icon name="shield" size={16} /> Recordatorios de puesta en producción</h3>
-        <ul style={{ color: 'var(--muted)', fontSize: 13.5, paddingLeft: 20, margin: '6px 0' }}>
-          <li>Configura las <b>direcciones reales de depósito</b> y las redes en Ajustes.</li>
-          <li>Cambia la contraseña del administrador (variables <b>ADMIN_USERNAME</b> / <b>ADMIN_PASSWORD</b> y <b>JWT_SECRET</b>).</li>
-          <li>Las ganancias son parámetros ilustrativos: define un modelo económico sostenible antes de habilitar pagos reales.</li>
-          <li>Para producción a gran escala migra la base de datos a PostgreSQL (ver README).</li>
+      <Card>
+        <h3>Antes de abrir al público</h3>
+        <ul className="rows">
+          <li><span className="grow">Cambia la contraseña de administrador si sigues usando la inicial.</span><Link to="/admin/settings">Ajustes</Link></li>
+          <li><span className="grow">Los depósitos se activan al poner tus direcciones de billetera.</span><Link to="/admin/settings">Ajustes</Link></li>
+          <li><span className="grow">Revisa cuánto devuelve cada plan sobre su precio.</span><Link to="/admin/plans">Planes</Link></li>
         </ul>
       </Card>
     </>

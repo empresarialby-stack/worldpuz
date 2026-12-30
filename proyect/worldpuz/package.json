@@ -2,13 +2,13 @@
   "name": "worldpuz",
   "version": "1.0.0",
   "private": true,
-  "description": "Worldpuz — plataforma de puzzles de criptomonedas (React + Node.js + base de datos relacional)",
+  "description": "Worldpuz: puzzles de criptomonedas con CoinsPuzz (React, Node.js y PostgreSQL)",
   "workspaces": [
     "server",
     "client"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "setup": "npm install && npm run build",
@@ -17,6 +17,6 @@
     "dev:server": "npm run dev --workspace server",
     "dev:client": "npm run dev --workspace client",
     "art": "node tools/generate-art.mjs",
-    "smoke": "node tools/smoke-test.mjs"
+    "smoke": "node server/tools/smoke-test.mjs"
   }
 }

@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 // OAuth de la plataforma). Sin ese ID el botón no se muestra y el acceso
 // sigue siendo con usuario/contraseña.
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+export const googleEnabled = !!CLIENT_ID;
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
 
 let gsiPromise = null;

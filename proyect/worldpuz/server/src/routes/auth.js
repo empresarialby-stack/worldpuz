@@ -10,7 +10,6 @@ const { getUserFull, getWallet } = require('../lib/users');
 const { onRegister } = require('../lib/referrals');
 const { logActivity, notify } = require('../lib/activity');
 const { accrueUser } = require('../lib/profit');
-const { remainingToday, dailyQuota, puzzlesToday } = require('../lib/game');
 
 const router = express.Router();
 
@@ -31,7 +30,7 @@ router.post('/register', rateLimit(), async (req, res) => {
   let referrer = null;
   let ipMatch = false;
   if (ref) {
-    referrer = await db.get("SELECT id, status FROM users WHERE ref_code = ? AND status = 'active'", [String(ref).trim()]);
+    referrer = await db.get("SELECT id, status FROM users WHERE ref_code = upper(?) AND status = 'active'", [String(ref).trim()]);
     if (!referrer) throw badRequest('El código de invitación no es válido');
     const r = await db.get('SELECT register_ip FROM users WHERE id = ?', [referrer.id]);
     ipMatch = (req.ip || '') === ((r && r.register_ip) || '');
@@ -59,7 +58,8 @@ router.post('/register', rateLimit(), async (req, res) => {
 // Verificación del ID token de Google (Google Identity Services).
 // La app de cliente entrega el credential JWT; aquí se valida contra Google.
 async function verifyGoogleToken(credential) {
-  if (!credential || typeof credential !== 'string') return null;
+  // Sin nuestro ID de cliente no se puede saber si el token se emitió para esta web.
+  if (!cfg.googleClientId || !credential || typeof credential !== 'string') return null;
   try {
     const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
     if (!res.ok) return null;
@@ -67,7 +67,7 @@ async function verifyGoogleToken(credential) {
     if (!info || !info.sub || !info.email) return null;
     if (info.email_verified !== 'true' && info.email_verified !== true) return null;
     if (Number(info.exp) * 1000 < Date.now()) return null;
-    if (cfg.googleClientId && info.aud !== cfg.googleClientId) return null;
+    if (info.aud !== cfg.googleClientId) return null;
     return info;
   } catch {
     return null;
@@ -81,12 +81,12 @@ router.post('/google', rateLimit(), async (req, res) => {
   if (!info) throw badRequest('No se pudo validar el acceso con Google. Inténtalo de nuevo.', 'GOOGLE_INVALID');
 
   const email = String(info.email).toLowerCase();
-  let user = await db.get('SELECT id FROM users WHERE google_sub = ?', [info.sub]);
-  if (!user) user = await db.get('SELECT id FROM users WHERE email IS NOT NULL AND lower(email) = ?', [email]);
+  let user = await db.get('SELECT id, status FROM users WHERE google_sub = ?', [info.sub]);
+  if (!user) user = await db.get('SELECT id, status FROM users WHERE email IS NOT NULL AND lower(email) = ?', [email]);
 
   if (user) {
-    await db.run('UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL', [info.sub, user.id]);
     if (user.status === 'suspended') throw badRequest('Tu cuenta está suspendida. Contacta con soporte.', 'SUSPENDED');
+    await db.run('UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL', [info.sub, user.id]);
     await accrueUser(user.id);
     const full = await getUserFull(user.id);
     return res.json({ token: signUser(full), user: full, created: false });
@@ -103,7 +103,7 @@ router.post('/google', rateLimit(), async (req, res) => {
 
   let referrer = null;
   if (ref) {
-    referrer = await db.get("SELECT id, status FROM users WHERE ref_code = ? AND status = 'active'", [String(ref).trim()]);
+    referrer = await db.get("SELECT id, status FROM users WHERE ref_code = upper(?) AND status = 'active'", [String(ref).trim()]);
   }
 
   const userId = await db.tx(async () => {
@@ -143,8 +143,7 @@ router.get('/me', auth, async (req, res) => {
   res.json({
     user,
     wallet: await getWallet(req.userId),
-    unread: Number(unread.c),
-    game: { ...(await dailyQuota(req.userId)), completedToday: await puzzlesToday(req.userId) }
+    unread: Number(unread.c)
   });
 });
 

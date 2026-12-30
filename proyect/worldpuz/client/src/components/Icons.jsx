@@ -47,6 +47,10 @@ const P = {
   link: <path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5" />,
   timer: <><path d="M10 2h4M12 8v5l3 2" /><circle cx="12" cy="14" r="8" /></>,
   cash: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="3" /></>,
+  chevron: <path d="m9 5 7 7-7 7" />,
+  swap: <path d="M4 8h14m0 0-4-4m4 4-4 4M20 16H6m0 0 4-4m-4 4 4 4" />,
+  wheel: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2" /><path d="M12 3v7M12 14v7M3 12h7M14 12h7" /></>,
+  play: <path d="M7 4.500v15l12-7.500z" />,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8.5v.5" /></>
 };
 
@@ -63,23 +67,25 @@ export default function Icon({ name, size = 22, filled = false, style, className
   );
 }
 
-// Logotipo Worldpuz: pieza de rompecabezas de cuatro colores.
-export function LogoMark({ size = 34 }) {
+// Marca: pieza amarilla con la W recortada en negro (igual que public/favicon.svg).
+export const LOGO_PIECE = 'M0 0C20 0 50 10 40-10C30-30 70-30 60-10C50 10 80 0 100 0C100 20 90 50 110 40C130 30 130 70 110 60C90 50 100 80 100 100H0Z';
+export function LogoMark({ size = 32 }) {
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
-      <defs>
-        <clipPath id="puzclip">
-          <path d="M14 8h12c-1.5 4 1 8 6 8s7.5-4 6-8h12v14c4-1.5 8 1 8 6s-4 7.5-8 6v14H36c1.5 4-1 8-6 8s-7.5-4-6-8H14V36c4 1.5 8-1 8-6s-4-7.5-8-6V8z" />
-        </clipPath>
-      </defs>
-      <g clipPath="url(#puzclip)">
-        <rect x="14" y="8" width="50" height="56" fill="#1d2440" />
-        <rect x="14" y="8" width="25" height="28" fill="#22e06b" />
-        <rect x="39" y="8" width="25" height="28" fill="#ffb347" />
-        <rect x="14" y="36" width="25" height="28" fill="#4aa8ff" />
-        <rect x="39" y="36" width="25" height="28" fill="#ff5f8f" />
-      </g>
-      <path d="M14 8h12c-1.5 4 1 8 6 8s7.5-4 6-8h12v14c4-1.5 8 1 8 6s-4 7.5-8 6v14H36c1.5 4-1 8-6 8s-7.5-4-6-8H14V36c4 1.5 8-1 8-6s-4-7.5-8-6V8z" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1.6" />
+    <svg viewBox="-4 -32 138 138" width={size} height={size} aria-hidden="true">
+      <path d={LOGO_PIECE} fill="var(--accent)" />
+      <path d="M20 30l15 42 15-30 15 30 15-42" fill="none" stroke="var(--on-accent)" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Moneda CoinsPuzz.
+export function CoinMark({ size = 18, className }) {
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} className={className} aria-hidden="true" style={{ flex: 'none' }}>
+      <circle cx="50" cy="50" r="49" fill="#8f6a00" />
+      <circle cx="50" cy="47" r="47" fill="var(--accent)" />
+      <circle cx="50" cy="47" r="37" fill="none" stroke="#8f6a00" strokeWidth="4" />
+      <path d={LOGO_PIECE} transform="translate(29 34) scale(.36)" fill="#3a2b00" />
     </svg>
   );
 }
