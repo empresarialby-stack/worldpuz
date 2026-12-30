@@ -181,8 +181,55 @@ check('aprobar y completar', ap.filter(x => x.status === 200).length === 1 && ne
 await refuses('retiro mínimo', null, 'POST', '/wallet/withdrawals', { amount: 1, network: 'TRC20', address: addr }, C.token);
 
 // Depósitos
+await settings({ deposits_enabled: 0 });
 const dep = await call('GET', '/wallet/deposit-info', undefined, C.token);
-check('no se ofrecen direcciones de ejemplo', !JSON.stringify(dep).match(/DEMO|123456789/), dep);
+check('depósitos cerrados: no se enseña ninguna dirección', dep.networks.length === 0 && dep.paymentMethods.length === 0, dep);
+const TRON = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', EVM = '0x' + 'ab12'.repeat(10); // contrato público de USDT, solo como formato
+const nets = (address, evm = '') => JSON.stringify([{ key: 'TRC20', name: 'Tron', address }, { key: 'BEP20', name: 'BNB', address: evm }]);
+await settings({ deposits_enabled: 0, payment_methods: '[]', deposit_networks: nets('') });
+await refuses('no se abren sin dirección', 'NO_DEPOSIT_OPTION', 'PUT', '/admin/settings', { deposits_enabled: 1 }, admin);
+await refuses('una letra cambiada en la dirección se detecta', 'BAD_ADDRESS', 'PUT', '/admin/settings', { deposit_networks: nets(TRON.replace('q8Z', 'q9Z')), deposits_enabled: 1 }, admin);
+await refuses('no se registra con los depósitos cerrados', 'DEPOSITS_CLOSED', 'POST', '/wallet/deposits', { amount: 20, network: 'TRC20', txid: 'x' }, C.token);
+await settings({ deposits_enabled: 1, min_deposit_usdt: 5, deposit_networks: nets(` ${TRON} `, EVM), payment_methods: JSON.stringify([{ key: 'bp', name: 'Binance Pay', details: 'ID 555', active: 1 }]) });
+const open = await call('GET', '/wallet/deposit-info', undefined, C.token);
+check('depósitos abiertos: direcciones y métodos a la vista', open.networks.length === 2 && open.networks[0].address === TRON && open.paymentMethods.length === 1, open);
+const hash = (uniq + 'a'.repeat(64)).replace(/[^a-f0-9]/g, '0').slice(0, 64);
+const deposit = (amount, txid, network = 'TRC20') => ['POST', '/wallet/deposits', { amount, network, txid }, C.token];
+await refuses('hace falta TXID o comprobante', 'PROOF_REQUIRED', ...deposit(20, ''));
+await refuses('depósito mínimo', null, ...deposit(1, hash));
+const sent = await Promise.all([raw(...deposit(20, hash)), raw(...deposit(20, `https://tronscan.org/#/transaction/${hash.toUpperCase()}`))]);
+check('el mismo envío solo se registra una vez', sent.filter(x => x.status === 200).length === 1 && sent.some(x => x.json.code === 'TXID_USED'), sent);
+const d1 = sent.find(x => x.status === 200).json.deposit.id;
+const form = new FormData();
+form.set('amount', '7'); form.set('network', 'pago:bp'); form.set('proof', new Blob([Buffer.from('89504e470d0a1a0a', 'hex')], { type: 'image/png' }), 'recibo.png');
+const up = await fetch(BASE + '/api/wallet/deposits', { method: 'POST', headers: { Authorization: `Bearer ${C.token}` }, body: form });
+const d2 = (await up.json()).deposit?.id;
+const listed = await call('GET', '/admin/finance/deposits?status=pending', undefined, admin);
+const withProof = listed.find(x => x.id === d2);
+const proof = async (token) => fetch(BASE + withProof.proofUrl, { headers: { Authorization: `Bearer ${token}` } });
+const seen = await proof(admin);
+check('el administrador ve el comprobante', seen.status === 200 && seen.headers.get('content-type') === 'image/png' && (await seen.arrayBuffer()).byteLength === 8);
+check('otra persona no ve el comprobante', (await proof(C.token)).status !== 200);
+const prev = await wallet(C);
+const okd = await Promise.all([1, 2].map(() => raw('POST', `/admin/finance/deposits/${d1}/approve`, { amount: 18.5 }, admin)));
+check('se acredita una vez la cantidad recibida', okd.filter(x => x.status === 200).length === 1 && near((await wallet(C)).available, prev.available + 18.5), okd);
+await call('POST', `/admin/finance/deposits/${d2}/reject`, { note: 'No llegó' }, admin);
+await refuses('un depósito rechazado no se aprueba', null, 'POST', `/admin/finance/deposits/${d2}/approve`, {}, admin);
+await refuses('no se quita la última dirección estando abiertos', 'NO_DEPOSIT_OPTION', 'PUT', '/admin/settings', { deposit_networks: nets(''), payment_methods: '[]' }, admin);
+wC = await wallet(C);
+
+// Notificaciones
+const notes = async (u) => call('GET', '/notifications', undefined, u.token);
+let nc = await notes(C);
+const has = (title, kind) => nc.notifications.some(x => x.title === title && x.kind === kind && !x.read);
+check('avisos de depósito y de retiro', has('Depósito acreditado', 'deposit') && has('Depósito rechazado', 'deposit') && has('Retiro completado', 'withdrawal'), nc.notifications.slice(0, 8));
+const pub = await call('POST', '/admin/settings/announcements', { title: 'Día de pago', body: 'Los retiros se pagan los viernes', kind: 'payment' }, admin);
+nc = await notes(C);
+check('una publicación avisa a todos', pub.notified >= 3 && has('Día de pago', 'payment'), pub);
+await call('POST', '/admin/settings/announcements', { title: 'Sin aviso', body: 'x', kind: 'news', notify: false }, admin);
+await call('POST', '/notifications/read', {}, C.token);
+nc = await notes(C);
+check('se puede publicar sin avisar y marcar todo como leído', nc.unread === 0 && !nc.notifications.some(x => x.title === 'Sin aviso'), nc);
 
 // Movimientos: la suma cuadra con cada saldo
 const tx = await call('GET', '/wallet/transactions?limit=100', undefined, C.token);
@@ -201,6 +248,8 @@ check('editar plan', (await call('GET', '/plans')).find(p => p.id === mine.id)?.
 await call('POST', `/plans/${mine.id}/purchase`, {}, C.token);
 await call('DELETE', `/admin/plans/${mine.id}`, undefined, admin);
 check('un plan quitado ya no se vende', !(await call('GET', '/plans')).some(p => p.id === mine.id));
+const pay = (await notes(C)).nextPayment;
+check('próximo pago del plan', pay?.coins === 1 && Date.parse(pay.at) > Date.now() && Date.parse(pay.at) - Date.now() <= 86400000, pay);
 check('quien lo compró lo conserva', (await call('GET', '/auth/me', undefined, C.token)).user.plan?.name === 'Prueba 2');
 check('se puede reutilizar el nivel', !!(await call('POST', '/admin/plans', { level, name: 'Otro', price: 1, dailyCoins: 0, rewardCoins: 1, puzzlesPerDay: 1, durationDays: 5 }, admin)));
 await call('DELETE', `/admin/plans/${(await call('GET', '/plans')).find(p => p.level === level).id}`, undefined, admin);
@@ -217,6 +266,7 @@ for (const p of ['/notifications', '/wallet/deposits', '/wallet/withdrawals', '/
 check('un usuario no entra al panel', [401, 403].includes((await raw('GET', '/admin/stats/overview', undefined, C.token)).status));
 await refuses('cambiar contraseña exige la actual', null, 'POST', '/admin/password', { current: 'mala', next: 'OtraClave2026' }, admin);
 
-await settings(original);
+// Una base antigua puede traer una dirección que hoy no se aceptaría: esa se deja vacía.
+if ((await raw('PUT', '/admin/settings', original, admin)).status !== 200) await settings({ ...original, deposits_enabled: 0, deposit_networks: nets('') });
 console.log(`\n${ok} correctas, ${fail} con error`);
 process.exit(fail ? 1 : 0);

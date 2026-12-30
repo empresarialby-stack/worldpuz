@@ -3,7 +3,8 @@ const db = require('../../db');
 const { adminAuth } = require('../../middleware');
 const { getSettings, setSetting, DEFAULTS, NUMERIC } = require('../../lib/settings');
 const { badRequest } = require('../../lib/util');
-const { audit } = require('../../lib/activity');
+const { audit, notifyAll } = require('../../lib/activity');
+const { networkError, depositOptions } = require('../../lib/deposits');
 
 const router = express.Router();
 router.use(adminAuth);
@@ -34,6 +35,19 @@ router.put('/', async (req, res) => {
     }
     changes[key] = value;
   }
+  if (changes.deposit_networks) {
+    const list = JSON.parse(changes.deposit_networks).map(n => ({ ...n, address: String(n?.address || '').trim() }));
+    const problem = list.map(networkError).find(Boolean);
+    if (problem) throw badRequest(problem, 'BAD_ADDRESS');
+    if (new Set(list.map(n => n.key)).size !== list.length) throw badRequest('Hay dos redes con la misma clave');
+    changes.deposit_networks = JSON.stringify(list);
+  }
+  const next = { ...current, ...changes };
+  if ('deposits_enabled' in changes && !['0', '1'].includes(next.deposits_enabled)) throw badRequest('Valor no válido en deposits_enabled');
+  if (next.deposits_enabled === '1' && ['deposits_enabled', 'deposit_networks', 'payment_methods'].some(k => k in changes)) {
+    const { networks, paymentMethods } = depositOptions(next);
+    if (!networks.length && !paymentMethods.length) throw badRequest('Escribe al menos una dirección para tener los depósitos abiertos', 'NO_DEPOSIT_OPTION');
+  }
   if (Object.keys(changes).length === 0) return res.json(current);
   await db.tx(async () => {
     for (const [key, value] of Object.entries(changes)) await setSetting(key, value);
@@ -51,11 +65,13 @@ router.get('/announcements', async (req, res) => {
 router.post('/announcements', async (req, res) => {
   const title = String(req.body?.title || '').trim().slice(0, 120);
   const body = String(req.body?.body || '').trim().slice(0, 4000);
-  const kind = ['news', 'announcement', 'update', 'official'].includes(req.body?.kind) ? req.body.kind : 'news';
+  const kind = ['news', 'announcement', 'update', 'official', 'payment'].includes(req.body?.kind) ? req.body.kind : 'news';
   if (!title || !body) throw badRequest('Título y contenido obligatorios');
   const info = await db.run('INSERT INTO announcements (title, body, kind) VALUES (?, ?, ?) RETURNING id', [title, body, kind]);
+  const short = body.length > 160 ? `${body.slice(0, 157).trimEnd()}…` : body;
+  const notified = req.body?.notify === false ? 0 : await notifyAll(title, short, kind === 'payment' ? 'payment' : 'news');
   await audit(req.adminId, req.adminName, 'create_announcement', 'announcement', info.lastInsertRowid, title);
-  res.json({ ok: true, id: info.lastInsertRowid });
+  res.json({ ok: true, id: info.lastInsertRowid, notified });
 });
 
 router.post('/announcements/:id/toggle', async (req, res) => {

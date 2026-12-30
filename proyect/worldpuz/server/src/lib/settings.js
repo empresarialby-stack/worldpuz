@@ -14,6 +14,7 @@ const DEFAULTS = {
   roulette_free_spins: '1',
   roulette_plan_spins: '2',
   roulette_ad_for_plans: '1',
+  deposits_enabled: '0', // los abre el administrador desde Finanzas
   min_deposit_usdt: '5',
   min_withdrawal_usdt: '10',
   withdrawal_fee_pct: '2',

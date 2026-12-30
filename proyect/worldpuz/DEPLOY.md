@@ -27,14 +27,14 @@ Variables de entorno:
 | `DATABASE_URL` | Sí | En Supabase, *Connect, Session pooler*. La conexión cifrada se activa sola |
 | `JWT_SECRET` | Recomendada | Texto largo y aleatorio que firma las sesiones. Si falta, se genera uno y se guarda en la base |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | La primera vez | Cuenta del panel. Solo se usan al crearla |
-| `UPLOADS_DIR` | Si hay disco | Carpeta de comprobantes e imágenes subidas |
+| `UPLOADS_DIR` | Si hay disco | Carpeta de imágenes subidas |
 | `GOOGLE_CLIENT_ID` | No | Entrar con Google |
 | `DEMO_USERNAME`, `DEMO_PASSWORD` | No | Cuenta de prueba. Sin contraseña no se crea |
 
 `PORT` lo pone la plataforma.
 
-**Archivos subidos.** Sin un disco persistente, Render borra en cada publicación los comprobantes de
-depósito, las imágenes de soporte y los puzzles nuevos subidos desde el panel. Para conservarlos añade un
+**Archivos subidos.** Los comprobantes de depósito se guardan en la base de datos. Sin un disco persistente,
+Render borra en cada publicación las imágenes de soporte y los puzzles nuevos subidos desde el panel. Para conservarlos añade un
 disco (requiere un plan de pago) y apunta `UPLOADS_DIR` a su ruta. Las 26 ilustraciones incluidas no se ven afectadas.
 
 **Arranque lento.** En el plan gratuito la API se duerme sin visitas y tarda cerca de un minuto en
@@ -54,8 +54,8 @@ necesita la API nueva.
 
 1. `https://TU-API/api/health` responde.
 2. En `/admin`, cambia la contraseña en **Ajustes, Seguridad**.
-3. En **Ajustes**, revisa el valor de CoinsPuzz y escribe tus direcciones de depósito. Hasta entonces los
-   depósitos aparecen desactivados.
+3. En **Ajustes**, revisa el valor de CoinsPuzz. En **Finanzas, Configurar depósitos**, escribe tus direcciones y
+   abre los depósitos cuando quieras recibirlos.
 4. Crea una cuenta, completa un puzzle, mira el anuncio y gira la ruleta.
 
 No ejecutes `npm run smoke` contra la base de producción: crea usuarios y cambia ajustes.

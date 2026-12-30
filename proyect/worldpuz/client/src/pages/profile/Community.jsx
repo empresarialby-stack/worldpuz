@@ -4,8 +4,8 @@ import { Tabs, Empty, Loader, PageHead } from '../../components/UI';
 import Ranking from '../../components/Ranking';
 import { dateShort } from '../../format';
 
-const KIND = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado oficial' };
-const TABS = [{ key: '', label: 'Todo' }, { key: 'news', label: 'Noticias' }, { key: 'announcement', label: 'Anuncios' }, { key: 'update', label: 'Novedades' }, { key: 'official', label: 'Comunicados' }, { key: 'ranking', label: 'Ranking' }];
+const KIND = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado oficial', payment: 'Día de pago' };
+const TABS = [{ key: '', label: 'Todo' }, { key: 'news', label: 'Noticias' }, { key: 'announcement', label: 'Anuncios' }, { key: 'update', label: 'Novedades' }, { key: 'official', label: 'Comunicados' }, { key: 'payment', label: 'Pagos' }, { key: 'ranking', label: 'Ranking' }];
 
 export default function Community() {
   const [tab, setTab] = useState('');

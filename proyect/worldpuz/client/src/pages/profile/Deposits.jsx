@@ -7,7 +7,7 @@ import { dateTime, usdt } from '../../format';
 const STATUS = { pending: 'Por revisar', approved: 'Aprobado', rejected: 'Rechazado' };
 
 export default function Deposits() {
-  const { toast } = useApp();
+  const { toast, unread } = useApp();
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
   const [history, setHistory] = useState(null);
@@ -16,16 +16,17 @@ export default function Deposits() {
 
   const load = useCallback(() => {
     setError(null);
-    get('/wallet/deposit-info').then(d => { setInfo(d); setNetwork(n => n || d.networks[0]?.key || ''); }).catch(e => setError(e.message));
+    get('/wallet/deposit-info').then(d => { setInfo(d); setNetwork(n => n || d.networks[0]?.key || (d.paymentMethods[0] ? `pago:${d.paymentMethods[0].key}` : '')); }).catch(e => setError(e.message));
     get('/wallet/deposits').then(setHistory).catch(() => setHistory([]));
   }, []);
-  useEffect(load, [load]);
+  useEffect(load, [load, unread]); // un aviso nuevo puede ser la revisión de un depósito
 
   const submit = async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
     const fd = new FormData(form);
     if (!fd.get('proof')?.size) fd.delete('proof');
+    if (!fd.get('txid').trim() && !fd.get('proof')) return toast('Escribe el hash (TXID) o adjunta el comprobante', 'err');
     setBusy(true);
     try {
       const out = await upload('/wallet/deposits', fd);
@@ -39,18 +40,20 @@ export default function Deposits() {
   if (error) return <Empty icon="info" title="No se pudieron cargar los depósitos" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!info) return <Loader />;
   const net = info.networks.find(n => n.key === network);
+  const method = info.paymentMethods.find(m => `pago:${m.key}` === network);
 
   return (
     <>
-      <PageHead title="Depósitos">Envía USDT desde tu billetera y registra aquí el envío. El equipo lo revisa y suma el saldo a tu cuenta.</PageHead>
+      <PageHead title="Depósitos">Haz el envío y regístralo aquí. El equipo lo revisa y suma el saldo a tu cuenta.</PageHead>
 
-      {info.networks.length === 0 ? (
+      {info.networks.length + info.paymentMethods.length === 0 ? (
         <Empty icon="deposit" title="Los depósitos todavía no están activos" hint="No envíes dinero todavía. Cuando se activen, verás aquí la dirección." />
       ) : (
         <form className="card" onSubmit={submit}>
-          <Field label="Red">
+          <Field label="Forma de pago">
             <select className="input" name="network" value={network} onChange={e => setNetwork(e.target.value)} required>
-              {info.networks.map(n => <option key={n.key} value={n.key}>{n.name}</option>)}
+              {info.networks.map(n => <option key={n.key} value={n.key}>USDT por {n.name}</option>)}
+              {info.paymentMethods.map(m => <option key={m.key} value={`pago:${m.key}`}>{m.name}</option>)}
             </select>
           </Field>
           {net && (
@@ -60,20 +63,19 @@ export default function Deposits() {
               {net.feeNote && <span className="field-hint">Comisión aproximada de la red: {net.feeNote}</span>}
             </div>
           )}
+          {method && (
+            <div className="field">
+              <span className="field-label">Datos para pagar por {method.name}</span>
+              <div className="address"><span style={{ whiteSpace: 'pre-wrap', flex: '1 1 200px', overflowWrap: 'anywhere' }}>{method.details}</span><CopyButton text={method.details} /></div>
+            </div>
+          )}
           <Field label="Cantidad enviada (USDT)" hint={`Mínimo ${usdt(info.minDeposit)} USDT`}>
             <input className="input" name="amount" type="number" min={info.minDeposit} step="0.01" inputMode="decimal" required />
           </Field>
-          <Field label="Hash de la transacción (TXID)" hint="Lo encuentras en el detalle del envío de tu billetera"><input className="input" name="txid" autoComplete="off" /></Field>
-          <Field label="Comprobante (imagen o PDF)"><input className="input" name="proof" type="file" accept="image/*,.pdf" /></Field>
+          <Field label={net ? 'Hash de la transacción (TXID)' : 'Referencia del pago'} hint={net ? 'Lo encuentras en el detalle del envío de tu billetera' : 'El número o código que te dio el pago'}><input className="input" name="txid" autoComplete="off" /></Field>
+          <Field label="Comprobante (imagen o PDF)" hint="Hace falta el hash o el comprobante. Máximo 3 MB."><input className="input" name="proof" type="file" accept="image/*,.pdf" /></Field>
           <Button className="btn-block" disabled={busy}>{busy ? 'Enviando…' : 'Registrar depósito'}</Button>
         </form>
-      )}
-
-      {info.paymentMethods.length > 0 && (
-        <section className="card">
-          <h2>Otros métodos de pago</h2>
-          <ul className="rows">{info.paymentMethods.map(m => <li key={m.key}><span className="grow"><b>{m.name}</b><small style={{ whiteSpace: 'pre-wrap' }}>{m.details}</small></span></li>)}</ul>
-        </section>
       )}
 
       <section className="card">

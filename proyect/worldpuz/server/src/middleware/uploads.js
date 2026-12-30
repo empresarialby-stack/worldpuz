@@ -7,7 +7,7 @@ const { UPLOADS_DIR } = require('../paths');
 
 const ROOT = UPLOADS_DIR;
 
-function makeStorage(subdir, exts) {
+function makeStorage(subdir) {
   const dir = path.join(ROOT, subdir);
   fs.mkdirSync(dir, { recursive: true });
   return multer.diskStorage({
@@ -21,7 +21,7 @@ function makeStorage(subdir, exts) {
 
 function makeUpload(subdir, exts) {
   return multer({
-    storage: makeStorage(subdir, exts),
+    storage: subdir ? makeStorage(subdir) : multer.memoryStorage(),
     limits: { fileSize: cfg.uploadMaxBytes },
     fileFilter: (req, file, cb) => {
       const ext = path.extname(file.originalname || '').toLowerCase();
@@ -33,6 +33,6 @@ function makeUpload(subdir, exts) {
 
 module.exports = {
   puzzleUpload: makeUpload('puzzles', ['.svg', '.png', '.jpg', '.jpeg', '.webp']),
-  proofUpload: makeUpload('proofs', ['.png', '.jpg', '.jpeg', '.webp', '.pdf']),
+  proofUpload: makeUpload(null, ['.png', '.jpg', '.jpeg', '.webp', '.pdf']),
   supportUpload: makeUpload('support', ['.png', '.jpg', '.jpeg', '.webp'])
 };

@@ -46,7 +46,7 @@ router.post('/register', rateLimit(), async (req, res) => {
       [username, email, bcrypt.hashSync(password, 10), avatarColor(username), code, referrer ? referrer.id : null, req.ip || '']);
     await ensureWallet(r.lastInsertRowid);
     if (referrer) await onRegister(r.lastInsertRowid, referrer.id, ipMatch);
-    await notify(r.lastInsertRowid, '¡Bienvenido a Worldpuz!', 'Completa desafíos de criptomonedas, consigue recompensas e invita amigos.');
+    await notify(r.lastInsertRowid, '¡Bienvenido a Worldpuz!', 'Completa desafíos de criptomonedas, consigue recompensas e invita amigos.', 'account');
     return r.lastInsertRowid;
   });
 
@@ -113,7 +113,7 @@ router.post('/google', rateLimit(), async (req, res) => {
       [username, email, null, avatarColor(username), code, referrer ? referrer.id : null, req.ip || '', info.sub]);
     await ensureWallet(r.lastInsertRowid);
     if (referrer) await onRegister(r.lastInsertRowid, referrer.id, false);
-    await notify(r.lastInsertRowid, '¡Bienvenido a Worldpuz!', 'Tu cuenta de Google está vinculada. Completa desafíos de criptomonedas, consigue recompensas e invita amigos.');
+    await notify(r.lastInsertRowid, '¡Bienvenido a Worldpuz!', 'Tu cuenta de Google está vinculada. Completa desafíos de criptomonedas, consigue recompensas e invita amigos.', 'account');
     return r.lastInsertRowid;
   });
 

@@ -54,4 +54,9 @@ function sendToUser(userId, type, payload) {
   }
 }
 
-module.exports = { init, broadcast, sendToUser };
+// Todas las cuentas de usuario conectadas (ni visitantes ni administradores).
+function sendToUsers(type, payload) {
+  for (const uid of new Set(clients.values())) if (uid && uid !== 'admin') sendToUser(uid, type, payload);
+}
+
+module.exports = { init, broadcast, sendToUser, sendToUsers };

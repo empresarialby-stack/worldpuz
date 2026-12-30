@@ -1,5 +1,4 @@
 const express = require('express');
-const path = require('path');
 const db = require('../db');
 const { auth } = require('../middleware');
 const { proofUpload } = require('../middleware/uploads');
@@ -8,7 +7,7 @@ const { getSetting, getNumber, isOn, getCoin } = require('../lib/settings');
 const { credit, debit, lockUser } = require('../lib/ledger');
 const { notify } = require('../lib/activity');
 const { getWallet } = require('../lib/users');
-const { UPLOADS_DIR } = require('../paths');
+const { parseList, openDepositOptions, cleanTxid, PROOF_DIR, newProofPath, sendProof } = require('../lib/deposits');
 
 const router = express.Router();
 
@@ -56,58 +55,44 @@ router.get('/transactions', auth, async (req, res) => {
   res.json({ transactions: await getTransactions(req.userId, req.query) });
 });
 
-// Direcciones y datos de ejemplo que sembraba la versión anterior: nunca se
-// enseñan, porque el dinero enviado ahí se perdería.
-const isPlaceholder = (text) => !String(text || '').trim() || /WorldpuzDEMO|123456789/.test(text);
-
-async function readList(key) {
-  try { return JSON.parse(await getSetting(key)); } catch { return []; }
-}
-const depositNetworks = async () => (await readList('deposit_networks')).filter(n => !isPlaceholder(n.address));
+const readList = async (key) => parseList(await getSetting(key));
 
 // ---- Depósitos ----
 router.get('/deposit-info', auth, async (req, res) => {
-  res.json({
-    networks: await depositNetworks(),
-    paymentMethods: (await readList('payment_methods')).filter(m => m.active && !isPlaceholder(m.details)),
-    minDeposit: Number(await getSetting('min_deposit_usdt', '5')),
-    supportEmail: await getSetting('support_email', ''),
-    instructions: [
-      'Envía USDT desde tu billetera externa a la dirección de la red seleccionada.',
-      'Realiza un único envío por solicitud e indica el hash (TXID) de la transacción.',
-      'Adjunta el comprobante de la transferencia (captura o PDF).',
-      'El equipo verificará el depósito en la red y acreditará el saldo en tu cuenta.'
-    ]
-  });
+  res.json({ ...(await openDepositOptions()), minDeposit: await getNumber('min_deposit_usdt') });
 });
 
+const MAX_PENDING_DEPOSITS = 5;
+
 router.post('/deposits', auth, proofUpload.single('proof'), async (req, res) => {
-  const min = Number(await getSetting('min_deposit_usdt', '5'));
+  const { networks, paymentMethods } = await openDepositOptions();
+  if (!networks.length && !paymentMethods.length) throw badRequest('Los depósitos están cerrados en este momento', 'DEPOSITS_CLOSED');
+  const chosen = String(req.body?.network || '');
+  const net = networks.find(n => n.key === chosen);
+  const method = !net && paymentMethods.find(m => `pago:${m.key}` === chosen);
+  if (!net && !method) throw badRequest('Elige una forma de pago válida');
+
+  const min = await getNumber('min_deposit_usdt');
   const amount = Number(req.body?.amount);
-  if (!Number.isFinite(amount) || amount <= 0) throw badRequest('Cantidad inválida');
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e6) throw badRequest('Cantidad inválida');
   if (amount < min) throw badRequest(`El depósito mínimo es ${min} USDT`);
 
-  const net = (await depositNetworks()).find(n => n.key === String(req.body?.network || ''));
-  if (!net) throw badRequest('Red de pago no válida');
+  const txid = cleanTxid(req.body?.txid);
+  if (!txid && !req.file) throw badRequest('Escribe el hash (TXID) o adjunta el comprobante', 'PROOF_REQUIRED');
 
-  const txid = String(req.body?.txid || '').trim().slice(0, 120) || null;
-  const proofPath = req.file ? `/uploads/proofs/${req.file.filename}` : null;
-
-  const info = await db.run(`
-    INSERT INTO deposits (user_id, amount_usdt, network, txid, proof_path)
-    VALUES (?, ?, ?, ?, ?) RETURNING id`,
-    [req.userId, n2u(amount), net.key, txid, proofPath]);
-
-  res.json({
-    deposit: {
-      id: info.lastInsertRowid,
-      amount,
-      network: net.key,
-      status: 'pending',
-      createdAt: new Date().toISOString()
-    },
-    message: 'Solicitud de depósito registrada. El equipo verificará la transacción en la red.'
+  const id = await db.tx(async () => {
+    await db.exec('SELECT pg_advisory_xact_lock(742027)'); // dos avisos del mismo envío no pasan a la vez
+    const { c } = await db.get("SELECT COUNT(*) AS c FROM deposits WHERE user_id = ? AND status = 'pending'", [req.userId]);
+    if (Number(c) >= MAX_PENDING_DEPOSITS) throw badRequest('Ya tienes varios depósitos por revisar. Espera a que el equipo los revise.', 'TOO_MANY_PENDING');
+    if (txid && await db.get("SELECT 1 AS x FROM deposits WHERE lower(txid) = lower(?) AND status <> 'rejected'", [txid])) {
+      throw badRequest('Esa transacción ya está registrada', 'TXID_USED');
+    }
+    const info = await db.run('INSERT INTO deposits (user_id, amount_usdt, network, txid, proof_path) VALUES (?, ?, ?, ?, ?) RETURNING id',
+      [req.userId, n2u(amount), net ? net.key : method.name, txid, req.file ? newProofPath(req.file) : null]);
+    if (req.file) await db.run('INSERT INTO deposit_proofs (deposit_id, data) VALUES (?, ?)', [info.lastInsertRowid, req.file.buffer]);
+    return info.lastInsertRowid;
   });
+  res.json({ deposit: { id }, message: 'Depósito registrado. Te avisaremos cuando lo revisemos.' });
 });
 
 router.get('/deposits', auth, async (req, res) => {
@@ -121,9 +106,7 @@ router.get('/deposits', auth, async (req, res) => {
 
 // Comprobante del propio usuario (no público).
 router.get('/proofs/:file', auth, async (req, res) => {
-  const d = await db.get('SELECT proof_path FROM deposits WHERE user_id = ? AND proof_path LIKE ? ORDER BY id DESC', [req.userId, `%/${req.params.file}`]);
-  if (!d || !d.proof_path) return res.status(404).json({ error: 'Archivo no encontrado' });
-  res.sendFile(path.join(UPLOADS_DIR, 'proofs', path.basename(d.proof_path)));
+  await sendProof(res, await db.get('SELECT id, proof_path FROM deposits WHERE user_id = ? AND proof_path = ?', [req.userId, PROOF_DIR + req.params.file]));
 });
 
 // ---- Retiros ----
@@ -225,7 +208,7 @@ router.post('/swap', auth, async (req, res) => {
     await debit(req.userId, 'swap', coinsU, { ...opt, currency: 'CPZ' });
     await credit(req.userId, 'swap', netU, opt);
   });
-  await notify(req.userId, 'Cambio realizado', `${coins} CPZ por ${u2n(netU)} USDT`);
+  await notify(req.userId, 'Cambio realizado', `${coins} CPZ por ${u2n(netU)} USDT`, 'account');
   res.json({ net: u2n(netU), wallet: await getWallet(req.userId) });
 });
 

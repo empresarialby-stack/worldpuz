@@ -5,6 +5,22 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y cambio de monedas](docs/screenshots/movil-2.jpg)
 
+## Depósitos y notificaciones (30 de diciembre)
+
+### Depósitos desde administración
+- En **Finanzas, Configurar depósitos** están tus direcciones, el depósito mínimo y el botón para abrir o cerrar los depósitos.
+- Salen cerrados. No se pueden abrir sin una dirección, y las direcciones mal copiadas se rechazan (en Tron se comprueba cada letra).
+- Antes de abrir se pide confirmar las direcciones, y se avisa si algún plan devuelve más de lo que cuesta.
+- También se puede pagar con los métodos propios (Binance Pay, transferencia...) de **Ajustes, Métodos de pago**.
+- Al aprobar se escribe la cantidad que llegó de verdad, y esa es la que se acredita.
+- Un mismo TXID no se puede registrar dos veces. Cada depósito lleva TXID o comprobante, con un máximo de 5 por revisar por usuario.
+- Los comprobantes se guardan en la base de datos, así que no se pierden cuando Render se reinicia.
+
+### Campana de notificaciones
+- Está arriba, junto al perfil, con el número de avisos sin leer. Los avisos llegan al momento.
+- Avisa de depósitos acreditados o rechazados, retiros aprobados, completados o rechazados, el pago diario del plan, su próximo pago, el fin del plan (3 días antes y al terminar), premios, respuestas de soporte y novedades de la web.
+- Lo que publiques en **Ajustes, Comunidad** avisa a todos los usuarios. Hay un tipo nuevo, «Día de pago», y se puede publicar sin avisar.
+
 ## Reinicio para el lanzamiento
 
 - Al arrancar esta versión por primera vez, la API borra usuarios, saldos, partidas, ranking, banner, depósitos, retiros, referidos y tickets. Ocurre una sola vez por base de datos.
@@ -80,8 +96,8 @@
 2. Comprobar que Vercel tiene `VITE_API_URL` y Render tiene `DATABASE_URL`. Los pasos están en [DEPLOY.md](DEPLOY.md).
 3. Cambiar la contraseña de administrador en **Ajustes, Seguridad**. La de ejemplo es pública.
 4. Si la base ya tenía la cuenta `demo`, suspenderla desde **Usuarios**. Actualizar no la borra.
-5. Escribir las direcciones de depósito.
-6. En Render, añadir un disco si se quieren conservar los comprobantes e imágenes subidas.
+5. Escribir las direcciones de depósito en **Finanzas, Configurar depósitos** y abrirlos.
+6. En Render, añadir un disco si se quieren conservar las imágenes subidas.
 
 **Importante:** los planes de ejemplo devuelven cerca del 120 % de su precio en 30 días. Sin ingresos propios, ese
 dinero solo puede salir de nuevos depósitos. Conviene no aceptar dinero real hasta cambiarlo y consultarlo con un abogado.
