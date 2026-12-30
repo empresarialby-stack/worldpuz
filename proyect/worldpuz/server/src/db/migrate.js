@@ -52,10 +52,35 @@ async function ensureJwtSecret() {
   cfg.jwtSecret = (await db.get("SELECT value FROM app_secrets WHERE key = 'jwt'")).value;
 }
 
+// Reinicio pedido para el lanzamiento: borra usuarios y actividad una sola vez.
+// Conserva administradores, planes, puzzles, ruleta, anuncios y ajustes. Antes guarda
+// una copia de cada tabla en el esquema RESET_BACKUP. Los ids no se reinician, para que
+// una sesión antigua nunca coincida con una cuenta nueva.
+const RESET_BACKUP = 'respaldo_lanzamiento';
+const RESET_TABLES = [
+  'users', 'user_plans', 'wallets', 'transactions', 'deposits', 'withdrawals', 'swaps',
+  'game_sessions', 'game_results', 'roulette_spins', 'ad_views', 'referrals', 'referral_bonuses',
+  'notifications', 'support_tickets', 'support_messages', 'activity_log', 'audit_logs'
+];
+
+async function resetForLaunch() {
+  await db.tx(async () => {
+    const first = await db.run("INSERT INTO settings (key, value) VALUES ('launch_reset_v1', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+    if (!first.changes) return;
+    if (!(await db.get('SELECT 1 AS x FROM users LIMIT 1'))) return;
+    await db.run(`LOCK TABLE ${RESET_TABLES.join(', ')} IN ACCESS EXCLUSIVE MODE`);
+    await db.run(`CREATE SCHEMA ${RESET_BACKUP}`);
+    for (const t of RESET_TABLES) await db.run(`CREATE TABLE ${RESET_BACKUP}.${t} AS TABLE public.${t}`);
+    await db.run(`TRUNCATE ${RESET_TABLES.join(', ')}`); // sin CASCADE: falla si algo quedara fuera
+    console.log(`[worldpuz] Lanzamiento: usuarios y actividad a cero (copia en ${RESET_BACKUP})`);
+  });
+}
+
 async function migrate() {
   await migrateCoins();
   await enforceSinglePlan();
   await ensureJwtSecret();
+  await resetForLaunch();
 }
 
 module.exports = { migrate };

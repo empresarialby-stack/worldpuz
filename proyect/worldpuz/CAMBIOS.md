@@ -5,6 +5,12 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y cambio de monedas](docs/screenshots/movil-2.jpg)
 
+## Reinicio para el lanzamiento
+
+- Al arrancar esta versión por primera vez, la API borra usuarios, saldos, partidas, ranking, banner, depósitos, retiros, referidos y tickets. Ocurre una sola vez por base de datos.
+- Se conservan los administradores, planes, puzzles, premios de la ruleta, anuncios y ajustes.
+- Antes de borrar guarda una copia en la misma base, en el esquema `respaldo_lanzamiento`. Contiene datos personales: bórralo con `DROP SCHEMA respaldo_lanzamiento CASCADE` cuando ya no haga falta.
+
 ## Lo nuevo
 
 ### CoinsPuzz (CPZ)
