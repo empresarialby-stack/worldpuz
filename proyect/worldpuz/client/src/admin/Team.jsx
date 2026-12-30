@@ -10,9 +10,10 @@ const MODERATOR = ['users', 'tickets', 'community'];
 // Permisos con los que se puede mover dinero o cambiar adónde llega.
 const SENSITIVE = ['balances', 'finance', 'settings', 'plans', 'roulette', 'referrals'];
 
-// Cuentas de administrador y moderador, con sus permisos. Solo la ve la cuenta principal.
+// Cuentas de administrador y moderador, con sus permisos. La ven la cuenta principal y los administradores.
 export default function Team() {
-  const { toast } = useAdmin();
+  const { toast, me } = useAdmin();
+  const owner = me.role === 'owner';
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [form, setForm] = useState(null);     // alta o cambio de permisos
@@ -32,7 +33,8 @@ export default function Team() {
   if (error) return <Empty icon="info" title="No se pudo cargar el equipo" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!data) return <Loader />;
   const all = Object.keys(data.permissions);
-  const preset = (role) => (role === 'admin' ? all : MODERATOR);
+  const mine = (list) => list.filter(p => me.permissions.includes(p)); // solo se reparte lo que uno tiene
+  const preset = (role) => mine(role === 'admin' ? all : MODERATOR);
   const access = (m, extra) => ({ method: 'PUT', body: { role: m.role, permissions: m.permissions, active: m.active, ...extra } });
 
   const toggle = (p) => setForm(f => {
@@ -52,10 +54,10 @@ export default function Team() {
     <>
       <div className="page-head">
         <h2>Equipo</h2>
-        <p>Crea cuentas para quienes te ayudan y elige qué puede hacer cada una. Tu cuenta principal lo tiene todo y no se puede quitar.</p>
+        <p>Crea cuentas para quienes te ayudan y elige qué puede hacer cada una. {owner ? 'Tu cuenta principal lo tiene todo y no se puede quitar.' : 'Puedes dar los permisos que tú tienes. La cuenta principal no se puede cambiar ni quitar.'}</p>
       </div>
       <div className="filters">
-        <Button onClick={() => setForm({ username: '', password: '', role: 'moderator', permissions: MODERATOR })}><Icon name="plus" size={14} /> Nueva cuenta</Button>
+        <Button onClick={() => setForm({ username: '', password: '', role: 'moderator', permissions: preset('moderator') })}><Icon name="plus" size={14} /> Nueva cuenta</Button>
       </div>
 
       {data.members.map(m => (
@@ -63,9 +65,9 @@ export default function Team() {
           <div className="switch-row">
             <span className="grow">
               <h3>{m.username}</h3>
-              <p className="muted">{ROLE[m.role]}{m.active ? '' : ', acceso desactivado'}. {m.lastLogin ? `Última entrada: ${dateTime(m.lastLogin)}` : 'Todavía no ha entrado'}</p>
+              <p className="muted">{ROLE[m.role]}{m.id === me.id ? ' (tú)' : ''}{m.active ? '' : ', acceso desactivado'}. {m.lastLogin ? `Última entrada: ${dateTime(m.lastLogin)}` : 'Todavía no ha entrado'}</p>
             </span>
-            {m.role !== 'owner' && (
+            {m.manageable && (
               <div className="actions-row">
                 <Button variant="soft" onClick={() => setForm({ ...m })}><Icon name="edit" size={14} /> Permisos</Button>
                 <Button variant="soft" onClick={() => setReset({ id: m.id, username: m.username, password: '' })}><Icon name="lock" size={14} /> Contraseña</Button>
@@ -96,8 +98,8 @@ export default function Team() {
             <fieldset className="perms">
               <legend className="field-label">Qué puede hacer</legend>
               {all.map(p => (
-                <label key={p} className="check-row">
-                  <input type="checkbox" checked={form.permissions.includes(p)} onChange={() => toggle(p)} />
+                <label key={p} className={`check-row ${me.permissions.includes(p) ? '' : 'inactive'}`}>
+                  <input type="checkbox" checked={form.permissions.includes(p)} disabled={!me.permissions.includes(p)} onChange={() => toggle(p)} />
                   <span>{data.permissions[p]}{SENSITIVE.includes(p) && <small>Afecta al dinero</small>}</span>
                 </label>
               ))}

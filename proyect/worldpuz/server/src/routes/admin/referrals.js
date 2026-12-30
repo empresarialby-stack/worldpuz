@@ -4,8 +4,10 @@ const { u2n, badRequest } = require('../../lib/util');
 const { getSetting, getNumber } = require('../../lib/settings');
 const { releaseBonus } = require('../../lib/referrals');
 const { audit } = require('../../lib/activity');
+const { tellAfter } = require('../../lib/admin-events');
 
 const router = express.Router();
+router.use(tellAfter(() => 'referrals')); // las demás pantallas abiertas se ponen al día
 
 router.get('/', async (req, res) => {
   const relations = await db.all(`

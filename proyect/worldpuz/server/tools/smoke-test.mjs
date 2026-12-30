@@ -30,6 +30,15 @@ async function refuses(name, code, ...args) {
   check(name, r.status === 400 && (!code || r.json.code === code), r);
 }
 
+// Escucha lo que llega en vivo con esa sesión (null: visitante).
+const listen = (token) => new Promise((resolve, reject) => {
+  const ws = new WebSocket(`${BASE.replace('http', 'ws')}/ws${token ? `?token=${token}` : ''}`);
+  const got = [];
+  ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.type === 'admin') got.push(m.payload); };
+  ws.onopen = () => resolve({ got, close: () => ws.close(), titles: (topic) => got.filter(x => x.topic === topic && x.title), topics: () => new Set(got.map(x => x.topic)) });
+  ws.onerror = reject;
+});
+
 let n = 0;
 async function newUser(ref) {
   const name = `${"uvwxyz"[n++]}${uniq.slice(-2)}_${uniq}`;
@@ -167,6 +176,34 @@ check('un invitado válido da un giro gratis', s1.bonusSpins === s0.bonusSpins +
 const extra = await Promise.all(Array.from({ length: s1.spinsLeft + 2 }, () => raw('POST', '/rewards/roulette/spin', {}, A.token)));
 const s2 = await spinsOf(A);
 check('los giros gratis se gastan una vez', extra.filter(x => x.status === 200).length === s1.spinsLeft && s2.bonusSpins === 0 && s2.spinsLeft === 0, { s1, s2 });
+
+// Panel en vivo: el dueño, un administrador con finanzas, un moderador de tickets, un usuario y un visitante
+const member = async (username, role, permissions, by = admin) => {
+  const { id } = await call('POST', '/admin/team', { username, password: 'ClaveEquipo01', role, permissions }, by);
+  return { id, token: (await call('POST', '/admin/login', { username, password: 'ClaveEquipo01' })).token };
+};
+const boss = await member(`boss_${uniq}`, 'admin', ['finance', 'tickets', 'users']);
+const helper = await member(`help_${uniq}`, 'moderator', ['tickets']);
+const [liveOwner, liveBoss, liveHelper, liveUser, liveGuest] = await Promise.all([listen(admin), listen(boss.token), listen(helper.token), listen(A.token), listen(null)]);
+const E = await newUser(A.ref);
+
+// Un administrador gestiona el equipo, sin tocar la cuenta principal ni pasar de sus permisos
+const small = await member(`peq_${uniq}`, 'moderator', ['tickets'], boss.token);
+const peer = await member(`par_${uniq}`, 'admin', ['finance', 'users'], boss.token);
+const ownerId = (await call('GET', '/admin/team', undefined, boss.token)).members.find(m => m.role === 'owner').id;
+const tries = async (list) => Promise.all(list.map(async ([m, path, body]) => { const x = await raw(m, `/admin/team${path}`, body, boss.token); return [x.status, x.json.code]; }));
+const onOwner = await tries([['DELETE', `/${ownerId}`], ['PUT', `/${ownerId}`, { role: 'moderator', permissions: ['users'], active: false }], ['POST', `/${ownerId}/password`, { password: 'OtraClave12345' }]]);
+check('un administrador no puede tocar la cuenta principal', onOwner.every(([st, c]) => st === 400 && c === 'OWNER_LOCKED') && (await raw('GET', '/admin/me', undefined, admin)).status === 200, onOwner);
+const strong = await member(`gran_${uniq}`, 'admin', ['settings', 'finance']);
+const beyond = await tries([['POST', '', { username: `x_${uniq}`, password: 'ClaveEquipo01', role: 'admin', permissions: ['settings'] }], ['PUT', `/${small.id}`, { role: 'moderator', permissions: ['tickets', 'settings'] }],
+  ['POST', `/${strong.id}/password`, { password: 'OtraClave12345' }], ['DELETE', `/${strong.id}`]]);
+check('un administrador no reparte ni alcanza permisos que no tiene', beyond.every(([st]) => st === 403), beyond);
+const self = await tries([['PUT', `/${boss.id}`, { role: 'admin', permissions: ['finance'] }], ['DELETE', `/${boss.id}`]]);
+check('nadie cambia su propia cuenta desde el equipo', self.every(([, c]) => c === 'SELF_LOCKED'), self);
+await call('PUT', `/admin/team/${small.id}`, { role: 'moderator', permissions: ['tickets', 'users'] }, boss.token);
+for (const id of [small.id, peer.id]) await call('DELETE', `/admin/team/${id}`, undefined, boss.token);
+await call('DELETE', `/admin/team/${strong.id}`, undefined, admin);
+check('un moderador no gestiona el equipo', (await raw('GET', '/admin/team', undefined, helper.token)).status === 403);
 
 // Equipo y permisos
 const modName = `mod_${uniq}`;
@@ -309,6 +346,25 @@ check('se puede reutilizar el nivel', !!(await call('POST', '/admin/plans', { le
 await call('DELETE', `/admin/plans/${(await call('GET', '/plans')).find(p => p.level === level).id}`, undefined, admin);
 
 // El resto del panel responde
+// Lo que llegó en vivo al panel durante toda la prueba
+const { ticketId } = await call('POST', '/support/tickets', { subject: 'Ayuda en vivo', body: 'hola' }, C.token);
+await sleep(300);
+const heard = (l) => Object.fromEntries(['deposits', 'withdrawals', 'plans', 'tickets', 'referrals'].map(t => [t, l.titles(t).length]));
+check('depósitos, retiros, planes, tickets y bonos llegan al momento', Object.values(heard(liveOwner)).every(x => x > 0) && liveOwner.titles('deposits')[0].body.startsWith(C.name), heard(liveOwner));
+check('un administrador recibe lo de sus permisos', ['deposits', 'withdrawals', 'plans', 'tickets'].every(t => liveBoss.titles(t).length) && !liveBoss.topics().has('referrals'), heard(liveBoss));
+check('un moderador no recibe lo que no le toca', liveHelper.titles('tickets').length === 1 && liveHelper.topics().size === 1, liveHelper.got);
+check('usuarios y visitantes no reciben avisos del panel', !liveUser.got.length && !liveGuest.got.length, [liveUser.got, liveGuest.got]);
+const todo = await call('GET', '/admin/pending', undefined, helper.token);
+check('pendientes según permisos', todo.tickets > 0 && todo.deposits === 0 && todo.withdrawals === 0, todo);
+await call('PUT', `/admin/team/${helper.id}`, { role: 'moderator', permissions: ['library'] }, admin);
+await call('POST', `/admin/team/${boss.id}/password`, { password: 'OtraClave12345' }, admin);
+const [h0, b0, o0] = [liveHelper, liveBoss, liveOwner].map(l => l.got.length);
+await call('POST', `/admin/tickets/${ticketId}/close`, {}, admin);
+await sleep(300);
+check('sin permiso o con la sesión cerrada ya no llega nada', liveHelper.got.length === h0 && liveBoss.got.length === b0 && liveOwner.got.length > o0);
+for (const l of [liveOwner, liveBoss, liveHelper, liveUser, liveGuest]) l.close();
+for (const id of [boss.id, helper.id]) await call('DELETE', `/admin/team/${id}`, undefined, admin);
+
 for (const p of ['/admin/stats/overview', '/admin/stats/daily', '/admin/users', `/admin/users/${C.id}`, '/admin/finance/deposits', '/admin/finance/swaps', '/admin/finance/transactions', '/admin/referrals', '/admin/library/puzzles', '/admin/settings/announcements', '/admin/audit-logs', '/admin/tickets']) {
   const x = await raw('GET', p, undefined, admin);
   check(`GET ${p}`, x.status === 200, x);

@@ -10,8 +10,18 @@ const { getUserFull, getWallet } = require('../lib/users');
 const { onRegister } = require('../lib/referrals');
 const { logActivity, notify } = require('../lib/activity');
 const { accrueUser } = require('../lib/profit');
+const { tellAdmins } = require('../lib/admin-events');
 
 const router = express.Router();
+
+// El panel se entera de cada alta, y del bono si el usuario llegó invitado.
+async function tellRegister(user, referrer) {
+  tellAdmins('users');
+  if (!referrer) return;
+  const bonus = await db.get("SELECT 1 AS x FROM referral_bonuses WHERE referee_id = ? AND status = 'pending'", [user.id]);
+  if (bonus) tellAdmins('referrals', 'Bono de referido pendiente', `${user.username} entró con una invitación`);
+  else tellAdmins('referrals');
+}
 
 function signUser(user) {
   return jwt.sign({ sub: user.id, role: 'user' }, cfg.jwtSecret, { expiresIn: cfg.jwtExpires });
@@ -52,6 +62,7 @@ router.post('/register', rateLimit(), async (req, res) => {
 
   const user = await getUserFull(userId);
   await logActivity('register', { id: user.id, username: user.username }, 'se unió a Worldpuz');
+  await tellRegister(user, referrer);
   res.json({ token: signUser(user), user });
 });
 
@@ -119,6 +130,7 @@ router.post('/google', rateLimit(), async (req, res) => {
 
   const full = await getUserFull(userId);
   await logActivity('register', { id: full.id, username: full.username }, 'se unió a Worldpuz con Google');
+  await tellRegister(full, referrer);
   res.json({ token: signUser(full), user: full, created: true });
 });
 

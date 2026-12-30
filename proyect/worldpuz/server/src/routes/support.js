@@ -5,6 +5,7 @@ const { auth } = require('../middleware');
 const { supportUpload } = require('../middleware/uploads');
 const { UPLOADS_DIR } = require('../paths');
 const { badRequest } = require('../lib/util');
+const { tellAdmins } = require('../lib/admin-events');
 
 const router = express.Router();
 const NOW = () => new Date().toISOString();
@@ -30,6 +31,7 @@ router.post('/tickets', auth, async (req, res) => {
     await db.run("INSERT INTO support_messages (ticket_id, sender, body) VALUES (?, 'user', ?)", [t.lastInsertRowid, body]);
     return t.lastInsertRowid;
   });
+  tellAdmins('tickets', 'Nuevo ticket de soporte', subject);
   res.json({ ticketId });
 });
 
@@ -58,6 +60,7 @@ router.post('/tickets/:id/messages', auth, supportUpload.single('image'), async 
     await db.run('INSERT INTO support_messages (ticket_id, sender, body, image_path) VALUES (?, ?, ?, ?)', [t.id, 'user', body, image]);
     await db.run("UPDATE support_tickets SET status = 'open', updated_at = ? WHERE id = ?", [NOW(), t.id]);
   });
+  tellAdmins('tickets', 'Mensaje nuevo en un ticket', t.subject);
   res.json({ ok: true });
 });
 
@@ -73,6 +76,7 @@ router.post('/tickets/:id/close', auth, async (req, res) => {
   const t = await db.get('SELECT * FROM support_tickets WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
   if (!t) return res.status(404).json({ error: 'Ticket no encontrado' });
   await db.run("UPDATE support_tickets SET status = 'closed', updated_at = ? WHERE id = ?", [NOW(), t.id]);
+  tellAdmins('tickets');
   res.json({ ok: true });
 });
 

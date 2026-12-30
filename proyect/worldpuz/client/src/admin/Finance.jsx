@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { adminApi, getAdminToken } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Tabs, Empty, Modal, Field, Loader, PrivateFile } from '../components/UI';
 import Icon from '../components/Icons';
 import DepositSettings from './DepositSettings';
@@ -26,14 +27,31 @@ export default function Finance() {
   const [approve, setApprove] = useState(null); // {id, username, network, declared, amount}
   const [depositsOpen, setDepositsOpen] = useState(null);
 
-  const loadDeposits = () => adminApi(`/finance/deposits${depFilter ? `?status=${depFilter}` : ''}`).then(setDeposits).catch(() => setDeposits([]));
-  const loadWithdrawals = () => adminApi(`/finance/withdrawals${wdrFilter ? `?status=${wdrFilter}` : ''}`).then(setWithdrawals).catch(() => setWithdrawals([]));
-  const loadTxs = () => adminApi('/finance/transactions').then(setTxs).catch(() => setTxs([]));
+  const loadDeposits = () => adminApi(`/finance/deposits${depFilter ? `?status=${depFilter}` : ''}`).then(setDeposits).catch(() => setDeposits(d => d || []));
+  const loadWithdrawals = () => adminApi(`/finance/withdrawals${wdrFilter ? `?status=${wdrFilter}` : ''}`).then(setWithdrawals).catch(() => setWithdrawals(d => d || []));
+  const loadTxs = () => adminApi('/finance/transactions').then(setTxs).catch(() => setTxs(d => d || []));
+  const loadSwaps = () => adminApi('/finance/swaps').then(setSwaps).catch(() => setSwaps(d => d || []));
 
   useEffect(() => {
     if (can('settings')) adminApi('/settings').then(c => setDepositsOpen(c.deposits_enabled === '1')).catch(() => {});
-    if (can('finance')) { loadTxs(); adminApi('/finance/swaps').then(setSwaps).catch(() => setSwaps([])); }
+    if (can('finance')) { loadTxs(); loadSwaps(); }
   }, []);
+  useLive(['deposits', 'withdrawals', 'swaps', 'plans', 'users'], ({ topic }) => {
+    if (!can('finance')) return;
+    const all = topic === '*';
+    if (all || topic === 'deposits') loadDeposits();
+    if (all || topic === 'withdrawals') loadWithdrawals();
+    if (all || topic === 'swaps') loadSwaps();
+    loadTxs();
+  });
+  // Un aviso pulsado estando ya en Finanzas abre su apartado.
+  const visit = useLocation().key;
+  useEffect(() => {
+    if (!can('finance') || !['deposits', 'withdrawals', 'txs'].includes(wanted)) return;
+    setTab(wanted);
+    if (wanted === 'deposits') setDepFilter('pending');
+    if (wanted === 'withdrawals') setWdrFilter('');
+  }, [visit]);
   useEffect(() => { if (can('finance')) loadDeposits(); }, [depFilter]);
   useEffect(() => { if (can('finance')) loadWithdrawals(); }, [wdrFilter]);
 

@@ -4,8 +4,10 @@ const { allow } = require('../../middleware');
 const { n2u, u2n, badRequest } = require('../../lib/util');
 const { credit, debit } = require('../../lib/ledger');
 const { notify, audit } = require('../../lib/activity');
+const { tellAfter } = require('../../lib/admin-events');
 
 const router = express.Router();
+router.use(tellAfter(() => 'users')); // las demás pantallas abiertas se ponen al día
 
 async function userRow(u) {
   const w = await db.get('SELECT * FROM wallets WHERE user_id = ?', [u.id]);

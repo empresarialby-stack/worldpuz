@@ -8,6 +8,7 @@ const { credit, debit, lockUser } = require('../lib/ledger');
 const { notify } = require('../lib/activity');
 const { getWallet } = require('../lib/users');
 const { parseList, openDepositOptions, cleanTxid, PROOF_DIR, newProofPath, sendProof } = require('../lib/deposits');
+const { tellAdmins } = require('../lib/admin-events');
 
 const router = express.Router();
 
@@ -92,6 +93,8 @@ router.post('/deposits', auth, proofUpload.single('proof'), async (req, res) => 
     if (req.file) await db.run('INSERT INTO deposit_proofs (deposit_id, data) VALUES (?, ?)', [info.lastInsertRowid, req.file.buffer]);
     return info.lastInsertRowid;
   });
+  const { username } = await db.get('SELECT username FROM users WHERE id = ?', [req.userId]);
+  tellAdmins('deposits', 'Depósito por revisar', `${username}: ${amount} USDT por ${net ? net.name : method.name}`);
   res.json({ deposit: { id }, message: 'Depósito registrado. Te avisaremos cuando lo revisemos.' });
 });
 
@@ -151,6 +154,8 @@ router.post('/withdrawals', auth, async (req, res) => {
     return r;
   });
 
+  const { username } = await db.get('SELECT username FROM users WHERE id = ?', [req.userId]);
+  tellAdmins('withdrawals', 'Retiro por revisar', `${username}: ${amount} USDT por ${network}`);
   res.json({
     withdrawal: {
       id: info.lastInsertRowid,
@@ -209,6 +214,7 @@ router.post('/swap', auth, async (req, res) => {
     await credit(req.userId, 'swap', netU, opt);
   });
   await notify(req.userId, 'Cambio realizado', `${coins} CPZ por ${u2n(netU)} USDT`, 'account');
+  tellAdmins('swaps');
   res.json({ net: u2n(netU), wallet: await getWallet(req.userId) });
 });
 

@@ -5,6 +5,20 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Panel en tiempo real y equipo para todos los administradores (30 de diciembre)
+
+### Avisos al momento
+- El panel se entera sin recargar de lo que hacen los usuarios: depósitos, retiros, compras de planes, tickets y sus mensajes, y bonos de referidos por liberar.
+- Sale un aviso que lleva a la solicitud al pulsarlo. Finanzas y Tickets muestran cuántas cosas hay por atender, y también el título de la pestaña del navegador.
+- Las listas abiertas se ponen al día solas, también cuando otro administrador atiende algo.
+- Si se corta la conexión, el panel lo dice, vuelve a conectarse y recupera lo que faltaba.
+- Cada cuenta recibe solo los avisos de sus permisos.
+
+### Equipo
+- Todos los administradores pueden crear, cambiar y quitar cuentas de administrador y moderador. Los moderadores no.
+- Nadie puede quitar, desactivar, limitar ni cambiar la contraseña de la cuenta principal desde Equipo.
+- Un administrador solo da permisos que él tiene, y no puede tocar cuentas con más permisos que la suya ni la suya propia.
+
 ## Puzzles al azar, invitados válidos, equipo y planes (30 de diciembre)
 
 ### Jugar
@@ -17,7 +31,7 @@
 - En Referidos se ve cuántos días lleva cada invitado. Los días y los giros se cambian en **Ajustes, Moneda y premios**.
 
 ### Equipo de administración
-- En **Administración, Equipo** la cuenta principal crea cuentas de administrador y moderador y elige qué puede hacer cada una, entre 12 permisos.
+- En **Administración, Equipo** se crean cuentas de administrador y moderador y se elige qué puede hacer cada una, entre 12 permisos.
 - Cada cuenta ve solo sus apartados, y el servidor comprueba el permiso en cada petición. Un cambio de permisos vale al momento.
 - Se puede desactivar, quitar o cambiar la contraseña de una cuenta. Sus sesiones abiertas se cierran.
 - La cuenta principal es la de administrador más antigua. No se puede quitar ni limitar.

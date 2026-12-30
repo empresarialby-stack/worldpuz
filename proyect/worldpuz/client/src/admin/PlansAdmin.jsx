@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Modal, Field, Empty, Loader } from '../components/UI';
 import Icon from '../components/Icons';
 import { cpz, usdt } from '../format';
@@ -14,8 +15,9 @@ export default function PlansAdmin() {
   const [editing, setEditing] = useState(null); // {..., id?}
   const [busy, setBusy] = useState(false);
 
-  const load = () => adminApi('/plans').then(setPlans).catch(e => { toast(e.message, 'err'); setPlans([]); });
+  const load = () => adminApi('/plans').then(setPlans).catch(e => { toast(e.message, 'err'); setPlans(d => d || []); });
   useEffect(() => { load(); }, []);
+  useLive(['plans'], () => adminApi('/plans').then(setPlans).catch(() => {}));
 
   const save = async () => {
     setBusy(true);

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from './adminApi';
+import { useLive } from './live';
 import { Card, Loader, Empty } from '../components/UI';
 import Icon from '../components/Icons';
 import { Link } from 'react-router-dom';
@@ -8,7 +9,9 @@ import { cpz, usdt } from '../format';
 // Panel general: KPIs de toda la plataforma.
 export default function Dashboard() {
   const [data, setData] = useState(null);
-  useEffect(() => { adminApi('/stats/overview').then(setData).catch(() => setData({})); }, []);
+  const load = () => { adminApi('/stats/overview').then(setData).catch(() => setData(d => d || {})); };
+  useEffect(load, []);
+  useLive(null, load);
 
   if (!data) return <Loader />;
   const kpis = [

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Modal, Field, Empty, Loader } from '../components/UI';
 import Icon from '../components/Icons';
 import { cpz, dateShort, dateTime, money, signed, usdt } from '../format';
@@ -13,10 +14,17 @@ export default function Users() {
   const [detail, setDetail] = useState(null);
   const [adjust, setAdjust] = useState(null); // {user, amount, reason}
 
+  const searched = useRef('');
   const load = () => {
+    searched.current = q;
     adminApi(`/users${q ? `?q=${encodeURIComponent(q)}` : ''}`).then(setList).catch(e => { setList([]); toast(e.message, 'err'); });
   };
   useEffect(() => { load(); }, []);
+  useLive(['users', 'plans', 'deposits', 'withdrawals', 'swaps'], () => {
+    const s = searched.current; // la última búsqueda hecha, no lo que se está escribiendo
+    adminApi(`/users${s ? `?q=${encodeURIComponent(s)}` : ''}`).then(setList).catch(() => {});
+    if (detail) adminApi(`/users/${detail.id}`).then(d => setDetail(c => (c?.id === d.id ? d : c))).catch(() => {});
+  });
 
   const openDetail = async (id) => {
     try { setDetail(await adminApi(`/users/${id}`)); } catch (e) { toast(e.message, 'err'); }

@@ -89,7 +89,7 @@ worldpuz/
 npm run smoke -- http://localhost:4000
 ```
 
-Recorre 109 comprobaciones contra un servidor en marcha. **Usa una base de datos de pruebas**: crea
+Recorre 119 comprobaciones contra un servidor en marcha. **Usa una base de datos de pruebas**: crea
 usuarios y cambia ajustes. Necesita la contraseña de administrador en `ADMIN_PASSWORD` si no es la de ejemplo.
 
 ## Ilustraciones

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { adminApi, getAdminToken } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Empty, Loader, PrivateFile } from '../components/UI';
 import Icon from '../components/Icons';
 import { dateTime } from '../format';
@@ -18,7 +19,7 @@ export default function Tickets() {
   const [busy, setBusy] = useState(false);
   const endRef = useRef(null);
 
-  const load = () => adminApi(`/tickets${filter ? `?status=${filter}` : ''}`).then(setList).catch(() => setList([]));
+  const load = () => adminApi(`/tickets${filter ? `?status=${filter}` : ''}`).then(setList).catch(() => setList(d => d || []));
   useEffect(() => { load(); }, [filter]);
 
   const open = async (id) => {
@@ -28,6 +29,16 @@ export default function Tickets() {
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 120);
     } catch (e) { toast(e.message, 'err'); }
   };
+
+  // Mensajes nuevos sin perder la respuesta que se está escribiendo.
+  useLive(['tickets'], () => {
+    load();
+    if (!current) return;
+    adminApi(`/tickets/${current.ticket.id}`).then(fresh => {
+      setCurrent(c => (c?.ticket.id === fresh.ticket.id ? fresh : c));
+      if (fresh.messages.length > current.messages.length) setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 120);
+    }).catch(() => {});
+  });
 
   const send = async () => {
     if (!reply.trim() && !image) return;

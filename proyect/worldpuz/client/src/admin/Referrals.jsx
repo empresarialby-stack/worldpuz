@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Empty, Loader } from '../components/UI';
 import Icon from '../components/Icons';
 import { cpz, dateTime, money } from '../format';
@@ -14,6 +15,7 @@ export default function Referrals() {
 
   const load = () => adminApi('/referrals').then(setData).catch(e => { toast(e.message, 'err'); setData({ relations: [], bonuses: [], config: {} }); });
   useEffect(() => { load(); }, []);
+  useLive(['referrals', 'plans'], () => adminApi('/referrals').then(setData).catch(() => {}));
 
   const release = async (b) => {
     try {
