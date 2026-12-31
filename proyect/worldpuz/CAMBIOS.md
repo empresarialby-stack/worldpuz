@@ -5,6 +5,13 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## El servidor ya no se cierra con status 1 (31 de diciembre)
+
+- Cuando la base de datos cortaba una conexión en reposo, la API se cerraba entera. Ahora descarta esa conexión y abre otra.
+- Si la base no contesta al arrancar, la API espera y reintenta en vez de cerrarse.
+- Usa como mucho 7 conexiones, para que al publicar quepan la versión vieja y la nueva en el límite de Supabase, y al apagarse las suelta.
+- Un error suelto se registra y no tumba la web.
+
 ## Nuevas reglas de invitados (31 de diciembre)
 
 - Un usuario cuenta como invitado cuando se registra y resuelve su primer puzzle del día. Queda aprobado solo, y quien lo invitó recibe 1 CPZ.
