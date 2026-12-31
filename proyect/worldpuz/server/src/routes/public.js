@@ -32,7 +32,8 @@ router.get('/config', async (req, res) => {
     minDeposit: await getNumber('min_deposit_usdt'),
     minWithdrawal: await getNumber('min_withdrawal_usdt'),
     withdrawalFeePct: await getNumber('withdrawal_fee_pct'),
-    supportEmail: await getSetting('support_email')
+    supportEmail: await getSetting('support_email'),
+    legal: { name: await getSetting('legal_name'), email: await getSetting('legal_email') || await getSetting('support_email') }
   });
 });
 

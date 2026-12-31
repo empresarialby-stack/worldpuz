@@ -536,3 +536,12 @@ button.linkcard { width: 100%; font: inherit; cursor: pointer; }
   .live-track.moving { animation: none; }
   .ad-bar { animation: none; }
 }
+
+/* Privacidad y términos */
+.legal { display: grid; gap: 22px; max-width: 72ch; }
+.legal section { display: grid; gap: 8px; }
+.legal h2 { font-size: 19px; }
+.legal ul { display: grid; gap: 8px; padding-left: 20px; list-style: disc; }
+.legal a, .session-note a { color: var(--accent); text-decoration: underline; }
+.legal-links { display: flex; justify-content: center; gap: 20px; }
+.legal-links a { padding: 10px 0; color: inherit; text-decoration: underline; }

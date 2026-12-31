@@ -5,6 +5,12 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Privacidad y términos (31 de diciembre)
+
+- Páginas nuevas de **Privacidad** y **Términos de uso**, enlazadas al pie de la web, al entrar y al crear la cuenta.
+- El nombre y el correo del responsable se escriben en **Ajustes, Retiros, soporte y responsable**. No van en el código, que es público.
+- Son textos de partida que describen lo que hace la web. Conviene que los revise un abogado.
+
 ## Anuncios y tareas de Lootably (31 de diciembre)
 
 - Para canjear el premio de un puzzle o de la ruleta hay que completar un anuncio o una tarea de Lootably. Se abre en otra pestaña y el premio se desbloquea cuando Lootably lo confirma al servidor.

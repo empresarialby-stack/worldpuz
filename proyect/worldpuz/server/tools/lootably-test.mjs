@@ -74,7 +74,8 @@ await settings({ lootably_fallback_minutes: 0 });
 ad = await a('POST', '/rewards/ad', left);
 r = await a('POST', '/rewards/ad', { ...left, own: true });
 check('con 0 minutos no hay anuncio de la web', ad.ownInMs === null && r.code === 'AD_REQUIRED', { ad, r });
-await settings({ lootably_fallback_minutes: 0.01 });
+await settings({ lootably_fallback_minutes: 0.01 }); 
+await sleep(700); // la espera cuenta desde que se abrió el muro
 ad = await a('POST', '/rewards/ad', { ...left, own: true });
 r = await a('POST', '/rewards/claim', { ...left, ...ad });
 check('pasada la espera sale el de la web, con su tiempo', ad.provider === 'own' && r.code === 'AD_NOT_FINISHED', { ad, r });

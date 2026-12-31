@@ -10,7 +10,7 @@ import { cpz, dateTime } from '../format';
 
 const ANN_KINDS = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado', payment: 'Día de pago' };
 const YES_NO = [['1', 'Sí'], ['0', 'No']];
-const TEXT = ['coin_name', 'coin_symbol', 'support_email'];
+const TEXT = ['coin_name', 'coin_symbol', 'support_email', 'legal_name', 'legal_email'];
 // [clave, etiqueta, permiso]
 const TABS = [['general', 'Moneda y premios', 'settings'], ['networks', 'Billeteras y redes', 'settings'], ['payments', 'Métodos de pago', 'settings'],
   ['anns', 'Comunidad', 'community'], ['security', 'Seguridad'], ['audit', 'Auditoría', 'audit']];
@@ -50,9 +50,11 @@ const GROUPS = [
     ['referral_valid_days', 'Días con puzzle para ganar el giro', 'Días distintos en los que el invitado resuelve al menos un puzzle'],
     ['referral_valid_spins', 'Giros gratis al cumplir esos días']
   ]],
-  ['Retiros y soporte', [
+  ['Retiros, soporte y responsable', [
     ['min_withdrawal_usdt', 'Retiro mínimo (USDT)'],
-    ['withdrawal_fee_pct', 'Comisión de retiro (%)'], ['support_email', 'Correo de soporte']
+    ['withdrawal_fee_pct', 'Comisión de retiro (%)'], ['support_email', 'Correo de soporte'],
+    ['legal_name', 'Responsable de la web', 'Nombre público en Privacidad y Términos. Pide permiso a esa persona'],
+    ['legal_email', 'Correo del responsable', 'También es público. Vacío: se usa el de soporte']
   ]]
 ];
 
