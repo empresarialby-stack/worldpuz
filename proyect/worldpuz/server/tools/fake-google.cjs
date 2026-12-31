@@ -12,6 +12,15 @@ fs.writeFileSync(path.join(os.tmpdir(), 'worldpuz-fake-google.pem'), privateKey.
 const jwt = require('jsonwebtoken');
 const MAIL = path.join(os.tmpdir(), 'worldpuz-fake-mail');
 fs.mkdirSync(MAIL, { recursive: true });
+// El script de Gmail se ejecuta de verdad, con los servicios de Google simulados.
+const script = require('vm').createContext({
+  MailApp: { sendEmail(mail) {
+    if (mail.to.startsWith('sincorreo')) throw new Error('Service invoked too many times for one day: email.');
+    fs.writeFileSync(path.join(MAIL, mail.to), JSON.stringify(mail));
+  } },
+  ContentService: { MimeType: {}, createTextOutput: (text) => ({ setMimeType: () => text }) }
+});
+require('vm').runInContext(fs.readFileSync(path.join(__dirname, 'gmail-codigos.gs'), 'utf8'), script);
 const real = globalThis.fetch;
 const json = (body, status = 200) => Promise.resolve(Response.json(body, { status }));
 globalThis.fetch = (url, opts) => {
@@ -22,11 +31,6 @@ globalThis.fetch = (url, opts) => {
       return json({ ...info, email_verified: String(info.email_verified) });
     } catch { return json({ error: 'invalid_token' }, 400); }
   }
-  if (String(url) === 'https://api.brevo.com/v3/smtp/email') {
-    const mail = JSON.parse(opts.body);
-    if (mail.to[0].email.startsWith('sincorreo')) return json({ code: 'not_enough_credits' }, 402);
-    fs.writeFileSync(path.join(MAIL, mail.to[0].email), opts.body);
-    return json({ messageId: 'prueba' }, 201);
-  }
+  if (String(url).startsWith('https://script.google.com/')) return Promise.resolve(new Response(script.doPost({ postData: { contents: opts.body } })));
   return real(url, opts);
 };

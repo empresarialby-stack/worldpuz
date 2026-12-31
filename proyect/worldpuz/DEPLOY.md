@@ -29,7 +29,7 @@ Variables de entorno:
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | La primera vez | Cuenta del panel, con una contraseña de 10 caracteres o más. Se usan al crearla, o si la cuenta aún tiene la contraseña inicial pública. Sin contraseña válida se genera una y sale en los registros |
 | `UPLOADS_DIR` | Si hay disco | Carpeta de imágenes subidas |
 | `GOOGLE_CLIENT_ID` | Recomendada | Cuentas nuevas solo con Google (apartado 5). Sin ella se siguen creando con usuario y contraseña |
-| `BREVO_API_KEY`, `MAIL_FROM` | No | Código de verificación por correo (apartado 6). Sin las dos no se pide código |
+| `MAIL_SCRIPT_URL` | No | Código de verificación por correo desde tu Gmail (apartado 6). Sin ella no se pide código |
 
 `PORT` lo pone la plataforma.
 
@@ -75,16 +75,17 @@ cuenta por teléfono, se quitan en **Ajustes, Cuentas**.
 
 ## 6. Código de verificación por correo
 
-Los correos salen por [Brevo](https://www.brevo.com), que se usa por HTTPS: Render cierra los puertos de correo normales en su plan gratuito.
+Los códigos salen de tu Gmail con un script tuyo de Google. No se usa una contraseña de aplicación porque Render cierra los
+puertos de correo en su plan gratuito.
 
-1. Crea una cuenta gratuita (300 correos al día).
-2. En **Settings, Senders, Domains, IPs, Senders** añade el correo que enviará los códigos y confírmalo con el código que recibe.
-3. Crea una clave en [SMTP & API, API keys](https://account.brevo.com/advanced/api).
-4. En **Security, Authorised IPs**, desactiva el bloqueo de direcciones desconocidas para la API si está activo: la dirección de Render puede cambiar.
-5. En Render pon `BREVO_API_KEY` con la clave y `MAIL_FROM` con el correo confirmado. La clave es secreta: no la pongas en el repositorio ni en Vercel.
+1. Entra en [script.google.com](https://script.google.com/home/projects/create) con el Gmail que enviará los códigos.
+2. Borra lo que haya, pega [gmail-codigos.gs](server/tools/gmail-codigos.gs) y guarda.
+3. **Implementar, Nueva implementación**, tipo **Aplicación web**. Ejecutar como **Yo**. Acceso: **Cualquier persona**, no la opción que añade «con una cuenta de Google».
+4. Da permiso. Google avisa de que la aplicación no está verificada porque el script es tuyo: **Configuración avanzada, Ir a…**
+5. Copia la dirección que termina en `/exec` en la variable `MAIL_SCRIPT_URL` de Render. No la publiques.
 
-Con un correo de Gmail, Brevo cambia la dirección del remitente por una suya y algunos códigos pueden caer en spam. Con un dominio propio
-verificado en Brevo llegan mejor. Si los correos fallan, el código se quita en **Ajustes, Cuentas**.
+Un Gmail normal manda hasta 100 códigos al día. Si los correos fallan, el motivo sale en los registros de Render, y el código se
+quita en **Ajustes, Cuentas**.
 
 ## Otras opciones
 
