@@ -3,6 +3,7 @@ const { buildApp } = require('./app');
 const cfg = require('./config');
 const ws = require('./ws');
 const { accrueAll } = require('./lib/profit');
+const events = require('./lib/events');
 const { computeRanking } = require('./lib/ranking');
 const { broadcast } = require('./ws');
 const db = require('./db');
@@ -26,6 +27,11 @@ db.whenReady().then(async () => {
     db.run("UPDATE game_sessions SET status = 'expired' WHERE status = 'active' AND expires_at <= ?", [new Date().toISOString()])
       .catch((e) => console.error(e));
   }, 60 * 1000).unref();
+
+  // Eventos: empiezan y terminan a su hora, y se pagan los premios pendientes.
+  const eventsTick = () => events.tick().catch((e) => console.error('[worldpuz] eventos', e));
+  eventsTick();
+  setInterval(eventsTick, 5000).unref();
 
   // Ranking en tiempo real (cada 30 s).
   setInterval(() => {

@@ -10,7 +10,7 @@ import Icon from './Icons';
 const KINDS = {
   deposit: ['deposit', '/profile/deposits'], withdrawal: ['withdraw', '/profile/withdrawals'],
   payment: ['clock', '/plans'], news: ['globe', '/profile/community'], support: ['support', '/profile/support'],
-  spin: ['wheel', '/roulette'], prize: ['gift', '/profile/history'], account: ['user', '/profile/history'], general: ['bell', '/profile']
+  spin: ['wheel', '/roulette'], event: ['trophy', '/play'], prize: ['gift', '/profile/history'], account: ['user', '/profile/history'], general: ['bell', '/profile']
 };
 
 function NotificationList({ items, onPick }) {

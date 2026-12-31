@@ -7,6 +7,7 @@ const PERMISSIONS = {
   finance: 'Revisar depósitos y retiros',
   plans: 'Crear y cambiar planes',
   roulette: 'Cambiar los premios de la ruleta',
+  events: 'Crear eventos, activarlos y fijar sus premios',
   library: 'Gestionar los puzzles',
   referrals: 'Ver referidos y liberar bonos',
   tickets: 'Responder tickets de soporte',

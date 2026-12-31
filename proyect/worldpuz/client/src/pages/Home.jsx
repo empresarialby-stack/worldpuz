@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { get } from '../api';
 import LiveBanner from '../components/LiveBanner';
+import EventCard from '../components/EventCard';
 import Ranking from '../components/Ranking';
 import { Progress } from '../components/UI';
 import Icon, { CoinMark } from '../components/Icons';
@@ -10,9 +11,11 @@ import { cpz, rate, usdt } from '../format';
 import { piecePath } from '../game/puzzle';
 
 export default function Home() {
-  const { user, coin, config } = useApp();
+  const { user, coin, config, event } = useApp();
+  const running = event?.status === 'active';
   return (
     <>
+      {running && <EventCard />}
       <section className="hero">
         <div>
           <h1>Completa puzzles y gana <em>{coin.name}</em></h1>
@@ -26,6 +29,7 @@ export default function Home() {
         <HeroPuzzle />
       </section>
 
+      {!running && <EventCard />}
       <LiveBanner />
       {user && <Today />}
 

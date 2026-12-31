@@ -12,9 +12,11 @@ import { CELL, GRID, PAD, loadImage, nearestSlot, piecePath, slotCol, slotName, 
 const SIZE = GRID * CELL;
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
-export default function Game() {
+// Partida del día o, con `event`, del evento en marcha: ahí los puzzles no se acaban y suman puestos.
+export default function Game({ event = false }) {
+  const base = event ? '/events' : '/game';
   const nav = useNavigate();
-  const { toast, refreshMe } = useApp();
+  const { toast, refreshMe, loadEvent } = useApp();
   const [data, setData] = useState(null);
   const [puzzle, setPuzzle] = useState(null);
   const [error, setError] = useState(null);
@@ -25,15 +27,18 @@ export default function Game() {
 
   const load = useCallback(() => {
     setError(null);
-    return get('/game/today').then(d => { setData(d); setPuzzle(d.puzzle); }).catch(e => setError(e.message));
-  }, []);
+    return get(event ? '/events/play' : '/game/today').then(d => { setData(d); setPuzzle(d.puzzle); return d; }).catch(e => {
+      if (e.code === 'EVENT_OVER') { toast(e.message, 'err'); loadEvent(); nav('/play', { replace: true }); return; }
+      setError(e.message);
+    });
+  }, [event, loadEvent, nav, toast]);
   useEffect(() => { load(); }, [load]);
 
   const start = async (p) => {
     setStarting(true);
     try {
       await loadImage(assetUrl(p.image)); // el tiempo no corre mientras carga la imagen
-      const { session: s } = await post('/game/start');
+      const { session: s } = await post(`${base}/start`);
       setResult(null);
       setSession({ ...s, endsAt: Date.now() + s.timeSeconds * 1000 });
     } catch (e) {
@@ -47,25 +52,27 @@ export default function Game() {
     const body = { sessionId: session.sessionId, token: session.token, timedOut: !placements, placements };
     for (let i = 0; ; i++) {
       try {
-        const out = await post('/game/finish', body);
+        const out = await post(`${base}/finish`, body);
         setResult(out.timedOut ? { lost: true } : out.result);
-        if (!out.timedOut) setData(d => ({ ...d, remaining: out.result.remaining }));
-        refreshMe();
+        if (!out.timedOut && !event) setData(d => ({ ...d, remaining: out.result.remaining }));
+        if (!event) refreshMe();
         return;
       } catch (e) {
         if (e.network && i < 3) { await wait(1500); continue; }
         // Si se perdió la respuesta, el servidor ya la registró y el premio está en la lista.
-        if (e.code === 'SESSION_CLOSED' && i > 0) { toast('Partida registrada. Revisa tus premios.'); nav('/play'); return; }
-        setResult({ lost: true, message: e.message });
+        if (e.code === 'SESSION_CLOSED' && i > 0) { toast(event ? 'Puzzle registrado en el evento.' : 'Partida registrada. Revisa tus premios.'); nav('/play'); return; }
+        setResult({ lost: true, message: e.message, over: e.code === 'EVENT_OVER' });
         return;
       }
     }
-  }, [session, refreshMe, toast, nav]);
+  }, [session, refreshMe, toast, nav, base, event]);
 
   const again = async () => {
     setStarting(true);
-    await load();
-    setSession(null); setResult(null);
+    const next = await load();
+    if (event) { // en el evento se encadenan sin pasar por la portada
+      if (next?.puzzle) return start(next.puzzle);
+    } else { setSession(null); setResult(null); }
     setStarting(false);
   };
 
@@ -79,7 +86,9 @@ export default function Game() {
         <img src={assetUrl(puzzle.image)} alt={`Imagen completa de ${puzzle.name}`} width="400" height="400" />
         <h1>{puzzle.name}</h1>
         <p className="muted">Fíjate bien en la imagen. Tendrás {data.timeSeconds} segundos para colocar las {data.piecesToDrag} piezas que faltan.</p>
-        <p className="claim-line">Premio <Coins value={data.reward + data.bonus} plus size={22} /></p>
+        {event
+          ? <p>Cada puzzle suma para tu puesto. Los del evento no pagan CPZ por separado ni gastan los de hoy.</p>
+          : <p className="claim-line">Premio <Coins value={data.reward + data.bonus} plus size={22} /></p>}
         <Button className="btn-lg btn-block" disabled={starting} onClick={() => start(puzzle)}>{starting ? 'Preparando…' : 'Empezar'}</Button>
         <Link className="btn btn-ghost btn-block" to="/play">Volver</Link>
       </div>
@@ -94,8 +103,14 @@ export default function Game() {
           {result.lost ? (
             <>
               <h2>{result.message ? 'La partida no se registró' : 'Se acabó el tiempo'}</h2>
-              <p className="muted">{result.message || 'Esta partida no gasta tus puzzles de hoy. Puedes volver a intentarlo.'}</p>
-              <Button className="btn-block" disabled={starting} onClick={() => start(puzzle)}>Intentar de nuevo</Button>
+              <p className="muted">{result.message || (event ? 'Este puzzle no suma. Puedes volver a intentarlo.' : 'Esta partida no gasta tus puzzles de hoy. Puedes volver a intentarlo.')}</p>
+              {!result.over && <Button className="btn-block" disabled={starting} onClick={() => start(puzzle)}>Intentar de nuevo</Button>}
+            </>
+          ) : event ? (
+            <>
+              <h2>Puzzle completado</h2>
+              <p className="claim-line">{result.solved} {result.solved === 1 ? 'puzzle' : 'puzzles'}{result.position ? `, puesto ${result.position}` : ''}</p>
+              <Button className="btn-block" disabled={starting} onClick={again}>{starting ? 'Preparando…' : 'Siguiente puzzle'}</Button>
             </>
           ) : (
             <>
@@ -109,7 +124,7 @@ export default function Game() {
               {data.remaining > 0 && <Button className="btn-block" disabled={starting} variant={result.needsAd && !result.claimed ? 'soft' : 'primary'} onClick={again}>Otro puzzle ({data.remaining} hoy)</Button>}
             </>
           )}
-          <Link className="btn btn-ghost btn-block" to="/play">{data.remaining > 0 ? 'Volver a los puzzles' : 'Ver los puzzles de hoy'}</Link>
+          <Link className="btn btn-ghost btn-block" to="/play">{event ? 'Ver la clasificación' : data.remaining > 0 ? 'Volver a los puzzles' : 'Ver los puzzles de hoy'}</Link>
         </div>
       )}
       <AdClaim prize={prize} onClose={() => setPrize(null)} onDone={() => { setPrize(null); setResult(r => ({ ...r, claimed: true })); }} />

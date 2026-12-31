@@ -17,6 +17,7 @@ const referralsRoutes = require('./routes/referrals');
 const supportRoutes = require('./routes/support');
 const notificationsRoutes = require('./routes/notifications');
 const publicRoutes = require('./routes/public');
+const eventsRoutes = require('./routes/events');
 const rewardsRoutes = require('./routes/rewards');
 const adminRoutes = require('./routes/admin');
 
@@ -46,6 +47,7 @@ async function buildApp() {
   app.use('/api/plans', plansRoutes);
   app.use('/api/game', gameRoutes);
   app.use('/api/rewards', rewardsRoutes);
+  app.use('/api/events', eventsRoutes);
   app.use('/api/wallet', walletRoutes);
   app.use('/api/referrals', referralsRoutes);
   app.use('/api/support', supportRoutes);

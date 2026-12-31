@@ -8,7 +8,7 @@ import { dateTime } from '../format';
 const ROLE = { owner: 'Cuenta principal', admin: 'Administrador', moderator: 'Moderador' };
 const MODERATOR = ['users', 'tickets', 'community'];
 // Permisos con los que se puede mover dinero o cambiar adónde llega.
-const SENSITIVE = ['balances', 'finance', 'settings', 'plans', 'roulette', 'referrals'];
+const SENSITIVE = ['balances', 'finance', 'settings', 'plans', 'roulette', 'events', 'referrals'];
 
 // Cuentas de administrador y moderador, con sus permisos. La ven la cuenta principal y los administradores.
 export default function Team() {

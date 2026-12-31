@@ -9,6 +9,7 @@ const TOPICS = {
   referrals: { refresh: ['referrals', 'stats'], alert: ['referrals'] },
   plans: { refresh: ['plans', 'users', 'finance', 'referrals', 'stats'], alert: ['users', 'finance'] },
   tickets: { refresh: ['tickets', 'stats'], alert: ['tickets'] },
+  events: { refresh: ['events'], alert: ['events'] },
   users: { refresh: ['users', 'stats'], alert: [] }
 };
 

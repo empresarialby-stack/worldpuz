@@ -90,7 +90,8 @@ export default function App() {
             <Route path="/plans" element={<Plans />} />
             <Route element={<RequireAuth />}>
               <Route path="/play" element={<Play />} />
-              <Route path="/play/now" element={<Game />} />
+              <Route path="/play/now" element={<Game key="day" />} />
+              <Route path="/play/event" element={<Game key="event" event />} />
               <Route path="/roulette" element={<Roulette />} />
               <Route path="/invite" element={<Invite />} />
               <Route path="/profile" element={<ProfileLayout />}>

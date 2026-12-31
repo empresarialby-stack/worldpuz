@@ -69,7 +69,11 @@ async function startSession(userId) {
   const puzzle = await nextPuzzle(userId, state.dayKey);
   if (!puzzle) throw badRequest('La biblioteca de puzzles está vacía. Vuelve más tarde.', 'NO_PUZZLES');
 
-  // Solo una partida abierta por usuario: empezar otra cierra la anterior.
+  return { ...await openSession(userId, puzzle), reward: u2n(state.rewardU), bonus: u2n(state.bonusU), plan: state.plan };
+}
+
+// Abre una partida, diaria o de un evento. Solo puede haber una por usuario: cierra la anterior.
+async function openSession(userId, puzzle, eventId = null) {
   await db.run("UPDATE game_sessions SET status = 'expired' WHERE user_id = ? AND status = 'active'", [userId]);
 
   const timeSeconds = await getNumber('puzzle_time_seconds');
@@ -80,48 +84,54 @@ async function startSession(userId) {
   const now = Date.now();
   const token = mkToken(16);
   const info = await db.run(`
-    INSERT INTO game_sessions (user_id, puzzle_id, layout_json, token, started_at, expires_at, status)
-    VALUES (?, ?, ?, ?, ?, ?, 'active') RETURNING id`,
+    INSERT INTO game_sessions (user_id, puzzle_id, layout_json, token, started_at, expires_at, status, event_id)
+    VALUES (?, ?, ?, ?, ?, ?, 'active', ?) RETURNING id`,
     [userId, puzzle.id, JSON.stringify({ pre, tray }), token,
-      new Date(now).toISOString(), new Date(now + (timeSeconds + grace) * 1000).toISOString()]);
+      new Date(now).toISOString(), new Date(now + (timeSeconds + grace) * 1000).toISOString(), eventId]);
 
   return {
     sessionId: info.lastInsertRowid, token,
     puzzleId: puzzle.id, coin: puzzle.name, symbol: puzzle.coin, image: puzzle.image_path,
-    grid: 3, missingCount: MISSING, preSlots: pre, trayOrder: tray, timeSeconds,
-    reward: u2n(state.rewardU), bonus: u2n(state.bonusU), plan: state.plan
+    grid: 3, missingCount: MISSING, preSlots: pre, trayOrder: tray, timeSeconds
   };
 }
 
-async function finishSession(userId, { sessionId, token, placements, timedOut }) {
-  const minMs = await getNumber('min_game_seconds') * 1000;
+// Comprueba una partida al terminar. Cierra la que no vale y devuelve { s, close, elapsedMs },
+// { timedOut } o { error }. Usar dentro de db.tx(), con el usuario ya bloqueado.
+async function checkSession(userId, { sessionId, token, placements, timedOut }, eventId = null) {
+  const s = await db.get('SELECT * FROM game_sessions WHERE id = ? AND user_id = ? AND event_id IS NOT DISTINCT FROM ? FOR UPDATE', [sessionId, userId, eventId]);
+  if (!s) return { error: badRequest('Partida no encontrada', 'SESSION_NOT_FOUND') };
+  if (s.token !== token) return { error: badRequest('Token de partida inválido', 'SESSION_TOKEN') };
+  if (s.status !== 'active') return { error: badRequest('La partida ya fue cerrada', 'SESSION_CLOSED') };
+  const close = (status) => db.run('UPDATE game_sessions SET status = ? WHERE id = ?', [status, s.id]);
 
+  const elapsedMs = Date.now() - Date.parse(s.started_at);
+  if (timedOut || new Date().toISOString() > s.expires_at) {
+    await close('expired');
+    return { timedOut: true };
+  }
+  const { tray } = JSON.parse(s.layout_json);
+  const valid = Array.isArray(placements) && placements.length === tray.length &&
+    placements.every((p, i) => Number(p) === tray[i]);
+  if (!valid) {
+    await close('rejected');
+    return { error: badRequest('Colocación de piezas inválida', 'INVALID_PLACEMENT') };
+  }
+  if (elapsedMs < await getNumber('min_game_seconds') * 1000) {
+    await close('rejected');
+    return { error: badRequest('Partida demasiado rápida: posible manipulación detectada', 'TOO_FAST') };
+  }
+  return { s, close, elapsedMs };
+}
+
+async function finishSession(userId, body) {
   // La transacción devuelve el error en vez de lanzarlo para que el cierre de la
   // partida quede guardado aunque no haya recompensa.
   const out = await db.tx(async () => {
     const user = await lockUser(userId);
-    const s = await db.get('SELECT * FROM game_sessions WHERE id = ? AND user_id = ? FOR UPDATE', [sessionId, userId]);
-    if (!s) return { error: badRequest('Partida no encontrada', 'SESSION_NOT_FOUND') };
-    if (s.token !== token) return { error: badRequest('Token de partida inválido', 'SESSION_TOKEN') };
-    if (s.status !== 'active') return { error: badRequest('La partida ya fue cerrada', 'SESSION_CLOSED') };
-    const close = (status) => db.run('UPDATE game_sessions SET status = ? WHERE id = ?', [status, s.id]);
-
-    const elapsedMs = Date.now() - Date.parse(s.started_at);
-    if (timedOut || new Date().toISOString() > s.expires_at) {
-      await close('expired');
-      return { timedOut: true };
-    }
-    const { tray } = JSON.parse(s.layout_json);
-    const valid = Array.isArray(placements) && placements.length === tray.length &&
-      placements.every((p, i) => Number(p) === tray[i]);
-    if (!valid) {
-      await close('rejected');
-      return { error: badRequest('Colocación de piezas inválida', 'INVALID_PLACEMENT') };
-    }
-    if (elapsedMs < minMs) {
-      await close('rejected');
-      return { error: badRequest('Partida demasiado rápida: posible manipulación detectada', 'TOO_FAST') };
-    }
+    const checked = await checkSession(userId, body);
+    if (!checked.s) return checked;
+    const { s, close, elapsedMs } = checked;
     const state = await dailyState(userId);
     if (state.remaining <= 0) {
       await close('rejected');
@@ -168,4 +178,4 @@ async function afterPayout(userId, title, body) {
   broadcast('ranking', await computeRanking(10));
 }
 
-module.exports = { dailyState, today, startSession, finishSession, payPuzzle, afterPayout };
+module.exports = { openSession, checkSession, dailyState, today, startSession, finishSession, payPuzzle, afterPayout };
