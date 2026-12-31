@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { get, upload } from '../../api';
+import { useChanges } from '../../live';
 import { useApp } from '../../context/AppContext';
 import { Button, CopyButton, Empty, Field, Loader, PageHead } from '../../components/UI';
 import { dateTime, usdt } from '../../format';
@@ -7,19 +8,22 @@ import { dateTime, usdt } from '../../format';
 const STATUS = { pending: 'Por revisar', approved: 'Aprobado', rejected: 'Rechazado' };
 
 export default function Deposits() {
-  const { toast, unread } = useApp();
+  const { toast } = useApp();
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
   const [history, setHistory] = useState(null);
   const [network, setNetwork] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => {
+  const load = useCallback((quiet) => {
     setError(null);
-    get('/wallet/deposit-info').then(d => { setInfo(d); setNetwork(n => n || d.networks[0]?.key || (d.paymentMethods[0] ? `pago:${d.paymentMethods[0].key}` : '')); }).catch(e => setError(e.message));
-    get('/wallet/deposits').then(setHistory).catch(() => setHistory([]));
+    get('/wallet/deposit-info').then(d => { setInfo(d); 
+      const keys = [...d.networks.map(x => x.key), ...d.paymentMethods.map(m => `pago:${m.key}`)];
+      setNetwork(n => (keys.includes(n) ? n : keys[0] || '')); }).catch(e => { if (quiet !== true) setError(e.message); });
+    get('/wallet/deposits').then(setHistory).catch(() => setHistory(h => h || []));
   }, []);
-  useEffect(load, [load, unread]); // un aviso nuevo puede ser la revisión de un depósito
+  useEffect(() => load(), [load]);
+  useChanges(['me', 'settings'], load);
 
   const submit = async (e) => {
     e.preventDefault();

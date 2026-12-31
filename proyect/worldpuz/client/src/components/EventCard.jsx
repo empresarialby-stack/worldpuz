@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get } from '../api';
 import { useApp } from '../context/AppContext';
-import { duration } from '../format';
+import { cpz, duration } from '../format';
 import Countdown from './Countdown';
-import { Coins } from './UI';
+import { Coins, Progress } from './UI';
 import Icon from './Icons';
 
+const puzzles = (n) => `${cpz(n)} ${n === 1 ? 'puzzle' : 'puzzles'}`;
 const TAG = { active: 'Evento en marcha', scheduled: 'Próximo evento', finished: 'Evento terminado' };
 
 // Evento de puzzles: cuenta atrás, premios y quién va en cada puesto. En Inicio sale
@@ -26,11 +27,12 @@ export default function EventCard({ full = false }) {
   }, [full, user, active, id, event]);
 
   if (!event) return null;
-  const { status, prizes, ranking } = event;
+  const { status, prizes, ranking, pool } = event;
   const done = status === 'finished';
   if (done && !ranking.length) return null;
   const paid = prizes.filter(p => p > 0).length;
-  const places = prizes.map((coins, i) => ({ position: i + 1, coins, who: ranking[i] }))
+  // En un pool cada puesto gana lo que ha resuelto; en una competición, el premio del puesto.
+  const places = pool ? ranking.map(who => ({ position: who.position, coins: who.solved * pool.reward, who })).slice(0, full ? 10 : 3) : prizes.map((coins, i) => ({ position: i + 1, coins, who: ranking[i] }))
     .filter(p => (p.coins > 0 || p.who) && (!done || p.who)).slice(0, full ? 10 : 3);
 
   return (
@@ -45,16 +47,24 @@ export default function EventCard({ full = false }) {
             <Countdown to={active ? event.endsAt : event.startsAt} onEnd={loadEvent} />
           </>
         )}
+        {pool && !done && (
+          <div className="pool">
+            <span>{active ? <>Quedan <b>{cpz(pool.left)}</b> de {puzzles(pool.size)}</> : <>{puzzles(pool.size)} para todos</>}</span>
+            {active && <Progress value={pool.left} max={pool.size} />}
+          </div>
+        )}
         <p className="muted small">
-          {done ? 'Los premios ya están en el saldo de los ganadores.'
+          {pool ? (done ? 'Los CPZ ya están en el saldo de quienes participaron.'
+            : `Cada puzzle que resuelvas vale ${cpz(pool.reward)} CPZ. Los recibes todos juntos cuando termine el evento${active ? ', al acabarse los puzzles o el tiempo' : `, que dura ${duration(event.durationMinutes)} como máximo`}.`)
+            : done ? 'Los premios ya están en el saldo de los ganadores.'
             : `${active ? 'Resuelve' : `Dura ${duration(event.durationMinutes)}. Resuelve`} todos los puzzles que puedas. ${paid === 1 ? 'Gana CPZ el primero' : `Ganan CPZ los ${paid} primeros`}, y en un empate va delante quien llegó antes.`}
         </p>
-        {full && me && <p className="event-me">{me.solved ? <>Llevas <b>{me.solved}</b> {me.solved === 1 ? 'puzzle' : 'puzzles'}. Vas en el puesto <b>{me.position}</b>.</> : 'Todavía no has resuelto ninguno.'}</p>}
+        {full && me && <p className="event-me">{me.solved ? <>Llevas <b>{me.solved}</b> {me.solved === 1 ? 'puzzle' : 'puzzles'}. {pool ? <>Vas a recibir <b>{cpz(me.solved * pool.reward)} CPZ</b>.</> : <>Vas en el puesto <b>{me.position}</b>.</>}</> : 'Todavía no has resuelto ninguno.'}</p>}
         {active && (full
           ? <Link className="btn btn-primary btn-lg" to="/play/event"><Icon name="puzzle" size={18} /> {me?.solved ? 'Seguir jugando' : 'Jugar el evento'}</Link>
           : <Link className="btn btn-primary btn-lg" to={user ? '/play' : '/register'}>{user ? 'Ir al evento' : 'Crear cuenta y participar'}</Link>)}
       </div>
-      <ol className="ranking" aria-label={done ? 'Ganadores' : 'Premios por puesto'}>
+      {pool && !places.length ? <p className="muted event-empty">{active ? 'Nadie ha resuelto puzzles todavía. Empieza tú.' : 'Aquí verás quién resuelve más puzzles.'}</p> : <ol className="ranking" aria-label={pool ? 'Quién ha resuelto más' : done ? 'Ganadores' : 'Premios por puesto'}>
         {places.map(({ position, coins, who }) => (
           <li key={position} className={`${position <= 3 ? `top top-${position}` : ''} ${who && who.userId === user?.id ? 'me' : ''}`}>
             <span className="pos">{position}</span>
@@ -65,7 +75,7 @@ export default function EventCard({ full = false }) {
             <Coins value={coins} plus={done} />
           </li>
         ))}
-      </ol>
+      </ol>}
     </section>
   );
 }

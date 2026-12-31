@@ -228,6 +228,23 @@ textarea.input { min-height: 96px; resize: vertical; }
 .prize-grid .pos { background: var(--surface-2); }
 .prize-grid + p { margin-bottom: 14px; }
 .stack { display: grid; gap: 10px; margin-top: 16px; }
+.pool { display: grid; gap: 8px; width: 100%; margin-top: 6px; }
+.pool b { color: var(--accent); }
+.event-empty { align-self: center; text-align: center; }
+
+/* Rankings */
+.rankings { display: grid; gap: 14px; }
+.rankings .section-title { margin: 0; }
+.rankings > .card, .rankings .card { margin: 0; }
+.ranking-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.ranking-head > div:first-child { flex: 1 1 240px; }
+.ranking-head .countdown { margin: 0; gap: 8px; }
+.ranking-head .countdown span { min-width: 64px; padding: 8px 6px 6px; }
+.ranking-head .countdown b { font-size: 26px; }
+.ranking-prizes label { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.modal-body form > p { margin-bottom: 14px; }
+.ranking-prizes { margin-top: 12px; }
+.ranking-prizes .pos { background: var(--surface-2); }
 
 /* Planes */
 .current-plan, .linkcard, .account { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -444,7 +461,7 @@ textarea.input { min-height: 96px; resize: vertical; }
   .hero { grid-template-columns: 1.15fr 1fr; padding: 24px 0; }
   .steps { grid-template-columns: repeat(4, 1fr); }
   .steps li { padding: 60px 18px 20px; }
-  .two-cols { grid-template-columns: 1fr 1fr; }
+  .two-cols, .earn { grid-template-columns: 1fr 1fr; }
   .event { grid-template-columns: 1fr 1fr; gap: 36px; padding: 24px; }
   .play-head { grid-template-columns: 1fr auto; align-items: center; }
   .play-head .small { grid-column: 1 / -1; }

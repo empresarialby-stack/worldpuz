@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Modal, Field, Empty, Loader } from '../components/UI';
 import Icon from '../components/Icons';
 import { cpz } from '../format';
@@ -16,6 +17,7 @@ export default function Roulette() {
 
   const load = () => adminApi('/roulette').then(setData).catch(e => { toast(e.message, 'err'); setData({ prizes: [], spins: 0, paid: 0 }); });
   useEffect(() => { load(); }, []);
+  useLive(['roulette', 'play'], () => adminApi('/roulette').then(setData).catch(() => {}));
 
   const run = async (fn, ok) => {
     setBusy(true);

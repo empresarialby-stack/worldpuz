@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useChanges } from '../live';
 import { useApp } from '../context/AppContext';
 import { get } from '../api';
 import LiveBanner from '../components/LiveBanner';
@@ -33,6 +34,11 @@ export default function Home() {
       <LiveBanner />
       {user && <Today />}
 
+      <section className="rankings">
+        <h2 className="section-title">Rankings de la semana</h2>
+        <Ranking />
+      </section>
+
       <section>
         <h2 className="section-title">Cómo funciona</h2>
         <ol className="steps">
@@ -43,26 +49,19 @@ export default function Home() {
         </ol>
       </section>
 
-      <div className="two-cols">
-        <section>
-          <h2 className="section-title">Cómo ganar {coin.symbol}</h2>
-          <ul className="earn">
-            <Earn to="/play" icon="puzzle" title="Puzzles gratis">
-              {config ? `${config.freePuzzles} al día, +${cpz(config.freeReward)} ${coin.symbol} cada uno` : 'Todos los días'}
-            </Earn>
-            <Earn to="/plans" icon="crown" title="Planes">Mejor premio por puzzle, monedas cada día y sin anuncios</Earn>
-            {config?.rouletteEnabled !== false && <Earn to="/roulette" icon="wheel" title="Ruleta">Tiradas cada día con premios en {coin.symbol}</Earn>}
-            <Earn to="/invite" icon="gift" title="Referidos">
-              {config ? `+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, ${config.referral.commissionPct} % de lo que gana con puzzles${config.referral.validSpins > 0 ? ' y giros gratis de ruleta' : ''}` : 'Premios por cada persona que invites'}
-            </Earn>
-          </ul>
-        </section>
-        <section>
-          <h2 className="section-title">Ranking</h2>
-          <div className="card"><Ranking /></div>
-        </section>
-      </div>
-
+      <section>
+        <h2 className="section-title">Cómo ganar {coin.symbol}</h2>
+        <ul className="earn">
+          <Earn to="/play" icon="puzzle" title="Puzzles gratis">
+            {config ? `${config.freePuzzles} al día, +${cpz(config.freeReward)} ${coin.symbol} cada uno` : 'Todos los días'}
+          </Earn>
+          <Earn to="/plans" icon="crown" title="Planes">Mejor premio por puzzle, monedas cada día y sin anuncios</Earn>
+          {config?.rouletteEnabled !== false && <Earn to="/roulette" icon="wheel" title="Ruleta">Tiradas cada día con premios en {coin.symbol}</Earn>}
+          <Earn to="/invite" icon="gift" title="Referidos">
+            {config ? `+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, ${config.referral.commissionPct} % de lo que gana con puzzles${config.referral.validSpins > 0 ? ' y giros gratis de ruleta' : ''}` : 'Premios por cada persona que invites'}
+          </Earn>
+        </ul>
+      </section>
     </>
   );
 }
@@ -93,9 +92,11 @@ function HeroPuzzle() {
 }
 
 function Today() {
-  const { wallet, config, coin, activity } = useApp();
+  const { wallet, config, coin } = useApp();
   const [game, setGame] = useState(null);
-  useEffect(() => { get('/game/status').then(setGame).catch(() => {}); }, [activity]);
+  const load = () => { get('/game/status').then(setGame).catch(() => {}); };
+  useEffect(load, []);
+  useChanges(['me', 'day', 'settings'], load);
   const goal = config?.minWithdrawal || 0;
   const total = (wallet?.available || 0) + (wallet?.coins || 0) * coin.value;
   return (

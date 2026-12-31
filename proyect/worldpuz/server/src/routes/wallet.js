@@ -24,6 +24,7 @@ const TX_LABELS = {
   referral_bonus: 'Bonificación por referido',
   roulette: 'Premio de la ruleta',
   event_prize: 'Premio de evento',
+  ranking_prize: 'Premio del ranking',
   swap: 'Cambio de monedas',
   admin_adjustment: 'Ajuste administrativo'
 };

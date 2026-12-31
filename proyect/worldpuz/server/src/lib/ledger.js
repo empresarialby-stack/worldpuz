@@ -1,6 +1,7 @@
 const db = require('../db');
 const { dayKey } = require('./util');
 const { getNumber } = require('./settings');
+const { sendToUser } = require('../ws');
 
 // Contabilidad: todo movimiento de saldo pasa por aquí y deja una fila en
 // `transactions`. Hay dos saldos: USDT (depósitos, planes, retiros) y CPZ
@@ -17,6 +18,7 @@ const TOTALS = {
   daily_profit: ['total_earned_coins'],
   roulette: ['total_earned_coins'],
   event_prize: ['total_earned_coins'],
+  ranking_prize: ['total_earned_coins'],
   referral_bonus: ['total_earned_coins', 'total_bonus_coins']
 };
 
@@ -46,6 +48,7 @@ function apply(userId, signedU, type, { currency = 'USDT', refType, refId, descr
                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [userId, type, signedU, after, currency, refType || null, refId || null, description || '',
         dayKey(await getNumber('daily_reset_hour_utc'))]);
+    db.afterCommit(() => sendToUser(userId, 'changed', { topic: 'me' })); // su saldo se ve al momento
     return after;
   });
 }

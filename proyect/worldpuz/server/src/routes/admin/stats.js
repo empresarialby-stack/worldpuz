@@ -15,10 +15,10 @@ router.get('/overview', async (req, res) => {
   const withdrawalsPending = await q(`SELECT COUNT(*) AS c FROM withdrawals WHERE status IN ('pending','reviewing')`);
   const balances = await q('SELECT COALESCE(SUM(available_coins),0) AS coins, COALESCE(SUM(available_usdt + pending_usdt),0) AS usdt FROM wallets');
   const spins = await q('SELECT COUNT(*) AS c FROM roulette_spins');
-  const usersNew7d = await q('SELECT COUNT(*) AS c FROM users WHERE created_at >= ?', [weekAgo]);
+  const usersNew7d = await q("SELECT COUNT(*) AS c FROM users WHERE created_at >= ? AND status <> 'deleted'", [weekAgo]);
   const openTickets = await q(`SELECT COUNT(*) AS c FROM support_tickets WHERE status != 'closed'`);
   res.json({
-    users: Number((await q('SELECT COUNT(*) AS c FROM users')).c),
+    users: Number((await q("SELECT COUNT(*) AS c FROM users WHERE status <> 'deleted'")).c),
     usersActive: Number((await q(`SELECT COUNT(*) AS c FROM users WHERE status = 'active'`)).c),
     usersNew7d: Number(usersNew7d.c),
     activePlans: Number((await q(`SELECT COUNT(*) AS c FROM user_plans WHERE status = 'active'`)).c),

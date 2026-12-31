@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { get, post } from '../api';
 import { assetUrl } from '../asset';
+import { useChanges } from '../live';
 import { useApp } from '../context/AppContext';
 import AdClaim from '../components/AdClaim';
 import { Button, Coins, Empty, Loader } from '../components/UI';
 import Icon from '../components/Icons';
-import { clock } from '../format';
+import { clock, cpz } from '../format';
 import { CELL, GRID, PAD, loadImage, nearestSlot, piecePath, slotCol, slotName, slotRow } from '../game/puzzle';
 
 const SIZE = GRID * CELL;
@@ -16,7 +17,8 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 export default function Game({ event = false }) {
   const base = event ? '/events' : '/game';
   const nav = useNavigate();
-  const { toast, refreshMe, loadEvent } = useApp();
+  const { toast, refreshMe, loadEvent, event: current } = useApp();
+  const pool = event ? current?.pool : null;
   const [data, setData] = useState(null);
   const [puzzle, setPuzzle] = useState(null);
   const [error, setError] = useState(null);
@@ -25,14 +27,16 @@ export default function Game({ event = false }) {
   const [result, setResult] = useState(null);
   const [prize, setPrize] = useState(null);
 
-  const load = useCallback(() => {
+  const load = useCallback((quiet) => {
     setError(null);
     return get(event ? '/events/play' : '/game/today').then(d => { setData(d); setPuzzle(d.puzzle); return d; }).catch(e => {
       if (e.code === 'EVENT_OVER') { toast(e.message, 'err'); loadEvent(); nav('/play', { replace: true }); return; }
-      setError(e.message);
+      if (quiet !== true) setError(e.message);
     });
   }, [event, loadEvent, nav, toast]);
   useEffect(() => { load(); }, [load]);
+  // Solo en la portada: una partida empezada no se toca.
+  useChanges(['me', 'day', 'puzzles', 'settings'], () => { if (!session && !starting) load(true); });
 
   const start = async (p) => {
     setStarting(true);
@@ -87,7 +91,7 @@ export default function Game({ event = false }) {
         <h1>{puzzle.name}</h1>
         <p className="muted">Fíjate bien en la imagen. Tendrás {data.timeSeconds} segundos para colocar las {data.piecesToDrag} piezas que faltan.</p>
         {event
-          ? <p>Cada puzzle suma para tu puesto. Los del evento no pagan CPZ por separado ni gastan los de hoy.</p>
+          ? <p>{pool ? `Este puzzle vale ${cpz(pool.reward)} CPZ, que recibes al terminar el evento. No gasta los de hoy.` : 'Cada puzzle suma para tu puesto. Los del evento no pagan CPZ por separado ni gastan los de hoy.'}</p>
           : <p className="claim-line">Premio <Coins value={data.reward + data.bonus} plus size={22} /></p>}
         <Button className="btn-lg btn-block" disabled={starting} onClick={() => start(puzzle)}>{starting ? 'Preparando…' : 'Empezar'}</Button>
         <Link className="btn btn-ghost btn-block" to="/play">Volver</Link>
@@ -109,8 +113,9 @@ export default function Game({ event = false }) {
           ) : event ? (
             <>
               <h2>Puzzle completado</h2>
-              <p className="claim-line">{result.solved} {result.solved === 1 ? 'puzzle' : 'puzzles'}{result.position ? `, puesto ${result.position}` : ''}</p>
-              <Button className="btn-block" disabled={starting} onClick={again}>{starting ? 'Preparando…' : 'Siguiente puzzle'}</Button>
+              <p className="claim-line">{result.solved} {result.solved === 1 ? 'puzzle' : 'puzzles'}{pool ? <>, <Coins value={result.solved * pool.reward} size={24} /></> : result.position ? `, puesto ${result.position}` : ''}</p>
+              {result.poolLeft === 0 && <p className="muted">Era el último del pool. Tus CPZ ya están en tu saldo.</p>}
+              {result.poolLeft !== 0 && <Button className="btn-block" disabled={starting} onClick={again}>{starting ? 'Preparando…' : 'Siguiente puzzle'}</Button>}
             </>
           ) : (
             <>

@@ -139,7 +139,7 @@ await call('POST', '/rewards/claim', pendingFree, B.token);
 check('un premio pendiente se cobra sin anuncio al tener plan', near((await wallet(B)).coins, before + p2.rewardCoins + 1));
 check('el puzzle con plan sale en el banner', (await call('GET', '/activity')).some(a => a.kind === 'puzzle' && a.username === masked(B)));
 await sleep(200);
-check('el ranking incluye al jugador', (await call('GET', '/ranking')).length > 0 && (await raw('GET', '/health')).status === 200);
+check('el ranking de puzzles cuenta al jugador', (await call('GET', '/rankings')).puzzles.rows.some(x => x.userId === B.id && x.score === 3) && (await raw('GET', '/health')).status === 200);
 
 // Ruleta
 let ro = await call('GET', '/rewards/roulette', undefined, B.token);
@@ -300,6 +300,87 @@ await evPlay(E);
 await call('POST', `/admin/events/${ev3.id}/deactivate`, { pay: false }, admin);
 check('cancelar no paga premios', (await evWallets())[3] === w1[3] && (await now()).id === ev.id);
 
+// Pool: una bolsa de puzzles para todos, 1 CPZ por cada uno, al terminar
+const poolBody = { kind: 'pool', name: `Pool ${uniq}`, durationMinutes: 60, poolSize: 3 };
+await refuses('un pool necesita su cantidad de puzzles', null, 'POST', '/admin/events', { ...poolBody, poolSize: 0 }, admin);
+const pl = await call('POST', '/admin/events', poolBody, admin);
+await call('POST', `/admin/events/${pl.id}/activate`, {}, admin);
+cur = await now();
+check('el pool enseña cuántos quedan y lo que paga', cur.kind === 'pool' && cur.pool.size === 3 && cur.pool.left === 3 && cur.pool.reward === 1, cur);
+await refuses('en marcha el pool no baja', 'POOL_LOWERED', 'PUT', `/admin/events/${pl.id}`, { ...poolBody, poolSize: 2 }, admin);
+await refuses('en marcha no cambia de tipo', 'KIND_LOCKED', 'PUT', `/admin/events/${pl.id}`, evBody, admin);
+await call('PUT', `/admin/events/${pl.id}`, { ...poolBody, poolSize: 4 }, admin);
+const p0 = await evWallets();
+await evPlay(B); await evPlay(A);
+const p1b = await evPlay(B);
+check('mientras dura no paga', (await evWallets()).join() === p0.join() && p1b.poolLeft === 1, p1b);
+const last3 = [[A, await evStart(A)], [D, await evStart(D)], [E, await evStart(E)]];
+await sleep(1100);
+const rush = await Promise.all(last3.map(([u, x]) => evEnd(u, x)));
+const lucky = rush.findIndex(x => x.status === 200);
+const p1w = await evWallets(); // B, A, D, E
+const gains = p1w.map((x, i) => Math.round((x - p0[i]) * 100) / 100);
+const expect = [2, 1, 0, 0]; expect[lucky + 1] += 1;
+check('tres a la vez por el último: lo gana uno', rush.filter(x => x.status === 200).length === 1 && rush.filter(x => x.json.code === 'EVENT_OVER').length === 2, rush);
+check('al agotarse termina y paga 1 CPZ por puzzle', gains.join() === expect.join() && (await now()).status === 'finished', { gains, expect });
+const pl2 = await call('POST', '/admin/events', { ...poolBody, name: 'Pool a medias', poolSize: 50 }, admin);
+await call('POST', `/admin/events/${pl2.id}/activate`, {}, admin);
+await evPlay(E); await evPlay(E);
+await call('POST', `/admin/events/${pl2.id}/deactivate`, { pay: true }, admin);
+check('terminar antes paga lo resuelto', near((await evWallets())[3], p1w[3] + 2) && (await call('GET', `/admin/events/${pl2.id}`, undefined, admin)).winners.map(x => x.coins).join() === '2');
+
+// Contraseña nueva y eliminar usuario
+const F = await newUser(A.ref);
+const staff = await member(`cta_${uniq}`, 'moderator', ['users']);
+check('sin el permiso no se cambian contraseñas ni se elimina', (await raw('POST', `/admin/users/${F.id}/password`, { password: 'OtraClave1' }, staff.token)).status === 403 && (await raw('DELETE', `/admin/users/${F.id}`, { confirm: F.name }, staff.token)).status === 403);
+await call('DELETE', `/admin/team/${staff.id}`, undefined, admin);
+await refuses('contraseña corta de usuario', null, 'POST', `/admin/users/${F.id}/password`, { password: 'corta' }, admin);
+await call('POST', `/admin/users/${F.id}/password`, { password: 'ClaveNueva99' }, admin);
+const signIn = (identifier, password) => raw('POST', '/auth/login', { identifier, password });
+check('la contraseña nueva entra, la anterior no y su sesión se cierra', (await raw('GET', '/auth/me', undefined, F.token)).status === 401 && (await signIn(F.name, 'Password123')).status === 400 && (await signIn(F.name, 'ClaveNueva99')).status === 200);
+F.token = (await signIn(F.name, 'ClaveNueva99')).json.token;
+await give(F, 100, 'USDT'); await give(F, 500, 'CPZ');
+await call('POST', `/plans/${p1.id}/purchase`, {}, F.token);
+await play(F);
+await call('POST', '/support/tickets', { subject: 'Borrar', body: 'hola' }, F.token);
+await call('POST', '/wallet/withdrawals', { amount: 20, network: 'TRC20', address: 'T' + 'A'.repeat(33) }, F.token);
+await refuses('eliminar exige repetir el nombre', 'CONFIRM', 'DELETE', `/admin/users/${F.id}`, { confirm: 'otro' }, admin);
+await refuses('no se elimina con un retiro por resolver', 'PENDING_MONEY', 'DELETE', `/admin/users/${F.id}`, { confirm: F.name }, admin);
+const wdF = (await call('GET', '/admin/finance/withdrawals', undefined, admin)).find(w => w.username === F.name).id;
+await call('POST', `/admin/finance/withdrawals/${wdF}/reject`, { note: 'x' }, admin);
+await call('DELETE', `/admin/users/${F.id}`, { confirm: F.name }, admin);
+check('el eliminado no entra ni sale en el panel', (await raw('GET', '/auth/me', undefined, F.token)).status === 401 && (await signIn(F.name, 'ClaveNueva99')).status === 400 && (await raw('GET', `/admin/users/${F.id}`, undefined, admin)).status === 404
+  && !(await call('GET', '/admin/users', undefined, admin)).some(u => u.id === F.id) && (await raw('POST', `/admin/users/${F.id}/reactivate`, {}, admin)).status === 404);
+const traces = JSON.stringify([await call('GET', '/admin/finance/withdrawals', undefined, admin), await call('GET', '/admin/finance/transactions', undefined, admin), await call('GET', '/referrals', undefined, A.token), await call('GET', '/admin/tickets', undefined, admin), await call('GET', '/rankings')]);
+check('su nombre desaparece y sus movimientos siguen', !traces.includes(F.name) && traces.includes(`eliminado#${F.id}`));
+const again = await raw('POST', '/auth/register', { username: F.name, email: `${F.name}@gmail.com`, password: 'Password123' });
+check('su nombre y correo quedan libres', again.status === 200 && again.json.user.id !== F.id, again);
+
+// Rankings: premios, cierre a su hora y vuelta a cero. Se cierra en el próximo minuto de La Habana
+const rk = await call('GET', '/admin/ranking', undefined, admin);
+const rkBody = { ...rk.config, puzzles: [30, 20, 10], invites: [15, 5, 0] };
+await refuses('un puesto del ranking no gana más que el anterior', null, 'PUT', '/admin/ranking', { ...rkBody, puzzles: [1, 2, 0] }, admin);
+await call('PUT', '/admin/ranking', rkBody, admin);
+let rks = await call('GET', '/rankings');
+check('el ranking enseña premios y cuenta atrás', rks.puzzles.prizes.join() === '30,20,10' && rks.endsInMs > 0 && rks.endsInMs <= 7 * 86400000, rks);
+const seenRk = await call('GET', '/admin/ranking', undefined, admin);
+check('suma puzzles del día y de eventos; los invitados, solo los válidos', rks.puzzles.rows.find(x => x.userId === B.id).score === 9 && rks.invites.rows.find(x => x.userId === A.id)?.score >= 1 && seenRk.invites.find(x => x.userId === A.id).score < (await call('GET', '/referrals', undefined, A.token)).stats.total, { rks });
+const rankCoins = async () => Object.fromEntries(await Promise.all([A, B, D, E].map(async u => [u.id, (await wallet(u)).coins])));
+const r0 = await rankCoins();
+const close = new Date(Date.now() + (Date.now() % 60000 > 50000 ? 120000 : 60000));
+const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: rk.config.timeZone, hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit' }).formatToParts(close).map(x => [x.type, x.value]));
+await call('PUT', '/admin/ranking', { ...rkBody, day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday), time: `${parts.hour}:${parts.minute}` }, admin);
+rks = await call('GET', '/rankings');
+check('cambiar el cierre mueve la cuenta atrás', rks.endsInMs <= 120000, rks.endsInMs);
+await sleep(rks.endsInMs + 9500);
+const rks2 = await call('GET', '/rankings');
+const r1 = await rankCoins();
+const won = {};
+for (const b of ['puzzles', 'invites']) for (const x of rks[b].rows.slice(0, 3)) won[x.userId] = (won[x.userId] || 0) + rks[b].prizes[x.position - 1];
+check('al cerrar cobran solo los tres primeros', Object.keys(r0).every(k => near(r1[k] - r0[k], won[k] || 0)), { r0, r1, won });
+check('la semana nueva empieza de cero y recuerda a los ganadores', !rks2.puzzles.rows.length && !rks2.invites.rows.length && rks2.puzzles.last[0].userId === rks.puzzles.rows[0].userId && rks2.endsInMs > 6.9 * 86400000, rks2);
+await call('PUT', '/admin/ranking', rk.config, admin);
+
 // Canje de monedas
 const C = await newUser();
 await give(C, 1000, 'CPZ');
@@ -418,12 +499,13 @@ await sleep(300);
 const heard = (l) => Object.fromEntries(['deposits', 'withdrawals', 'plans', 'tickets', 'referrals'].map(t => [t, l.titles(t).length]));
 check('depósitos, retiros, planes, tickets y bonos llegan al momento', Object.values(heard(liveOwner)).every(x => x > 0) && liveOwner.titles('deposits')[0].body.startsWith(C.name), heard(liveOwner));
 check('un administrador recibe lo de sus permisos', ['deposits', 'withdrawals', 'plans', 'tickets'].every(t => liveBoss.titles(t).length) && !liveBoss.topics().has('referrals'), heard(liveBoss));
-check('un moderador no recibe lo que no le toca', liveHelper.titles('tickets').length === 1 && liveHelper.topics().size === 1, liveHelper.got);
+check('un moderador no recibe lo que no le toca', liveHelper.titles('tickets').length === 2 && [...liveHelper.topics()].every(t => ['tickets', 'team'].includes(t)), liveHelper.got);
 check('usuarios y visitantes no reciben avisos del panel', !liveUser.got.length && !liveGuest.got.length, [liveUser.got, liveGuest.got]);
 const todo = await call('GET', '/admin/pending', undefined, helper.token);
 check('pendientes según permisos', todo.tickets > 0 && todo.deposits === 0 && todo.withdrawals === 0, todo);
 await call('PUT', `/admin/team/${helper.id}`, { role: 'moderator', permissions: ['library'] }, admin);
 await call('POST', `/admin/team/${boss.id}/password`, { password: 'OtraClave12345' }, admin);
+await sleep(300);
 const [h0, b0, o0] = [liveHelper, liveBoss, liveOwner].map(l => l.got.length);
 await call('POST', `/admin/tickets/${ticketId}/close`, {}, admin);
 await sleep(300);
@@ -431,7 +513,7 @@ check('sin permiso o con la sesión cerrada ya no llega nada', liveHelper.got.le
 for (const l of [liveOwner, liveBoss, liveHelper, liveUser, liveGuest]) l.close();
 for (const id of [boss.id, helper.id]) await call('DELETE', `/admin/team/${id}`, undefined, admin);
 
-for (const p of ['/admin/stats/overview', '/admin/stats/daily', '/admin/users', `/admin/users/${C.id}`, '/admin/finance/deposits', '/admin/finance/swaps', '/admin/finance/transactions', '/admin/referrals', '/admin/library/puzzles', '/admin/settings/announcements', '/admin/audit-logs', '/admin/tickets']) {
+for (const p of ['/admin/stats/overview', '/admin/stats/daily', '/admin/users', `/admin/users/${C.id}`, '/admin/finance/deposits', '/admin/finance/swaps', '/admin/finance/transactions', '/admin/referrals', '/admin/library/puzzles', '/admin/settings/announcements', '/admin/audit-logs', '/admin/tickets', '/admin/ranking']) {
   const x = await raw('GET', p, undefined, admin);
   check(`GET ${p}`, x.status === 200, x);
 }

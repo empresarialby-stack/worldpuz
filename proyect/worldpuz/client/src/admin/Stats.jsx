@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from './adminApi';
+import { useLive } from './live';
 import { Card, Loader, Empty } from '../components/UI';
 import { cpz, usdt } from '../format';
 
@@ -7,9 +8,9 @@ import { cpz, usdt } from '../format';
 export default function Stats() {
   const [daily, setDaily] = useState(null);
 
-  useEffect(() => {
-    adminApi('/stats/daily?days=14').then(setDaily).catch(() => setDaily([]));
-  }, []);
+  const load = () => { adminApi('/stats/daily?days=14').then(setDaily).catch(() => setDaily(d => d || [])); };
+  useEffect(load, []);
+  useLive(['play', 'users', 'deposits', 'withdrawals', 'plans', 'events', 'referrals'], load);
 
   if (!daily) return <Loader />;
   if (daily.length === 0) return <Empty icon="chart" title="Sin datos" />;

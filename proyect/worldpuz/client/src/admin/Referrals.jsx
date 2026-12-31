@@ -15,7 +15,7 @@ export default function Referrals() {
 
   const load = () => adminApi('/referrals').then(setData).catch(e => { toast(e.message, 'err'); setData({ relations: [], bonuses: [], config: {} }); });
   useEffect(() => { load(); }, []);
-  useLive(['referrals', 'plans'], () => adminApi('/referrals').then(setData).catch(() => {}));
+  useLive(['referrals', 'plans', 'play', 'settings'], () => adminApi('/referrals').then(setData).catch(() => {}));
 
   const release = async (b) => {
     try {

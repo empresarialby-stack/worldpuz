@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, post } from '../../api';
+import { useChanges } from '../../live';
 import { useApp } from '../../context/AppContext';
 import { Button, Empty, Field, Loader, Modal, PageHead } from '../../components/UI';
 import { cpz, dateTime, usdt } from '../../format';
@@ -18,13 +19,14 @@ export default function Withdrawals() {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => {
+  const load = useCallback((quiet) => {
     setError(null);
-    get('/wallet/withdraw-info').then(d => { setInfo(d); setNetwork(n => n || d.networks[0]?.key || ''); }).catch(e => setError(e.message));
-    get('/wallet/withdrawals').then(setHistory).catch(() => setHistory([]));
+    get('/wallet/withdraw-info').then(d => { setInfo(d); setNetwork(n => (d.networks.some(x => x.key === n) ? n : d.networks[0]?.key || '')); }).catch(e => { if (quiet !== true) setError(e.message); });
+    get('/wallet/withdrawals').then(setHistory).catch(() => setHistory(h => h || []));
     refreshMe();
   }, [refreshMe]);
-  useEffect(load, [load]);
+  useEffect(() => load(), [load]);
+  useChanges(['me', 'settings'], load);
 
   if (error) return <Empty icon="info" title="No se pudieron cargar los retiros" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!info) return <Loader />;

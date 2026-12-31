@@ -61,6 +61,7 @@ router.use('/finance', adminAuth, allow('finance'), require('./finance'));
 router.use('/referrals', adminAuth, allow('referrals'), require('./referrals'));
 router.use('/roulette', adminAuth, allow('roulette'), require('./roulette'));
 router.use('/events', adminAuth, allow('events'), require('./events'));
+router.use('/ranking', adminAuth, allow('events'), require('./ranking'));
 router.use('/stats', adminAuth, allow('stats'), require('./stats'));
 router.use('/tickets', adminAuth, allow('tickets'), require('./tickets'));
 router.use('/settings/announcements', adminAuth, allow('community'), require('./announcements'));

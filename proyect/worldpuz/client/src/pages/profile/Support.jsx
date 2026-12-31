@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { get, getToken, post, upload } from '../../api';
+import { useChanges } from '../../live';
 import { useApp } from '../../context/AppContext';
 import { Card, Button, Field, Empty, PrivateFile } from '../../components/UI';
 import Icon from '../../components/Icons';
@@ -18,7 +19,7 @@ export default function Support() {
   const [busy, setBusy] = useState(false);
   const endRef = useRef(null);
 
-  const load = () => get('/support/tickets').then(setTickets).catch(() => setTickets([]));
+  const load = () => get('/support/tickets').then(setTickets).catch(() => setTickets(t => t || []));
   useEffect(() => { load(); }, []);
 
   const openTicket = async (id) => {
@@ -29,6 +30,16 @@ export default function Support() {
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 120);
     } catch (e) { toast(e.message, 'err'); }
   };
+
+  // La respuesta del equipo aparece sola, sin perder lo que se está escribiendo.
+  useChanges(['me'], () => {
+    load();
+    if (!conversation) return;
+    get(`/support/tickets/${conversation.ticket.id}`).then(fresh => {
+      setConversation(c => (c?.ticket.id === fresh.ticket.id ? fresh : c));
+      if (fresh.messages.length > conversation.messages.length) setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 120);
+    }).catch(() => {});
+  });
 
   const createTicket = async (e) => {
     e.preventDefault();

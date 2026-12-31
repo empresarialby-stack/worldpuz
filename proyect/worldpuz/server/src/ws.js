@@ -1,7 +1,7 @@
 const { WebSocketServer } = require('ws');
 const jwt = require('jsonwebtoken');
 const cfg = require('./config');
-const { adminFromToken } = require('./middleware');
+const { adminFromToken, sessionUser } = require('./middleware');
 
 let wss = null;
 const clients = new Map(); // ws -> userId | null (invitados reciben eventos públicos)
@@ -10,13 +10,14 @@ const admins = new Map();  // ws -> token de su sesión de administración
 function init(server) {
   wss = new WebSocketServer({ server, path: '/ws' });
 
-  wss.on('connection', (ws, req) => {
+  wss.on('connection', async (ws, req) => {
     let uid = null;
+    let payload = null;
     try {
       const token = new URL(req.url, 'http://localhost').searchParams.get('token');
       if (token) {
-        const payload = jwt.verify(token, cfg.jwtSecret);
-        if (payload.role === 'admin') { uid = 'admin'; admins.set(ws, token); } else uid = String(payload.sub);
+        payload = jwt.verify(token, cfg.jwtSecret);
+        if (payload.role === 'admin') { uid = 'admin'; admins.set(ws, token); }
       }
     } catch (_) { uid = null; }
     clients.set(ws, uid);
@@ -24,6 +25,10 @@ function init(server) {
     ws.on('pong', () => { ws.isAlive = true; });
     ws.on('close', () => { clients.delete(ws); admins.delete(ws); });
     ws.on('error', () => { try { ws.terminate(); } catch (_) {} clients.delete(ws); admins.delete(ws); });
+    if (payload && !uid) {
+      const user = await sessionUser(payload).catch(() => null);
+      if (user && clients.has(ws)) { uid = String(user.id); clients.set(ws, uid); }
+    }
     if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'hello', payload: { connected: true, authed: !!uid } }));
   });
 
@@ -56,6 +61,11 @@ function sendToUser(userId, type, payload) {
   }
 }
 
+// Corta las conexiones de un usuario cuya sesión ya no vale. Su web lo comprueba y sale.
+function disconnectUser(userId) {
+  for (const [ws, uid] of clients) if (uid === String(userId)) ws.close();
+}
+
 // Todas las cuentas de usuario conectadas (ni visitantes ni administradores).
 function sendToUsers(type, payload) {
   for (const uid of new Set(clients.values())) if (uid && uid !== 'admin') sendToUser(uid, type, payload);
@@ -72,4 +82,4 @@ async function sendToAdmins(type, build) {
   }));
 }
 
-module.exports = { init, broadcast, sendToUser, sendToUsers, sendToAdmins };
+module.exports = { init, broadcast, sendToUser, sendToUsers, sendToAdmins, disconnectUser };

@@ -32,11 +32,13 @@ export default function Finance() {
   const loadTxs = () => adminApi('/finance/transactions').then(setTxs).catch(() => setTxs(d => d || []));
   const loadSwaps = () => adminApi('/finance/swaps').then(setSwaps).catch(() => setSwaps(d => d || []));
 
+  const loadOpen = () => { if (can('settings')) adminApi('/settings').then(c => setDepositsOpen(c.deposits_enabled === '1')).catch(() => {}); };
+  useLive(['settings'], loadOpen);
   useEffect(() => {
-    if (can('settings')) adminApi('/settings').then(c => setDepositsOpen(c.deposits_enabled === '1')).catch(() => {});
+    loadOpen();
     if (can('finance')) { loadTxs(); loadSwaps(); }
   }, []);
-  useLive(['deposits', 'withdrawals', 'swaps', 'plans', 'users'], ({ topic }) => {
+  useLive(['deposits', 'withdrawals', 'swaps', 'plans', 'users', 'play', 'events', 'rankings'], ({ topic }) => {
     if (!can('finance')) return;
     const all = topic === '*';
     if (all || topic === 'deposits') loadDeposits();

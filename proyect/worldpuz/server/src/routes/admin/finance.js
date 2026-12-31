@@ -5,6 +5,7 @@ const { n2u, u2n, badRequest } = require('../../lib/util');
 const { credit, debit, lockUser } = require('../../lib/ledger');
 const { notify, audit, logActivity } = require('../../lib/activity');
 const { PROOF_DIR, sendProof } = require('../../lib/deposits');
+const { touch } = require('../../lib/live');
 const { tellAfter } = require('../../lib/admin-events');
 
 const router = express.Router();
@@ -87,6 +88,7 @@ async function loadWithdrawal(id, expected) {
 router.post('/withdrawals/:id/review', async (req, res) => {
   const w = await loadWithdrawal(req.params.id, ['pending']);
   await db.run("UPDATE withdrawals SET status = 'reviewing', reviewed_by = ?, reviewed_at = ? WHERE id = ?", [req.adminId, NOW(), w.id]);
+  touch(w.user_id);
   await audit(req.adminId, req.adminName, 'review_withdrawal', 'withdrawal', w.id, '');
   res.json({ ok: true });
 });

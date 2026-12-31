@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { get } from '../api';
+import { useChanges } from '../live';
 import { useApp } from '../context/AppContext';
 import { Button, CopyButton, Empty, Loader, PageHead } from '../components/UI';
 import Icon from '../components/Icons';
@@ -11,8 +12,9 @@ export default function Invite() {
   const { coin } = useApp();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const load = useCallback(() => { setError(null); get('/referrals').then(setData).catch(e => setError(e.message)); }, []);
-  useEffect(load, [load]);
+  const load = useCallback((quiet) => { setError(null); get('/referrals').then(setData).catch(e => { if (quiet !== true) setError(e.message); }); }, []);
+  useEffect(() => load(), [load]);
+  useChanges(['me', 'settings'], load);
 
   if (error) return <Empty icon="info" title="No se pudieron cargar tus referidos" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!data) return <Loader />;

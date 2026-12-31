@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { assetUrl } from '../asset';
 import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Modal, Field, Empty, Loader } from '../components/UI';
 import Icon from '../components/Icons';
 import { cpz, dateTime } from '../format';
@@ -18,9 +19,10 @@ export default function Library() {
   const [busy, setBusy] = useState(false);
 
   const load = () => {
-    adminApi('/library/puzzles').then(setPuzzles).catch(() => setPuzzles([]));
+    adminApi('/library/puzzles').then(setPuzzles).catch(() => setPuzzles(p => p || []));
   };
   useEffect(() => { load(); }, []);
+  useLive(['library', 'play'], load);
 
   const doUpload = async (e) => {
     e.preventDefault();

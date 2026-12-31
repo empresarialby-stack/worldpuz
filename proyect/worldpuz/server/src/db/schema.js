@@ -357,6 +357,37 @@ CREATE TABLE IF NOT EXISTS event_winners (
   PRIMARY KEY (event_id, position)
 );
 
+-- Tipo de evento. 'race': premios por puesto. 'pool': una bolsa de puzzles para todos y cada uno paga.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS kind      TEXT NOT NULL DEFAULT 'race';
+ALTER TABLE events ADD COLUMN IF NOT EXISTS pool_size INTEGER;
+
+-- Rankings: cada ronda cuenta desde cero entre starts_at y ends_at. Solo hay una abierta.
+CREATE TABLE IF NOT EXISTS ranking_rounds (
+  id        SERIAL PRIMARY KEY,
+  starts_at TEXT NOT NULL,
+  ends_at   TEXT NOT NULL,
+  closed_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ranking_one_open ON ranking_rounds((closed_at IS NULL)) WHERE closed_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS ranking_winners (
+  round_id INTEGER NOT NULL REFERENCES ranking_rounds(id),
+  board    TEXT NOT NULL CHECK (board IN ('puzzles','invites')),
+  position INTEGER NOT NULL,
+  user_id  INTEGER NOT NULL REFERENCES users(id),
+  score    INTEGER NOT NULL,
+  coins    BIGINT NOT NULL,
+  paid_at  TEXT,
+  PRIMARY KEY (round_id, board, position)
+);
+CREATE INDEX IF NOT EXISTS idx_results_at       ON game_results(completed_at);
+CREATE INDEX IF NOT EXISTS idx_event_results_at ON event_results(completed_at);
+
+-- Cambiar la contraseña sube la versión y cierra las sesiones abiertas.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check;
+ALTER TABLE users ADD CONSTRAINT users_status_check CHECK (status IN ('active','suspended','deleted'));
+
 CREATE TABLE IF NOT EXISTS app_secrets (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -367,7 +398,7 @@ const TABLES = ['users', 'plans', 'user_plans', 'puzzles', 'game_sessions', 'gam
   'transactions', 'deposits', 'withdrawals', 'referrals', 'referral_bonuses', 'notifications',
   'support_tickets', 'support_messages', 'announcements', 'admin_users', 'audit_logs', 'activity_log',
   'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'deposit_proofs', 'app_secrets',
-  'events', 'event_results', 'event_winners'];
+  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners'];
 
 async function ensureSchema(execFn) {
   await execFn(DDL);

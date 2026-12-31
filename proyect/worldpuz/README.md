@@ -84,7 +84,10 @@ worldpuz/
 - **Eventos.** Sus partidas van en `event_results`, aparte de las diarias. El servidor los empieza y los cierra a su hora
   (`lib/events.js`), y cada premio se paga una sola vez aunque se reinicie a medias.
 - **Retiros.** El importe se reserva al solicitarlo y vuelve al saldo si se rechaza.
-- **Tiempo real.** WebSocket en `/ws`, con consulta periódica de respaldo.
+- **Rankings.** Cada semana es una fila de `ranking_rounds` y se calcula por fechas, sin contadores que poner a cero (`lib/ranking.js`).
+- **Tiempo real.** WebSocket en `/ws`, con consulta periódica de respaldo. El servidor solo dice qué cambió
+  (`lib/live.js` para la web, `lib/admin-events.js` para el panel) y cada pantalla vuelve a pedir sus datos
+  (`useChanges` en `client/src/live.js`, `useLive` en `client/src/admin/live.js`).
 
 ## Pruebas
 
@@ -92,7 +95,7 @@ worldpuz/
 npm run smoke -- http://localhost:4000
 ```
 
-Recorre 146 comprobaciones contra un servidor en marcha. **Usa una base de datos de pruebas**: crea
+Recorre 169 comprobaciones contra un servidor en marcha. **Usa una base de datos de pruebas**: crea
 usuarios y cambia ajustes. Necesita la contraseña de administrador en `ADMIN_PASSWORD` si no es la de ejemplo.
 
 ## Ilustraciones

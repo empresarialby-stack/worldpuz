@@ -40,7 +40,7 @@ function readAccess(body, me) {
   const permissions = ALL.filter(p => Array.isArray(body.permissions) && body.permissions.includes(p));
   if (!permissions.length) throw badRequest('Marca al menos un permiso');
   if (!permissions.every(p => me.permissions.includes(p))) throw Object.assign(badRequest('Solo puedes dar permisos que tú tienes', 'FORBIDDEN'), { status: 403 });
-  if (permissions.includes('balances') && !permissions.includes('users')) throw badRequest('Para ajustar saldos también hace falta el permiso de usuarios');
+  if (['balances', 'accounts'].some(p => permissions.includes(p)) && !permissions.includes('users')) throw badRequest('Para ajustar saldos, cambiar contraseñas o eliminar usuarios también hace falta el permiso de usuarios');
   return { role, permissions };
 }
 

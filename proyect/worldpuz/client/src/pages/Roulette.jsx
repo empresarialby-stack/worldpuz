@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, post } from '../api';
+import { useChanges } from '../live';
 import { useApp } from '../context/AppContext';
 import AdClaim, { PendingList, usePending } from '../components/AdClaim';
 import { Button, Coins, Empty, Loader, PageHead } from '../components/UI';
@@ -21,8 +22,9 @@ export default function Roulette() {
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  const load = useCallback(() => { setError(null); get('/rewards/roulette').then(setData).catch(e => setError(e.message)); }, []);
-  useEffect(load, [load]);
+  const load = useCallback((quiet) => { setError(null); get('/rewards/roulette').then(setData).catch(e => { if (quiet !== true) setError(e.message); }); }, []);
+  useEffect(() => load(), [load]);
+  useChanges(['me', 'day', 'roulette', 'settings'], () => { if (!spinning) load(true); }); // girando, los premios no se mueven
 
   const spin = async () => {
     setSpinning(true);
@@ -40,7 +42,7 @@ export default function Roulette() {
       if (!alive.current) return;
       setWon({ kind: 'spin', refId: out.spinId, coins: out.coins, label: out.label, needsAd: out.needsAd });
       setData(d => ({ ...d, spinsLeft: out.spinsLeft, dailyLeft: out.dailyLeft, bonusSpins: out.bonusSpins }));
-      if (i < 0) load(); // cambiaron los premios mientras tanto
+      load(true); // por si algo cambió mientras giraba
     } catch (e) {
       toast(e.message, 'err');
       load();

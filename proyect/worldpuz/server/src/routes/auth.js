@@ -10,6 +10,7 @@ const { getUserFull, getWallet } = require('../lib/users');
 const { onRegister } = require('../lib/referrals');
 const { logActivity, notify } = require('../lib/activity');
 const { accrueUser } = require('../lib/profit');
+const { touch } = require('../lib/live');
 const { tellAdmins } = require('../lib/admin-events');
 
 const router = express.Router();
@@ -18,13 +19,15 @@ const router = express.Router();
 async function tellRegister(user, referrer) {
   tellAdmins('users');
   if (!referrer) return;
+  touch(referrer.id);
   const bonus = await db.get("SELECT 1 AS x FROM referral_bonuses WHERE referee_id = ? AND status = 'pending'", [user.id]);
   if (bonus) tellAdmins('referrals', 'Bono de referido pendiente', `${user.username} entró con una invitación`);
   else tellAdmins('referrals');
 }
 
-function signUser(user) {
-  return jwt.sign({ sub: user.id, role: 'user' }, cfg.jwtSecret, { expiresIn: cfg.jwtExpires });
+async function signUser(user) {
+  const { token_version: v } = await db.get('SELECT token_version FROM users WHERE id = ?', [user.id]);
+  return jwt.sign({ sub: user.id, role: 'user', v }, cfg.jwtSecret, { expiresIn: cfg.jwtExpires });
 }
 
 router.post('/register', rateLimit(), async (req, res) => {
@@ -63,7 +66,7 @@ router.post('/register', rateLimit(), async (req, res) => {
   const user = await getUserFull(userId);
   await logActivity('register', { id: user.id, username: user.username }, 'se unió a Worldpuz');
   await tellRegister(user, referrer);
-  res.json({ token: signUser(user), user });
+  res.json({ token: await signUser(user), user });
 });
 
 // Verificación del ID token de Google (Google Identity Services).
@@ -100,7 +103,7 @@ router.post('/google', rateLimit(), async (req, res) => {
     await db.run('UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL', [info.sub, user.id]);
     await accrueUser(user.id);
     const full = await getUserFull(user.id);
-    return res.json({ token: signUser(full), user: full, created: false });
+    return res.json({ token: await signUser(full), user: full, created: false });
   }
 
   // Cuenta nueva vinculada a Google: nombre derivado del correo (único).
@@ -131,7 +134,7 @@ router.post('/google', rateLimit(), async (req, res) => {
   const full = await getUserFull(userId);
   await logActivity('register', { id: full.id, username: full.username }, 'se unió a Worldpuz con Google');
   await tellRegister(full, referrer);
-  res.json({ token: signUser(full), user: full, created: true });
+  res.json({ token: await signUser(full), user: full, created: true });
 });
 
 router.post('/login', rateLimit(), async (req, res) => {
@@ -145,7 +148,7 @@ router.post('/login', rateLimit(), async (req, res) => {
   if (user.status === 'suspended') throw badRequest('Tu cuenta está suspendida. Contacta con soporte.', 'SUSPENDED');
   await accrueUser(user.id); // devengo diferido de ganancias diarias al entrar
   const full = await getUserFull(user.id);
-  res.json({ token: signUser(full), user: full });
+  res.json({ token: await signUser(full), user: full });
 });
 
 router.get('/me', auth, async (req, res) => {

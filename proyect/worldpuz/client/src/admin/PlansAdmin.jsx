@@ -17,7 +17,7 @@ export default function PlansAdmin() {
 
   const load = () => adminApi('/plans').then(setPlans).catch(e => { toast(e.message, 'err'); setPlans(d => d || []); });
   useEffect(() => { load(); }, []);
-  useLive(['plans'], () => adminApi('/plans').then(setPlans).catch(() => {}));
+  useLive(['plans', 'roulette', 'settings'], () => adminApi('/plans').then(setPlans).catch(() => {}));
 
   const save = async () => {
     setBusy(true);

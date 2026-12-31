@@ -4,8 +4,8 @@ const cfg = require('./config');
 const ws = require('./ws');
 const { accrueAll } = require('./lib/profit');
 const events = require('./lib/events');
-const { computeRanking } = require('./lib/ranking');
-const { broadcast } = require('./ws');
+const ranking = require('./lib/ranking');
+const { dayTick } = require('./lib/live');
 const db = require('./db');
 
 // Un fallo suelto se registra; no debe tumbar el servidor para todos.
@@ -33,10 +33,13 @@ db.whenReady().then(async () => {
   eventsTick();
   setInterval(eventsTick, 5000).unref();
 
-  // Ranking en tiempo real (cada 30 s).
-  setInterval(() => {
-    computeRanking(10).then((r) => broadcast('ranking', r)).catch((e) => console.error(e));
-  }, 30000).unref();
+  // Rankings: la primera ronda empieza aquí, y cada semana se cierran, se pagan y empiezan de cero.
+  const rankingTick = () => ranking.tick().catch((e) => console.error('[worldpuz] ranking', e));
+  await rankingTick();
+  setInterval(rankingTick, 5000).unref();
+
+  // Cambio de día de juego.
+  setInterval(() => { dayTick().catch((e) => console.error('[worldpuz] día', e)); }, 5000).unref();
 
   server.listen(cfg.port, () => {
     console.log(`[worldpuz] API y aplicación escuchando en http://localhost:${cfg.port}`);

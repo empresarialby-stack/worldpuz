@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { adminApi, setAdminToken } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Field, Empty, Modal, Loader } from '../components/UI';
 import Icon from '../components/Icons';
 import { dateTime } from '../format';
@@ -56,15 +57,24 @@ export default function Settings() {
   const [annModal, setAnnModal] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Lo que hay guardado. Lo que llega nuevo se ve al momento, salvo en los campos que se están
+  // cambiando aquí, y al guardar solo se envían esos.
+  const saved = useRef({});
+  const showCfg = (fresh) => {
+    const before = saved.current;
+    saved.current = fresh;
+    setCfg(c => Object.fromEntries(Object.keys(fresh).map(k => [k, c && k in c && c[k] !== before[k] ? c[k] : fresh[k]])));
+  };
   const load = () => {
     if (!can('settings')) setCfg({});
-    else adminApi('/settings').then(setCfg).catch(() => setCfg({}));
+    else adminApi('/settings').then(showCfg).catch(() => setCfg(c => c || {}));
     if (!can('community')) setAnns([]);
-    else adminApi('/settings/announcements').then(setAnns).catch(() => setAnns([]));
+    else adminApi('/settings/announcements').then(setAnns).catch(() => setAnns(a => a || []));
     if (!can('audit')) setAudit([]);
-    else adminApi('/audit-logs?limit=80').then(setAudit).catch(() => setAudit([]));
+    else adminApi('/audit-logs?limit=80').then(setAudit).catch(() => setAudit(a => a || []));
   };
   useEffect(() => { load(); }, []);
+  useLive(null, load); // la auditoría cambia con cualquier cosa
 
   const set = (k) => (e) => setCfg(c => ({ ...c, [k]: e.target.value }));
   const setNetworkItem = (listKey, idx, field, value) => {
@@ -116,7 +126,10 @@ export default function Settings() {
   const save = async () => {
     setBusy(true);
     try {
-      await adminApi('/settings', { method: 'PUT', body: { ...cfg, deposit_networks: undefined, deposits_enabled: undefined, min_deposit_usdt: undefined } });
+      const edited = Object.fromEntries(Object.entries(cfg).filter(([k, v]) => v !== saved.current[k]));
+      const fresh = await adminApi('/settings', { method: 'PUT', body: edited });
+      saved.current = fresh;
+      setCfg(fresh);
       toast('Ajustes guardados y registrados en auditoría');
       load();
     } catch (e) { toast(e.message, 'err'); }

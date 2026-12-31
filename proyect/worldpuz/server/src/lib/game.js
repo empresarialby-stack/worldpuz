@@ -5,8 +5,7 @@ const { credit, lockUser } = require('./ledger');
 const { activePlan } = require('./plans');
 const { logActivity, notify } = require('./activity');
 const { onPuzzleReward, onPuzzleDay } = require('./referrals');
-const { computeRanking } = require('./ranking');
-const { broadcast } = require('../ws');
+const { publishRankings } = require('./ranking');
 
 // Núcleo del juego:
 //  · Tablero 3×3: 6 piezas ya colocadas y 3 en la bandeja.
@@ -155,6 +154,7 @@ async function finishSession(userId, body) {
   if (out.timedOut) return { timedOut: true };
 
   const { user, puzzle, state, totalU, needsAd } = out;
+  await publishRankings();
   if (state.plan) await logActivity('puzzle', user, `completó el puzzle de ${puzzle.name}`, totalU);
   if (!needsAd) await afterPayout(userId, 'Puzzle completado', `+${u2n(totalU).toFixed(2)} CPZ por ${puzzle.name}`);
 
@@ -175,7 +175,6 @@ async function payPuzzle(userId, resultId, puzzleName, totalU) {
 
 async function afterPayout(userId, title, body) {
   await notify(userId, title, body, 'prize');
-  broadcast('ranking', await computeRanking(10));
 }
 
 module.exports = { openSession, checkSession, dailyState, today, startSession, finishSession, payPuzzle, afterPayout };

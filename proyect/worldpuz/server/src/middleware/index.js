@@ -4,6 +4,12 @@ const db = require('../db');
 const { badRequest } = require('../lib/util');
 const { permissionsOf } = require('../lib/team');
 
+// Usuario de una sesión, o null si se eliminó o se cambió su contraseña después.
+async function sessionUser(payload) {
+  const user = await db.get("SELECT id, status, token_version FROM users WHERE id = ? AND status <> 'deleted'", [payload.sub]);
+  return user && (payload.v || 0) === user.token_version ? user : null;
+}
+
 // Autenticación de usuarios (JWT). Además comprueba el estado de la cuenta.
 async function auth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -12,8 +18,8 @@ async function auth(req, res, next) {
   try {
     const payload = jwt.verify(token, cfg.jwtSecret);
     if (payload.role === 'admin') return res.status(401).json({ error: 'Token inválido' });
-    const user = await db.get('SELECT id, status FROM users WHERE id = ?', [payload.sub]);
-    if (!user) return res.status(401).json({ error: 'Cuenta no encontrada' });
+    const user = await sessionUser(payload);
+    if (!user) return res.status(401).json({ error: 'Tu sesión se cerró. Vuelve a entrar' });
     if (user.status === 'suspended') return res.status(403).json({ error: 'Tu cuenta está suspendida. Contacta con soporte.', code: 'SUSPENDED' });
     req.userId = user.id;
     next();
@@ -89,4 +95,4 @@ function requireFields(body, fields) {
   }
 }
 
-module.exports = { auth, adminAuth, adminFromToken, allow, teamManager, rateLimit, requireFields };
+module.exports = { auth, sessionUser, adminAuth, adminFromToken, allow, teamManager, rateLimit, requireFields };

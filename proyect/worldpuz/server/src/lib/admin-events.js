@@ -10,16 +10,23 @@ const TOPICS = {
   plans: { refresh: ['plans', 'users', 'finance', 'referrals', 'stats'], alert: ['users', 'finance'] },
   tickets: { refresh: ['tickets', 'stats'], alert: ['tickets'] },
   events: { refresh: ['events'], alert: ['events'] },
+  rankings: { refresh: ['events'], alert: ['events'] },
+  play: { refresh: ['stats', 'library', 'roulette', 'referrals', 'users', 'finance'], alert: [] },
+  settings: { refresh: ['settings', 'finance', 'plans', 'events', 'referrals'], alert: [] },
+  community: { refresh: ['community'], alert: [] },
+  roulette: { refresh: ['roulette', 'plans', 'stats'], alert: [] },
+  library: { refresh: ['library', 'stats'], alert: [] },
+  team: { everyone: true, refresh: [], alert: [] }, // cada uno vuelve a leer sus permisos
   users: { refresh: ['users', 'stats'], alert: [] }
 };
 
 // Sin título solo se actualizan las pantallas. Un fallo aquí no afecta a la petición.
 function tellAdmins(topic, title = null, body = '') {
-  const { refresh, alert } = TOPICS[topic];
+  const { refresh, alert, everyone } = TOPICS[topic];
   const has = (admin, list) => list.some(p => admin.permissions.includes(p));
   sendToAdmins('admin', (admin) => {
     if (title && has(admin, alert)) return { topic, title, body };
-    return has(admin, [...refresh, ...alert]) ? { topic } : null;
+    return everyone || has(admin, [...refresh, ...alert]) ? { topic } : null;
   }).catch((e) => console.error('[worldpuz] aviso al panel', e.message));
 }
 

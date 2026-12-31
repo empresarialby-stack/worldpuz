@@ -14,13 +14,17 @@ export default function Users() {
   const [detail, setDetail] = useState(null);
   const [adjust, setAdjust] = useState(null); // {user, amount, reason}
 
+  const [reset, setReset] = useState(null);   // {id, username, password}
+  const [remove, setRemove] = useState(null); // {id, username, coins, available, confirm}
+  const [busy, setBusy] = useState(false);
+
   const searched = useRef('');
   const load = () => {
     searched.current = q;
     adminApi(`/users${q ? `?q=${encodeURIComponent(q)}` : ''}`).then(setList).catch(e => { setList([]); toast(e.message, 'err'); });
   };
   useEffect(() => { load(); }, []);
-  useLive(['users', 'plans', 'deposits', 'withdrawals', 'swaps'], () => {
+  useLive(['users', 'play', 'referrals', 'plans', 'deposits', 'withdrawals', 'swaps'], () => {
     const s = searched.current; // la última búsqueda hecha, no lo que se está escribiendo
     adminApi(`/users${s ? `?q=${encodeURIComponent(s)}` : ''}`).then(setList).catch(() => {});
     if (detail) adminApi(`/users/${detail.id}`).then(d => setDetail(c => (c?.id === d.id ? d : c))).catch(() => {});
@@ -37,6 +41,17 @@ export default function Users() {
       setDetail(null);
       load();
     } catch (e) { toast(e.message, 'err'); }
+  };
+
+  const run = async (path, opts, message) => {
+    setBusy(true);
+    try {
+      await adminApi(path, opts);
+      toast(message);
+      setReset(null); setRemove(null); setDetail(null);
+      load();
+    } catch (e) { toast(e.message, 'err'); }
+    setBusy(false);
   };
 
   const doAdjust = async () => {
@@ -56,7 +71,7 @@ export default function Users() {
     <>
       <div className="page-head">
         <h2>Usuarios</h2>
-        <p>Consulta, suspende, reactiva y ajusta cuentas. Busca por nombre, correo o ID.</p>
+        <p>Pulsa Ver para suspender una cuenta, ajustar su saldo, cambiar su contraseña o eliminarla. Busca por nombre, correo o ID.</p>
       </div>
       <div className="filters">
         <input className="input" placeholder="Buscar usuario, correo o ID…" value={q}
@@ -142,8 +157,31 @@ export default function Users() {
               {can('balances') && <Button variant="orange" onClick={() => setAdjust({ id: detail.id, username: detail.username, currency: 'CPZ', amount: '', reason: '' })}>
                 <Icon name="edit" size={14} /> Ajustar saldo
               </Button>}
+              {can('accounts') && <Button variant="soft" onClick={() => setReset({ id: detail.id, username: detail.username, password: '' })}><Icon name="lock" size={14} /> Contraseña nueva</Button>}
+              {can('accounts') && <Button variant="danger" onClick={() => setRemove({ id: detail.id, username: detail.username, coins: detail.coins, available: detail.available, confirm: '' })}><Icon name="trash" size={14} /> Eliminar</Button>}
             </div>
           </>
+        )}
+      </Modal>
+
+      <Modal open={!!reset} onClose={() => setReset(null)} title={`Contraseña nueva para ${reset?.username || ''}`}>
+        {reset && (
+          <form onSubmit={e => { e.preventDefault(); run(`/users/${reset.id}/password`, { method: 'POST', body: { password: reset.password } }, `Contraseña de ${reset.username} cambiada`); }}>
+            <p className="muted">Se cerrarán las sesiones que tenga abiertas y recibirá un aviso. Pásale la contraseña en privado.</p>
+            <Field label="Contraseña nueva" hint="Mínimo 8 caracteres"><input className="input" type="text" minLength={8} autoComplete="off" autoCapitalize="off" spellCheck={false} required value={reset.password} onChange={e => setReset(r => ({ ...r, password: e.target.value }))} /></Field>
+            <Button className="btn-block" disabled={busy}>{busy ? 'Guardando…' : 'Cambiar contraseña'}</Button>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={!!remove} onClose={() => setRemove(null)} title={`Eliminar a ${remove?.username || ''}`}>
+        {remove && (
+          <form onSubmit={e => { e.preventDefault(); run(`/users/${remove.id}`, { method: 'DELETE', body: { confirm: remove.confirm } }, `${remove.username} eliminado`); }}>
+            <p>No se puede deshacer. Pierde el acceso, su plan y su saldo de {cpz(remove.coins)} CPZ y {usdt(remove.available)} USDT.</p>
+            <p className="muted">Se borran su nombre, correo, tickets y avisos. Sus depósitos y retiros ya resueltos siguen en Finanzas sin su nombre, para que las cuentas cuadren. Si solo quieres que no entre, suspéndelo.</p>
+            <Field label={`Escribe ${remove.username} para confirmar`}><input className="input" autoComplete="off" autoCapitalize="off" spellCheck={false} required value={remove.confirm} onChange={e => setRemove(r => ({ ...r, confirm: e.target.value }))} /></Field>
+            <Button className="btn-block" variant="danger" disabled={busy || remove.confirm.trim().toLowerCase() !== remove.username.toLowerCase()}>{busy ? 'Eliminando…' : 'Eliminar usuario'}</Button>
+          </form>
         )}
       </Modal>
 

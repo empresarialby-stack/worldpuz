@@ -62,7 +62,7 @@ async function ensureJwtSecret() {
 const RESET_BACKUP = 'respaldo_lanzamiento';
 const RESET_TABLES = [
   'users', 'user_plans', 'wallets', 'transactions', 'deposits', 'deposit_proofs', 'withdrawals', 'swaps',
-  'game_sessions', 'game_results', 'event_results', 'event_winners', 'roulette_spins', 'ad_views', 'referrals', 'referral_bonuses',
+  'game_sessions', 'game_results', 'event_results', 'event_winners', 'ranking_winners', 'roulette_spins', 'ad_views', 'referrals', 'referral_bonuses',
   'notifications', 'support_tickets', 'support_messages', 'activity_log', 'audit_logs'
 ];
 
@@ -115,13 +115,14 @@ async function adjustPlans() {
     [`${plans.length} planes ajustados al ${PLAN_RETURN_PCT} %. Compras activas que conservan sus condiciones: ${c}`]);
 }
 
-// Robert pidió que los eventos los lleven los administradores: las cuentas de administrador
-// que ya existían reciben el permiso una vez. Después manda Equipo.
-async function grantEvents() {
-  const first = await db.run("INSERT INTO settings (key, value) VALUES ('events_permission_v1', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+// Un permiso nuevo se da una sola vez a los administradores que ya existían y pasan el
+// filtro. A los moderadores no. Después manda Equipo.
+async function grantOnce(key, permission, filter = () => true) {
+  const first = await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', [key, new Date().toISOString()]);
   if (!first.changes) return;
   for (const a of await db.all("SELECT * FROM admin_users WHERE role = 'admin'")) {
-    await db.run('UPDATE admin_users SET permissions = ? WHERE id = ?', [JSON.stringify([...new Set([...permissionsOf(a), 'events'])]), a.id]);
+    const has = permissionsOf(a);
+    if (filter(has)) await db.run('UPDATE admin_users SET permissions = ? WHERE id = ?', [JSON.stringify([...new Set([...has, permission])]), a.id]);
   }
 }
 
@@ -133,7 +134,8 @@ async function migrate() {
   await resetForLaunch();
   await clearExampleAddresses();
   await ensureOwner();
-  await grantEvents();
+  await grantOnce('events_permission_v1', 'events');
+  await grantOnce('accounts_permission_v1', 'accounts', (has) => has.includes('users'));
 }
 
 module.exports = { migrate, adjustPlans };
