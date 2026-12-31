@@ -9,7 +9,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Home from './pages/Home';
 import Plans from './pages/Plans';
-import { LegalLinks, Privacy, Terms } from './pages/Legal';
+import { Privacy, Terms } from './pages/Legal';
 import Play from './pages/Play';
 import Game from './pages/Game';
 import Duel from './pages/Duel';
@@ -39,7 +39,7 @@ function Layout() {
   return (
     <>
       <TopBar />
-      <main className="app-shell"><Outlet /><footer><LegalLinks /></footer></main>
+      <main className="app-shell"><Outlet /></main>
       <BottomNav />
     </>
   );

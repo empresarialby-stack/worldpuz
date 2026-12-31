@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Button, Field, Loader } from '../components/UI';
 import { LogoMark } from '../components/Icons';
-import { LegalAccept } from './Legal';
 import GoogleButton from '../components/GoogleButton';
 import CodeForm, { usePendingCode } from '../components/CodeForm';
 
@@ -101,7 +100,6 @@ export default function Register() {
         <div className="auth-alt">
           ¿Ya tienes cuenta? <Link to={`/login${refParam ? `?ref=${encodeURIComponent(refParam)}` : ''}`}>Inicia sesión</Link>
         </div>
-        <LegalAccept />
         <small className="session-note">Tu sesión se mantiene abierta en este dispositivo.</small>
       </div>
     </div>

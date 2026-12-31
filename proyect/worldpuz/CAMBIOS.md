@@ -7,7 +7,7 @@
 
 ## Privacidad y términos (31 de diciembre)
 
-- Páginas nuevas de **Privacidad** y **Términos de uso**, enlazadas al pie de la web, al entrar y al crear la cuenta.
+- Páginas nuevas de **Privacidad** y **Términos de uso**, enlazadas solo en **Perfil, Mi cuenta**. Las direcciones `/privacy` y `/terms` se abren sin iniciar sesión.
 - El nombre y el correo del responsable se escriben en **Ajustes, Retiros, soporte y responsable**. No van en el código, que es público.
 - Son textos de partida que describen lo que hace la web. Conviene que los revise un abogado.
 
