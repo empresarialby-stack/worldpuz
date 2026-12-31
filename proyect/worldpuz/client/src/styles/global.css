@@ -239,6 +239,8 @@ textarea.input { min-height: 96px; resize: vertical; }
 .pool > span { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; min-height: 28px; }
 .event-main .pool > span { justify-content: flex-start; }
 .pool-drop { padding: 1px 9px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 800; font-variant-numeric: tabular-nums; animation: drop .25s ease-out; }
+.battle-time { margin-bottom: 14px; padding: 14px; border: 1px solid var(--accent); border-radius: var(--radius); }
+.battle-time .actions-row { margin-top: 10px; }
 .event-empty { align-self: center; text-align: center; }
 
 /* Rankings */

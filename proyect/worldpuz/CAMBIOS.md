@@ -45,6 +45,10 @@
 - Los 3 primeros de cada ranking semanal salen en círculos flotantes con corona de oro, plata y cobre.
 - En el perfil se pone, cambia o quita la foto. Se guarda en la base de datos, así que no se pierde al publicar. El panel puede quitar una foto inapropiada.
 
+## Duración de cada batalla, más clara (31 de diciembre)
+
+- En **Administración, Eventos** hay un botón **Crear batallas 1 vs 1**. Lo primero que se elige es cuánto dura cada batalla (1, 2, 3 o 5 minutos con un toque, u otra cantidad), separado de lo que dura todo el evento. La duración de las batallas ya existía, pero solo salía después de cambiar el tipo de evento.
+
 ## Poner un plan a cualquier usuario (31 de diciembre)
 
 - En **Administración, Usuarios** todos los usuarios tienen un botón debajo de su nombre, visible en el móvil sin desplazar la tabla: **Ajustar plan** si ya tienen uno y **Poner plan** si no.
