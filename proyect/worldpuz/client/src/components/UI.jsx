@@ -4,10 +4,12 @@ import Icon, { CoinMark } from './Icons';
 import { cpz } from '../format';
 import { assetUrl } from '../asset';
 
-export function Avatar({ name = '?', size = 36 }) {
+// Foto de perfil o, si no hay, las iniciales.
+export function Avatar({ name = '?', photo = null, size = 36 }) {
+  const [failed, setFailed] = useState(null);
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: size * .36 }} aria-hidden="true">
-      {String(name).slice(0, 2).toUpperCase()}
+      {photo && failed !== photo ? <img src={assetUrl(photo)} alt="" width={size} height={size} onError={() => setFailed(photo)} /> : String(name).slice(0, 2).toUpperCase()}
     </span>
   );
 }

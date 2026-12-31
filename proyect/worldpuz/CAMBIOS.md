@@ -5,6 +5,25 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Planes de usuarios, batallas 1 vs 1, podio y foto de perfil (31 de diciembre)
+
+### Ajustar o quitar el plan de un usuario
+- En **Usuarios, Ver, Ajustar o quitar plan** se cambia el plan, los puzzles al día, los CPZ y la fecha de fin, o se quita el plan.
+- Nunca es de golpe: se elige con cuántos días se avisa (de 1 a 60, 3 si no se cambia) y el motivo. El usuario recibe el aviso en el momento, lo ve en Planes y en su perfil, y recibe otro el día antes. Hasta entonces su plan sigue igual, y el cambio se puede cancelar.
+- Al quitar un plan se puede devolver USDT. El panel propone la parte del precio de los días que perdería.
+- Hace falta el permiso de planes, y el de saldos para devolver dinero.
+
+### Eventos de batallas 1 vs 1
+- Se crean en **Eventos**, con la duración del evento, la de cada batalla y el premio de los 3 primeros puestos.
+- El servidor empareja a dos personas que estén buscando rival con la página abierta, y prefiere rivales con los que se han enfrentado menos. Si en 30 segundos no hay nadie, sale «No se encontró ningún jugador».
+- Los dos reciben los mismos puzzles y ven el marcador en vivo. Gana la batalla quien resuelve más; con los mismos, quien llegó antes; si nadie resuelve ninguno, no gana nadie.
+- El evento lo ganan los 3 que más batallas ganan. En un empate, quien más puzzles resolvió en sus batallas. Sin ganar ninguna batalla no hay premio.
+- Al terminar el evento, las batallas a medias no cuentan.
+
+### Podio y foto de perfil
+- Los 3 primeros de cada ranking semanal salen en círculos flotantes con corona de oro, plata y cobre.
+- En el perfil se pone, cambia o quita la foto. Se guarda en la base de datos, así que no se pierde al publicar. El panel puede quitar una foto inapropiada.
+
 ## El servidor ya no se cierra con status 1 (31 de diciembre)
 
 - Cuando la base de datos cortaba una conexión en reposo, la API se cerraba entera. Ahora descarta esa conexión y abre otra.

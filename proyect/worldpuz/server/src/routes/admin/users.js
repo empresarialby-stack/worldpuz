@@ -2,10 +2,12 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../../db');
 const { allow } = require('../../middleware');
-const { n2u, u2n, badRequest } = require('../../lib/util');
+const { n2u, u2n, photoUrl, badRequest } = require('../../lib/util');
 const { credit, debit } = require('../../lib/ledger');
 const { notify, audit } = require('../../lib/activity');
-const { deleteUser } = require('../../lib/users');
+const { changeView } = require('../../lib/plans');
+const { accrueUser, describe, date } = require('../../lib/profit');
+const { deleteUser, setPhoto } = require('../../lib/users');
 const { touch } = require('../../lib/live');
 const { disconnectUser } = require('../../ws');
 const { publish } = require('../../lib/events');
@@ -26,6 +28,7 @@ async function userRow(u) {
     email: u.email,
     refCode: u.ref_code,
     status: u.status,
+    photo: photoUrl(u.id, u.photo_version),
     createdAt: u.created_at,
     registerIp: u.register_ip,
     googleLinked: !!u.google_sub,
@@ -71,6 +74,11 @@ router.get('/:id', async (req, res) => {
   base.transactions = (await db.all('SELECT type, currency, amount_usdt, balance_after_usdt, description, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 50', [u.id]))
     .map(t => ({ type: t.type, currency: t.currency, amount: u2n(Number(t.amount_usdt)), balanceAfter: u2n(Number(t.balance_after_usdt)), description: t.description, createdAt: t.created_at }));
   base.plans = await db.all(`SELECT p.name, p.level, up.status, up.started_at, up.expires_at FROM user_plans up JOIN plans p ON p.id = up.plan_id WHERE up.user_id = ? ORDER BY up.id DESC`, [u.id]);
+  const active = await db.get(`SELECT up.*, p.name, p.price_usdt FROM user_plans up JOIN plans p ON p.id = up.plan_id WHERE up.user_id = ? AND up.status = 'active'`, [u.id]);
+  base.currentPlan = active ? {
+    planId: active.plan_id, name: active.name, price: u2n(active.price_usdt), startedAt: active.started_at, expiresAt: active.expires_at,
+    puzzlesPerDay: active.puzzles_per_day, rewardCoins: u2n(active.reward_coins), dailyCoins: u2n(active.daily_coins), change: changeView(active)
+  } : null;
   const refs = await db.get('SELECT COUNT(*) AS c FROM referrals WHERE referrer_id = ?', [u.id]);
   const pzs = await db.get('SELECT COUNT(*) AS c FROM game_results WHERE user_id = ?', [u.id]);
   base.referrals = Number(refs.c);
@@ -109,6 +117,68 @@ router.post('/:id/adjust', allow('balances'), async (req, res) => {
   await notify(u.id, 'Saldo ajustado', `${amount > 0 ? '+' : ''}${amount.toFixed(2)} ${currency}: ${reason}`, 'account');
   await audit(req.adminId, req.adminName, 'adjust_balance', 'user', u.id, { amount, currency, reason });
   res.json({ ok: true, balanceAfter: u2n(balanceAfter) });
+});
+
+// Quitar o ajustar el plan de un usuario. Nunca de golpe: se le avisa y se aplica pasados los días.
+const MAX_NOTICE = 60;
+router.post('/:id/plan', allow('plans'), async (req, res) => {
+  const u = req.target;
+  const b = req.body || {};
+  const days = Number(b.noticeDays);
+  const reason = String(b.reason || '').trim().slice(0, 200);
+  if (!['remove', 'adjust'].includes(b.action)) throw badRequest('Elige si quitas o ajustas el plan');
+  if (!Number.isInteger(days) || days < 1 || days > MAX_NOTICE) throw badRequest(`Avisa con entre 1 y ${MAX_NOTICE} días`, 'NOTICE');
+  if (!reason) throw badRequest('Escribe el motivo: el usuario lo verá en el aviso');
+  const at = new Date(Date.now() + days * 86400000).toISOString();
+  const refundU = b.action === 'remove' ? n2u(b.refund) : 0;
+  if (!(refundU >= 0) || refundU > n2u(1e6)) throw badRequest('Devolución inválida');
+  if (refundU > 0 && !req.admin.permissions.includes('balances')) throw badRequest('Tu cuenta no tiene permiso para devolver saldo', 'FORBIDDEN');
+  await accrueUser(u.id);
+  const { up, change } = await db.tx(async () => {
+    const up = await db.get(`SELECT up.*, p.name FROM user_plans up JOIN plans p ON p.id = up.plan_id
+      WHERE up.user_id = ? AND up.status = 'active' FOR UPDATE OF up`, [u.id]);
+    if (!up) throw badRequest('Este usuario no tiene un plan activo', 'NO_PLAN');
+    if (up.expires_at <= at) throw badRequest(`Su plan ya termina antes, el ${date(up.expires_at)}`, 'ENDS_BEFORE');
+    let change = { action: 'remove', refundU, reason };
+    if (b.action === 'adjust') {
+      const plan = await db.get('SELECT id, name FROM plans WHERE id = ? AND (archived = 0 OR id = ?)', [Number(b.planId) || 0, up.plan_id]);
+      if (!plan) throw badRequest('Ese plan no existe');
+      const puzzlesPerDay = Number(b.puzzlesPerDay), reward = Number(b.rewardCoins), daily = Number(b.dailyCoins), expires = Date.parse(b.expiresAt);
+      if (!Number.isInteger(puzzlesPerDay) || puzzlesPerDay < 0 || puzzlesPerDay > 1000) throw badRequest('Puzzles diarios inválidos');
+      if (![reward, daily].every(n => Number.isFinite(n) && n >= 0 && n <= 1e6)) throw badRequest('Escribe los CPZ por puzzle y al día');
+      if (!(expires > Date.parse(at)) || expires > Date.now() + 5 * 365 * 86400000) throw badRequest('El plan debe terminar después de aplicar el cambio', 'BAD_END');
+      change = { action: 'adjust', planId: plan.id, planName: plan.name, puzzlesPerDay, rewardU: n2u(reward), dailyU: n2u(daily), expiresAt: new Date(expires).toISOString(), refundU: 0, reason };
+    }
+    await db.run('UPDATE user_plans SET change = ?, change_at = ?, change_warned = ? WHERE id = ?', [JSON.stringify(change), at, days === 1 ? 1 : 0, up.id]);
+    return { up, change };
+  });
+  if (change.action === 'remove') await notify(u.id, `Tu plan se retira el ${date(at)}`, `${up.name} sigue igual hasta ese día.${refundU > 0 ? ` Recibirás ${u2n(refundU).toFixed(2)} USDT de devolución.` : ''} Motivo: ${reason}`, 'payment');
+  else await notify(u.id, `Tu plan cambia el ${date(at)}`, `Desde ese día tendrás ${change.planName}: ${describe(change)}. Motivo: ${reason}`, 'payment');
+  touch(u.id);
+  await audit(req.adminId, req.adminName, change.action === 'remove' ? 'schedule_plan_removal' : 'schedule_plan_change', 'user', u.id, { plan: up.name, at, ...change });
+  res.json({ ok: true, at });
+});
+
+router.delete('/:id/plan', allow('plans'), async (req, res) => {
+  const u = req.target;
+  const r = await db.run("UPDATE user_plans SET change = NULL, change_at = NULL, change_warned = 0 WHERE user_id = ? AND status = 'active' AND change IS NOT NULL", [u.id]);
+  if (!r.changes) throw badRequest('No hay ningún cambio pendiente', 'NO_CHANGE');
+  await notify(u.id, 'Tu plan sigue como estaba', 'Se canceló el cambio que te habíamos avisado.', 'payment');
+  touch(u.id);
+  await audit(req.adminId, req.adminName, 'cancel_plan_change', 'user', u.id, '');
+  res.json({ ok: true });
+});
+
+// Quita una foto de perfil inapropiada.
+router.delete('/:id/photo', async (req, res) => {
+  const u = req.target;
+  if (!u.photo_version) throw badRequest('Este usuario no tiene foto');
+  await setPhoto(u.id, null);
+  await notify(u.id, 'Se quitó tu foto de perfil', 'La administración la retiró. Puedes subir otra desde tu perfil.', 'account');
+  touch(u.id);
+  await publish();
+  await audit(req.adminId, req.adminName, 'remove_photo', 'user', u.id, '');
+  res.json({ ok: true });
 });
 
 // Contraseña nueva: cierra las sesiones que el usuario tenga abiertas.

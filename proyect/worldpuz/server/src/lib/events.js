@@ -1,18 +1,20 @@
 const db = require('../db');
-const { n2u, u2n, badRequest } = require('./util');
+const { n2u, u2n, photoUrl, badRequest } = require('./util');
 const { getNumber } = require('./settings');
 const { credit, lockUser } = require('./ledger');
 const { openSession, checkSession } = require('./game');
 const { publishRankings } = require('./ranking');
+const duels = require('./duels');
 const { notify, notifyAll, logActivity } = require('./activity');
 const { tellAdmins } = require('./admin-events');
 const { broadcast } = require('../ws');
 
 // Eventos: mientras dura uno se resuelven puzzles sin límite, aparte de los diarios.
-// Hay dos tipos:
+// Hay tres tipos:
 //  · 'race': los puzzles no pagan nada; al terminar cobran los puestos del 1 al 10.
 //  · 'pool': una bolsa de puzzles para todos. Cada uno resuelto vale POOL_REWARD CPZ, que
 //    se abona al terminar: cuando se acaba la bolsa o el tiempo, lo que llegue antes.
+//  · 'duel': batallas 1 contra 1 (lib/duels.js). Cobran los tres que más ganan.
 //  · Gana quien más puzzles resuelve. En un empate, quien llegó antes a esa cantidad.
 //  · Solo hay un evento en marcha (lo garantiza un índice único).
 const PLACES = 10;
@@ -23,23 +25,28 @@ const now = () => new Date().toISOString();
 const later = (iso, minutes) => new Date(Date.parse(iso) + minutes * 60000).toISOString();
 const prizesOf = (e) => JSON.parse(e.prizes);
 const isPool = (e) => e.kind === 'pool';
+const isDuel = (e) => e.kind === 'duel';
+const placesOf = (e) => (isPool(e) ? null : isDuel(e) ? duels.PLACES : PLACES);
 const solvedIn = async (id) => Number((await db.get('SELECT COUNT(*) AS c FROM event_results WHERE event_id = ?', [id])).c);
+const battles = (n) => `${n} ${n === 1 ? 'batalla ganada' : 'batallas ganadas'}`;
 const plural = (n) => `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`;
 
 // Clasificación. El id del último resultado decide los empates.
 async function standings(eventId, limit = null) {
+  const e = await db.get('SELECT kind FROM events WHERE id = ?', [eventId]);
+  if (e && isDuel(e)) return duels.standings(eventId, limit);
   const rows = await db.all(`
-    SELECT u.id, u.username, COUNT(*) AS solved, MAX(r.id) AS last, AVG(r.duration_ms) AS avg_ms
+    SELECT u.id, u.username, u.photo_version, COUNT(*) AS solved, MAX(r.id) AS last, AVG(r.duration_ms) AS avg_ms
     FROM event_results r JOIN users u ON u.id = r.user_id
     WHERE r.event_id = ? AND u.status = 'active'
     GROUP BY u.id ORDER BY solved DESC, last LIMIT ?`, [eventId, limit]);
-  return rows.map((r, i) => ({ position: i + 1, userId: r.id, username: r.username, solved: r.solved, avgSeconds: Math.round(r.avg_ms / 100) / 10 }));
+  return rows.map((r, i) => ({ position: i + 1, userId: r.id, username: r.username, photo: photoUrl(r.id, r.photo_version), solved: r.solved, avgSeconds: Math.round(r.avg_ms / 100) / 10 }));
 }
 
 async function winnersOf(eventId) {
-  const rows = await db.all(`SELECT w.*, u.username FROM event_winners w JOIN users u ON u.id = w.user_id
+  const rows = await db.all(`SELECT w.*, u.username, u.photo_version FROM event_winners w JOIN users u ON u.id = w.user_id
     WHERE w.event_id = ? ORDER BY w.position`, [eventId]);
-  return rows.map(w => ({ position: w.position, userId: w.user_id, username: w.username, solved: w.solved, coins: u2n(w.coins), paid: !!w.paid_at }));
+  return rows.map(w => ({ position: w.position, userId: w.user_id, username: w.username, photo: photoUrl(w.user_id, w.photo_version), solved: w.solved, wins: w.wins, coins: u2n(w.coins), paid: !!w.paid_at }));
 }
 
 // Lo que ve todo el mundo: el evento en marcha, si no el próximo, si no el que acaba de terminar.
@@ -55,9 +62,9 @@ async function current() {
   return {
     id: e.id, kind: e.kind, name: e.name, description: e.description, status: e.status,
     pool: isPool(e) ? { size: e.pool_size, left: Math.max(0, e.pool_size - await solvedIn(e.id)), reward: POOL_REWARD } : null,
-    durationMinutes: e.duration_minutes, prizes: prizesOf(e).map(u2n),
+    battleSeconds: e.battle_seconds, durationMinutes: e.duration_minutes, prizes: prizesOf(e).map(u2n),
     startsInMs: Date.parse(e.starts_at) - Date.now(), endsInMs: Date.parse(e.ends_at) - Date.now(),
-    ranking: ranking.map(({ position, userId, username, solved }) => ({ position, userId, username, solved }))
+    ranking: ranking.map(({ position, userId, username, photo, solved, wins }) => ({ position, userId, username, photo, solved, wins }))
   };
 }
 
@@ -85,13 +92,13 @@ const nextPuzzle = (userId, eventId) => db.get(`SELECT p.*, c.n FROM puzzles p
 
 async function myPlace(userId, eventId) {
   const mine = (await standings(eventId)).find(r => r.userId === userId);
-  return { solved: mine?.solved || 0, position: mine?.position || null };
+  return { solved: mine?.solved || 0, wins: mine?.wins || 0, battles: mine?.battles || 0, position: mine?.position || null };
 }
 
 async function playInfo(userId) {
   const e = await activeEvent();
   if (!e) throw over();
-  const p = await nextPuzzle(userId, e.id);
+  const p = isDuel(e) ? null : await nextPuzzle(userId, e.id);
   return {
     me: await myPlace(userId, e.id),
     puzzle: p ? { id: p.id, name: p.name, image: p.image_path } : null,
@@ -101,7 +108,7 @@ async function playInfo(userId) {
 
 async function start(userId) {
   const e = await activeEvent();
-  if (!e) throw over();
+  if (!e || isDuel(e)) throw over();
   const puzzle = await nextPuzzle(userId, e.id);
   if (!puzzle) throw badRequest('La biblioteca de puzzles está vacía. Vuelve más tarde.', 'NO_PUZZLES');
   return openSession(userId, puzzle, e.id);
@@ -109,8 +116,8 @@ async function start(userId) {
 
 async function finish(userId, body) {
   const out = await db.tx(async () => {
-    const ref = await db.get('SELECT event_id FROM game_sessions WHERE id = ? AND user_id = ?', [body.sessionId, userId]);
-    if (!ref?.event_id) return { error: badRequest('Partida no encontrada', 'SESSION_NOT_FOUND') };
+    const ref = await db.get('SELECT event_id, duel_id FROM game_sessions WHERE id = ? AND user_id = ?', [body.sessionId, userId]);
+    if (!ref?.event_id || ref.duel_id) return { error: badRequest('Partida no encontrada', 'SESSION_NOT_FOUND') };
     // El evento se bloquea antes que el usuario: así no puede cerrarse con esta partida a medias.
     // En un pool, además, de uno en uno: nunca se resuelven más puzzles que los de la bolsa.
     const kind = await db.get('SELECT kind FROM events WHERE id = ?', [ref.event_id]);
@@ -159,6 +166,7 @@ async function activate(id) {
   if (!e) return null;
   const prizes = prizesOf(e).filter(p => p > 0);
   if (isPool(e)) await notifyAll(`Empezó el pool ${e.name}`, `Hay ${plural(e.pool_size)} para todos. Cada uno que resuelvas vale ${POOL_REWARD} CPZ, que recibes al terminar el evento.`, 'event');
+  else if (isDuel(e)) await notifyAll(`Empezaron las batallas ${e.name}`, `Entra en Jugar y busca rival. Gana quien más puzzles resuelva en cada batalla, y hay premio para ${prizes.length === 1 ? 'el puesto 1' : `los ${prizes.length} que más ganen`}: ${u2n(prizes[0])} CPZ para el primero.`, 'event');
   else await notifyAll(`Empezó el evento ${e.name}`, `Resuelve todos los puzzles que puedas. Hay premio para ${prizes.length === 1 ? 'el puesto 1' : `los ${prizes.length} primeros puestos`}: ${u2n(prizes[0])} CPZ para el primero.`, 'event');
   await publish();
   return e;
@@ -172,21 +180,24 @@ async function close(id, pay) {
     if (!e) return null;
     const end = now();
     await db.run('UPDATE events SET status = ?, ends_at = ? WHERE id = ?', [pay ? 'finished' : 'cancelled', e.ends_at < end ? e.ends_at : end, id]);
+    if (isDuel(e)) await duels.cancelOpen(id, end);
     if (pay) {
       const prizes = prizesOf(e);
-      for (const r of await standings(id, isPool(e) ? null : PLACES)) {
+      for (const r of await standings(id, placesOf(e))) {
+        if (isDuel(e) && !r.wins) continue; // sin ganar ninguna batalla no hay premio
         const coins = isPool(e) ? n2u(r.solved * POOL_REWARD) : prizes[r.position - 1];
-        await db.run('INSERT INTO event_winners (event_id, position, user_id, solved, coins, paid_at) VALUES (?, ?, ?, ?, ?, ?)',
-          [id, r.position, r.userId, r.solved, coins, coins > 0 ? null : end]);
+        await db.run('INSERT INTO event_winners (event_id, position, user_id, solved, wins, coins, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [id, r.position, r.userId, r.solved, r.wins ?? null, coins, coins > 0 ? null : end]);
       }
     }
     return e;
   });
   if (!e) return null;
+  if (isDuel(e)) await duels.closed(id);
   if (pay) {
     await payPending();
     const won = await winnersOf(id);
-    tellAdmins('events', 'Evento terminado', !won.length ? `${e.name}: nadie resolvió puzzles` : isPool(e) ? `${e.name}: ${u2n(won.reduce((n, w) => n + n2u(w.coins), 0))} CPZ repartidos entre ${won.length} ${won.length === 1 ? 'jugador' : 'jugadores'}` : `${e.name}: ganó ${won[0].username} con ${plural(won[0].solved)}`);
+    tellAdmins('events', 'Evento terminado', !won.length ? `${e.name}: ${isDuel(e) ? 'nadie ganó batallas' : 'nadie resolvió puzzles'}` : isDuel(e) ? `${e.name}: ganó ${won[0].username} con ${battles(won[0].wins)}` : isPool(e) ? `${e.name}: ${u2n(won.reduce((n, w) => n + n2u(w.coins), 0))} CPZ repartidos entre ${won.length} ${won.length === 1 ? 'jugador' : 'jugadores'}` : `${e.name}: ganó ${won[0].username} con ${plural(won[0].solved)}`);
   }
   await publish();
   return e;
@@ -210,7 +221,7 @@ async function payPending() {
         await logActivity('event', { id: w.user_id, username: w.username }, `resolvió ${plural(w.solved)} del pool ${w.name}`, w.coins);
         continue;
       }
-      await notify(w.user_id, `Quedaste en el puesto ${w.position} de ${w.name}`, `+${u2n(w.coins).toFixed(2)} CPZ por ${w.solved === 1 ? 'tu puzzle' : `tus ${w.solved} puzzles`}`, 'event');
+      await notify(w.user_id, `Quedaste en el puesto ${w.position} de ${w.name}`, `+${u2n(w.coins).toFixed(2)} CPZ por ${isDuel(w) ? `tus ${battles(w.wins)}` : w.solved === 1 ? 'tu puzzle' : `tus ${w.solved} puzzles`}`.replace('tus 1 ', 'tu '), 'event');
       await logActivity('event', { id: w.user_id, username: w.username }, `quedó en el puesto ${w.position} de ${w.name}`, w.coins);
     } catch (err) { console.error(`[worldpuz] premio de evento ${w.event_id}, puesto ${w.position}`, err); }
   }
@@ -218,6 +229,7 @@ async function payPending() {
 
 // Repaso periódico: cierra lo vencido, empieza lo programado y paga lo que quedara pendiente.
 async function tick() {
+  await duels.settleDue();
   const ended = await db.get("SELECT id FROM events WHERE status = 'active' AND ends_at <= ?", [now()]);
   if (ended) await close(ended.id, true);
   else await payPending();
@@ -226,4 +238,6 @@ async function tick() {
   if (next) await activate(next.id);
 }
 
-module.exports = { PLACES, isPool, prizesOf, standings, winnersOf, current, playInfo, start, finish, activate, close, tick, publish, later };
+duels.onChange(publishSoon);
+
+module.exports = { PLACES, isDuel, placesOf, isPool, prizesOf, standings, winnersOf, current, playInfo, start, finish, activate, close, tick, publish, later };

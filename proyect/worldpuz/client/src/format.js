@@ -31,3 +31,5 @@ export function duration(minutes) {
   const h = Math.floor(minutes / 60), m = minutes % 60;
   return [h && `${h} ${h === 1 ? 'hora' : 'horas'}`, m && `${m} ${m === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' y ');
 }
+// Lo que dura una batalla, a partir de segundos.
+export const battleTime = (s) => (s % 60 ? (s < 60 ? `${s} segundos` : `${clock(s)} minutos`) : s === 60 ? '1 minuto' : `${s / 60} minutos`);

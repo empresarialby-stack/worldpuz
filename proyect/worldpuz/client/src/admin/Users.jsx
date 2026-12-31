@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
 import { useLive } from './live';
-import { Card, Button, Modal, Field, Empty, Loader } from '../components/UI';
+import { Avatar, Card, Button, Modal, Field, Empty, Loader } from '../components/UI';
+import UserPlan from './UserPlan';
+import PlanChange from '../components/PlanChange';
 import Icon from '../components/Icons';
 import { cpz, dateShort, dateTime, money, signed, usdt } from '../format';
 
@@ -16,6 +18,7 @@ export default function Users() {
 
   const [reset, setReset] = useState(null);   // {id, username, password}
   const [remove, setRemove] = useState(null); // {id, username, coins, available, confirm}
+  const [planOf, setPlanOf] = useState(null); // usuario al que se le ajusta el plan
   const [busy, setBusy] = useState(false);
 
   const searched = useRef('');
@@ -48,7 +51,7 @@ export default function Users() {
     try {
       await adminApi(path, opts);
       toast(message);
-      setReset(null); setRemove(null); setDetail(null);
+      setReset(null); setRemove(null); setDetail(null); setPlanOf(null);
       load();
     } catch (e) { toast(e.message, 'err'); }
     setBusy(false);
@@ -71,7 +74,7 @@ export default function Users() {
     <>
       <div className="page-head">
         <h2>Usuarios</h2>
-        <p>Pulsa Ver para suspender una cuenta, ajustar su saldo, cambiar su contraseña o eliminarla. Busca por nombre, correo o ID.</p>
+        <p>Pulsa Ver para suspender una cuenta, ajustar su saldo o su plan, cambiar su contraseña o eliminarla. Busca por nombre, correo o ID.</p>
       </div>
       <div className="filters">
         <input className="input" placeholder="Buscar usuario, correo o ID…" value={q}
@@ -89,7 +92,7 @@ export default function Users() {
                 {list.map(u => (
                   <tr key={u.id}>
                     <td>#{u.id}</td>
-                    <td><b>{u.username}</b><br /><small>{u.email}</small></td>
+                    <td>{u.photo && <Avatar name={u.username} photo={u.photo} size={30} />} <b>{u.username}</b><br /><small>{u.email}</small></td>
                     <td>{u.plan || 'Ninguno'}</td>
                     <td>{cpz(u.coins)}</td>
                     <td><b>{usdt(u.available)}</b></td>
@@ -128,13 +131,15 @@ export default function Users() {
               <div className="plan-row"><span>IP de registro</span><b>{detail.registerIp || 'Ninguno'}</b></div>
             </div>
 
+            {detail.currentPlan?.change && <div style={{ marginTop: 14 }}><p className="muted">Aviso que ve el usuario:</p><PlanChange plan={detail.currentPlan} /></div>}
+
             <h4 style={{ marginTop: 14, fontSize: 14 }}>Planes del usuario</h4>
             {detail.plans.length === 0 ? <small>Ningún plan adquirido.</small> : (
               <div className="table-wrap">
                 <table className="mini-table">
                   <thead><tr><th>Plan</th><th>Estado</th><th>Inicio</th><th>Fin</th></tr></thead>
                   <tbody>{detail.plans.map((p, i) => (
-                    <tr key={i}><td>{p.name} (N{p.level})</td><td><span className={`badge ${p.status === 'active' ? 'ok' : ''}`}>{{ active: 'Activo', expired: 'Vencido', replaced: 'Sustituido' }[p.status] || p.status}</span></td><td>{dateShort(p.started_at)}</td><td>{dateShort(p.expires_at)}</td></tr>
+                    <tr key={i}><td>{p.name} (N{p.level})</td><td><span className={`badge ${p.status === 'active' ? 'ok' : ''}`}>{{ active: 'Activo', expired: 'Vencido', replaced: 'Sustituido', removed: 'Retirado' }[p.status] || p.status}</span></td><td>{dateShort(p.started_at)}</td><td>{dateShort(p.expires_at)}</td></tr>
                   ))}</tbody>
                 </table>
               </div>
@@ -157,12 +162,17 @@ export default function Users() {
               {can('balances') && <Button variant="orange" onClick={() => setAdjust({ id: detail.id, username: detail.username, currency: 'CPZ', amount: '', reason: '' })}>
                 <Icon name="edit" size={14} /> Ajustar saldo
               </Button>}
+              {can('plans') && detail.currentPlan && <Button variant="soft" onClick={() => setPlanOf(detail)}><Icon name="crown" size={14} /> {detail.currentPlan.change ? 'Cambiar el aviso del plan' : 'Ajustar o quitar plan'}</Button>}
+              {can('plans') && detail.currentPlan?.change && <Button variant="soft" disabled={busy} onClick={() => run(`/users/${detail.id}/plan`, { method: 'DELETE' }, 'Cambio cancelado. El usuario ya lo sabe')}>Cancelar el cambio</Button>}
+              {detail.photo && <Button variant="soft" disabled={busy} onClick={() => window.confirm(`¿Quitar la foto de ${detail.username}?`) && run(`/users/${detail.id}/photo`, { method: 'DELETE' }, 'Foto quitada')}><Icon name="image" size={14} /> Quitar foto</Button>}
               {can('accounts') && <Button variant="soft" onClick={() => setReset({ id: detail.id, username: detail.username, password: '' })}><Icon name="lock" size={14} /> Contraseña nueva</Button>}
               {can('accounts') && <Button variant="danger" onClick={() => setRemove({ id: detail.id, username: detail.username, coins: detail.coins, available: detail.available, confirm: '' })}><Icon name="trash" size={14} /> Eliminar</Button>}
             </div>
           </>
         )}
       </Modal>
+
+      {planOf && <UserPlan user={planOf} onClose={() => setPlanOf(null)} onDone={() => { setPlanOf(null); setDetail(null); load(); }} />}
 
       <Modal open={!!reset} onClose={() => setReset(null)} title={`Contraseña nueva para ${reset?.username || ''}`}>
         {reset && (

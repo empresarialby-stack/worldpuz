@@ -1,7 +1,8 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import Countdown from './Countdown';
-import { Avatar, Coins, Empty, Loader } from './UI';
+import Podium from './Podium';
+import { Avatar, Loader } from './UI';
 
 const BOARDS = {
   puzzles: { title: 'Más puzzles resueltos', one: 'puzzle', many: 'puzzles', empty: 'Resuelve un puzzle y ocupa el puesto 1.' },
@@ -35,25 +36,26 @@ function Board({ board, data, note }) {
   const { user } = useApp();
   const text = BOARDS[board];
   const { prizes, rows, last } = data;
-  const top = prizes.map((coins, i) => ({ position: i + 1, coins, who: rows[i] })).filter(p => p.who || p.coins > 0);
-  const rest = rows.slice(prizes.length).map(who => ({ position: who.position, who }));
+  const top = prizes.map((coins, i) => ({ position: i + 1, coins, who: rows[i] }));
+  const rest = rows.slice(prizes.length);
   const winners = last.filter(w => w.coins > 0);
   return (
     <section className="card">
       <h3>{text.title}</h3>
       {note && <p className="muted small">{note}</p>}
-      {!top.length ? <Empty icon="trophy" title="Empieza de cero" hint={text.empty} /> : (
+      <Podium places={top} detail={who => count(who.score, text)} />
+      {!rows.length && <p className="muted center">{text.empty}</p>}
+      {rest.length > 0 && (
         <ol className="ranking">
-          {[...top, ...rest].map(({ position, coins, who }) => {
-            const me = who && who.userId === user?.id;
+          {rest.map(who => {
+            const me = who.userId === user?.id;
             return (
-              <li key={position} className={`${position <= 3 ? `top top-${position}` : ''} ${me ? 'me' : ''}`}>
-                <span className="pos">{position}</span>
-                {who && <Avatar name={who.username} size={34} />}
+              <li key={who.userId} className={me ? 'me' : ''}>
+                <span className="pos">{who.position}</span>
+                <Avatar name={who.username} photo={who.photo} size={34} />
                 <div className="grow">
-                  {who ? <><b>{who.username}{me ? ' (tú)' : ''}</b><small>{count(who.score, text)}</small></> : <small>Puesto libre</small>}
+                  <b>{who.username}{me ? ' (tú)' : ''}</b><small>{count(who.score, text)}</small>
                 </div>
-                {coins > 0 && <Coins value={coins} />}
               </li>
             );
           })}

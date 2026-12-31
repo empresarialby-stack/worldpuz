@@ -1,5 +1,5 @@
 const db = require('../db');
-const { u2n } = require('./util');
+const { u2n, photoUrl } = require('./util');
 const { getSetting, setSetting } = require('./settings');
 const { credit } = require('./ledger');
 const { notify, logActivity } = require('./activity');
@@ -19,13 +19,13 @@ const DEFAULTS = { puzzles: [0, 0, 0], invites: [0, 0, 0], day: 0, time: '23:59'
 const BOARDS = {
   puzzles: {
     title: 'más puzzles resueltos',
-    sql: `SELECT u.id, u.username, COUNT(*) AS score, 0 AS same_ip, MAX(r.at) AS last
+    sql: `SELECT u.id, u.username, u.photo_version, COUNT(*) AS score, 0 AS same_ip, MAX(r.at) AS last
       FROM (SELECT user_id, completed_at AS at FROM game_results UNION ALL SELECT user_id, completed_at FROM event_results) r
       JOIN users u ON u.id = r.user_id AND u.status = 'active'`
   },
   invites: {
     title: 'más usuarios invitados',
-    sql: `SELECT u.id, u.username, COUNT(*) AS score, SUM(r.ip_match) AS same_ip, MAX(r.at) AS last
+    sql: `SELECT u.id, u.username, u.photo_version, COUNT(*) AS score, SUM(r.ip_match) AS same_ip, MAX(r.at) AS last
       FROM (SELECT referrer_id, referee_id, ip_match, ranked_at AS at FROM referrals) r
       JOIN users u ON u.id = r.referrer_id AND u.status = 'active'
       JOIN users f ON f.id = r.referee_id AND f.status = 'active'`
@@ -60,15 +60,15 @@ function nextClose({ day, time }, from) {
 async function standings(board, round, limit) {
   const rows = await db.all(`${BOARDS[board].sql} WHERE r.at >= ? AND r.at < ?
     GROUP BY u.id ORDER BY score DESC, last, u.id LIMIT ?`, [round.starts_at, round.ends_at, limit]);
-  return rows.map((r, i) => ({ position: i + 1, userId: r.id, username: r.username, score: r.score, sameIp: Number(r.same_ip) }));
+  return rows.map((r, i) => ({ position: i + 1, userId: r.id, username: r.username, photo: photoUrl(r.id, r.photo_version), score: r.score, sameIp: Number(r.same_ip) }));
 }
 
 const openRound = () => db.get('SELECT * FROM ranking_rounds WHERE closed_at IS NULL');
 
 async function winnersOf(roundId) {
-  const rows = await db.all(`SELECT w.*, u.username FROM ranking_winners w JOIN users u ON u.id = w.user_id
+  const rows = await db.all(`SELECT w.*, u.username, u.photo_version FROM ranking_winners w JOIN users u ON u.id = w.user_id
     WHERE w.round_id = ? ORDER BY w.board DESC, w.position`, [roundId]);
-  return rows.map(w => ({ board: w.board, position: w.position, userId: w.user_id, username: w.username, score: w.score, coins: u2n(w.coins), paid: !!w.paid_at }));
+  return rows.map(w => ({ board: w.board, position: w.position, userId: w.user_id, username: w.username, photo: photoUrl(w.user_id, w.photo_version), score: w.score, coins: u2n(w.coins), paid: !!w.paid_at }));
 }
 
 // Lo que ve todo el mundo: los dos rankings, sus premios, cuándo cierran y quién ganó la semana pasada.
@@ -83,7 +83,7 @@ async function rankings() {
     out[board] = {
       prizes: config[board].map(u2n),
       rows: (await standings(board, round, SHOWN)).map(({ sameIp, ...r }) => r),
-      last: won.filter(w => w.board === board).map(({ position, userId, username, score, coins }) => ({ position, userId, username, score, coins }))
+      last: won.filter(w => w.board === board).map(({ position, userId, username, photo, score, coins }) => ({ position, userId, username, photo, score, coins }))
     };
   }
   return out;

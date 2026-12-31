@@ -41,7 +41,7 @@ const listen = (token) => new Promise((resolve, reject) => {
 
 let n = 0;
 async function newUser(ref) {
-  const name = `${"uvwxyz"[n++]}${uniq.slice(-2)}_${uniq}`;
+  const name = `${"uvwxyzqrst"[n++]}${uniq.slice(-2)}_${uniq}`;
   const j = await call('POST', '/auth/register', { username: name, email: `${name}@gmail.com`, password: 'Password123', ref });
   return { name, token: j.token, id: j.user.id, ref: j.user.refCode };
 }
@@ -333,6 +333,86 @@ await evPlay(E); await evPlay(E);
 await call('POST', `/admin/events/${pl2.id}/deactivate`, { pay: true }, admin);
 check('terminar antes paga lo resuelto', near((await evWallets())[3], p1w[3] + 2) && (await call('GET', `/admin/events/${pl2.id}`, undefined, admin)).winners.map(x => x.coins).join() === '2');
 
+// Batallas 1 contra 1: empareja a quien está en la página y cobran los tres que más ganan
+const duBody = { kind: 'duel', name: `Duelo ${uniq}`, durationMinutes: 60, battleSeconds: 30, prizes: [40, 20, 10] };
+await refuses('una batalla necesita su duración', 'BAD_BATTLE', 'POST', '/admin/events', { ...duBody, battleSeconds: 5 }, admin);
+await refuses('las batallas tienen 3 premios', null, 'POST', '/admin/events', { ...duBody, prizes: PRIZES }, admin);
+const du = await call('POST', '/admin/events', duBody, admin);
+await call('POST', `/admin/events/${du.id}/activate`, {}, admin);
+const duel = (u, id) => call('GET', `/events/duel${id ? `?id=${id}` : ''}`, undefined, u.token);
+const seek = (u) => call('POST', '/events/duel/search', {}, u.token);
+await refuses('en las batallas no hay puzzles sueltos', 'EVENT_OVER', 'POST', '/events/start', {}, A.token);
+check('sin rival sigue buscando', (await seek(A)).state === 'searching' && (await duel(A)).state === 'searching');
+await call('POST', '/events/duel/cancel', {}, A.token);
+check('quien cancela o no está no es rival', (await duel(A)).state === 'idle' && (await seek(B)).state === 'searching');
+await call('POST', '/events/duel/cancel', {}, B.token);
+await Promise.all([A, B, D, E].map(seek));
+const inBattle = await Promise.all([A, B, D, E].map(u => duel(u)));
+const pairOf = Object.fromEntries([A, B, D, E].map((u, i) => [u.id, inBattle[i].duel?.rival.userId]));
+check('cuatro a la vez forman dos parejas', inBattle.every(x => x.state === 'battle') && [A, B, D, E].every(u => pairOf[pairOf[u.id]] === u.id && pairOf[u.id] !== u.id), pairOf);
+await refuses('no se juega antes de la salida', 'DUEL_WAIT', 'POST', '/events/duel/play', {}, A.token);
+await sleep(Math.max(...inBattle.map(x => x.duel.startsInMs)) + 50);
+const byId = Object.fromEntries([A, B, D, E].map(u => [u.id, u]));
+const [w, l] = [A, byId[pairOf[A.id]]];                                       // w gana 2 a 1
+const [t1st, t2nd] = [A, B, D, E].filter(u => u !== w && u !== l);            // empatan a 1: gana quien llega antes
+const dPlay = async (u) => (await call('POST', '/events/duel/play', {}, u.token)).session;
+const dEnd = (u, x) => raw('POST', '/events/duel/finish', { sessionId: x.sessionId, token: x.token, placements: x.trayOrder }, u.token);
+const [sw, sl, s1st, s2nd] = await Promise.all([w, l, t1st, t2nd].map(dPlay));
+check('los dos tienen el mismo puzzle', sw.puzzleId === sl.puzzleId && s1st.puzzleId === s2nd.puzzleId);
+await sleep(1100);
+check('una partida de batalla no vale fuera de ella', (await raw('POST', '/events/finish', { sessionId: sw.sessionId, token: sw.token, placements: sw.trayOrder }, w.token)).json.code === 'SESSION_NOT_FOUND');
+const twiceW = await Promise.all([dEnd(w, sw), dEnd(w, sw)]);
+const nextW = twiceW.find(x => x.status === 200).json;
+check('el mismo puzzle suma una vez y llega el siguiente', twiceW.filter(x => x.status === 200).length === 1 && nextW.solved === 1 && nextW.session.puzzleId !== sw.puzzleId, twiceW);
+await dEnd(l, sl); await dEnd(t1st, s1st); await sleep(20); await dEnd(t2nd, s2nd);
+await sleep(1100); await dEnd(w, nextW.session);
+const mid = (await duel(l)).duel;
+check('el marcador se ve en el momento', mid.me.solved === 1 && mid.rival.solved === 2 && mid.status === 'active', mid);
+const ids = Object.fromEntries(inBattle.map((x, i) => [[A, B, D, E][i].id, x.duel.id]));
+await sleep(mid.endsInMs + 2200);
+const res = await Promise.all([w, l, t1st, t2nd].map(u => duel(u, ids[u.id])));
+check('gana quien resuelve más; en un empate, quien llegó antes', res.map(x => x.duel?.winner).join() === 'me,rival,me,rival' && res.every(x => x.state === 'result'), res);
+cur = await now();
+check('clasifica por batallas ganadas y luego por puzzles', cur.kind === 'duel' && cur.ranking.map(x => `${x.userId}:${x.wins}:${x.solved}`).slice(0, 2).join() === `${w.id}:1:2,${t1st.id}:1:1` && cur.ranking.length === 4, cur.ranking);
+await Promise.all([seek(w), seek(l)]);
+check('se puede jugar otra', (await duel(w)).state === 'battle');
+const wd0 = await Promise.all([w, l, t1st, t2nd].map(async u => (await wallet(u)).coins));
+await call('POST', `/admin/events/${du.id}/deactivate`, { pay: true }, admin);
+const wd1 = await Promise.all([w, l, t1st, t2nd].map(async u => (await wallet(u)).coins));
+check('cobran por puesto y sin ganar batallas no hay premio', wd1.map((x, i) => Math.round(x - wd0[i])).join() === '40,0,20,0', { wd0, wd1 });
+check('una batalla a medias se cancela y no cuenta', (await call('GET', `/admin/events/${du.id}`, undefined, admin)).winners.map(x => x.wins).join() === '1,1' && !['battle', 'searching'].includes((await duel(w)).state));
+
+// Foto de perfil
+const photo = async (u, bytes, name = 'foto.png') => { const fd = new FormData(); fd.append('photo', new Blob([bytes]), name); const r = await fetch(`${BASE}/api/auth/photo`, { method: 'POST', headers: { Authorization: `Bearer ${u.token}` }, body: fd }); return { status: r.status, json: await r.json() }; };
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+check('un archivo que no es foto se rechaza', (await photo(B, Buffer.from('<svg onload=alert(1)>'))).status === 400);
+const ph = await photo(B, PNG);
+const img = await fetch(BASE + ph.json.user.photo);
+check('la foto se guarda y la ve cualquiera', ph.status === 200 && img.status === 200 && img.headers.get('content-type') === 'image/png' && Buffer.from(await img.arrayBuffer()).equals(PNG), ph);
+check('la foto sale en el ranking', (await call('GET', '/rankings')).puzzles.rows.find(x => x.userId === B.id).photo === ph.json.user.photo);
+await call('DELETE', `/admin/users/${B.id}/photo`, undefined, admin);
+check('el panel puede quitarla', (await call('GET', '/auth/me', undefined, B.token)).user.photo === null && (await fetch(BASE + ph.json.user.photo)).status === 404);
+
+// Ajustar o quitar el plan de un usuario: siempre con aviso
+const G = await newUser();
+const planOf = async () => (await call('GET', '/auth/me', undefined, G.token)).user.plan;
+const chg = { action: 'adjust', noticeDays: 3, reason: 'prueba', planId: p2.id, puzzlesPerDay: 7, rewardCoins: 2.5, dailyCoins: 4, expiresAt: new Date(Date.now() + 40 * 86400000).toISOString() };
+await refuses('sin plan no hay nada que ajustar', 'NO_PLAN', 'POST', `/admin/users/${G.id}/plan`, chg, admin);
+await give(G, 100, 'USDT');
+await call('POST', `/plans/${p1.id}/purchase`, {}, G.token);
+await refuses('no se cambia sin avisar con tiempo', 'NOTICE', 'POST', `/admin/users/${G.id}/plan`, { ...chg, noticeDays: 0 }, admin);
+await refuses('hay que decir el motivo', null, 'POST', `/admin/users/${G.id}/plan`, { ...chg, reason: '' }, admin);
+await refuses('no puede terminar antes de cambiar', 'BAD_END', 'POST', `/admin/users/${G.id}/plan`, { ...chg, expiresAt: new Date().toISOString() }, admin);
+await call('POST', `/admin/users/${G.id}/plan`, chg, admin);
+let gp = await planOf();
+check('avisa y el plan sigue igual hasta la fecha', gp.id === p1.id && gp.puzzlesPerDay === p1.puzzlesPerDay && gp.change.puzzlesPerDay === 7 && Math.abs(Date.parse(gp.change.at) - Date.now() - 3 * 86400000) < 60000
+  && (await call('GET', '/notifications', undefined, G.token)).notifications.some(x => x.title.startsWith('Tu plan cambia el')), gp);
+await call('DELETE', `/admin/users/${G.id}/plan`, undefined, admin);
+check('el cambio se puede cancelar', (await planOf()).change === null);
+await call('POST', `/admin/users/${G.id}/plan`, { action: 'remove', noticeDays: 5, reason: 'prueba', refund: 3 }, admin);
+gp = await planOf();
+check('quitarlo también se avisa, con su devolución', gp.id === p1.id && gp.change.action === 'remove' && gp.change.refund === 3, gp);
+
 // Contraseña nueva y eliminar usuario
 const F = await newUser(A.ref);
 const staff = await member(`cta_${uniq}`, 'moderator', ['users']);
@@ -368,7 +448,7 @@ await call('PUT', '/admin/ranking', rkBody, admin);
 let rks = await call('GET', '/rankings');
 check('el ranking enseña premios y cuenta atrás', rks.puzzles.prizes.join() === '30,20,10' && rks.endsInMs > 0 && rks.endsInMs <= 7 * 86400000, rks);
 const seenRk = await call('GET', '/admin/ranking', undefined, admin);
-check('suma puzzles del día y de eventos; los invitados, solo con un día completo', rks.puzzles.rows.find(x => x.userId === B.id).score === 9 && rks.invites.rows.find(x => x.userId === A.id)?.score >= 1 && seenRk.invites.find(x => x.userId === A.id).score < (await call('GET', '/referrals', undefined, A.token)).stats.total, { rks });
+check('suma puzzles del día y de eventos; los invitados, solo con un día completo', rks.puzzles.rows.find(x => x.userId === B.id).score === 10 && rks.invites.rows.find(x => x.userId === A.id)?.score >= 1 && seenRk.invites.find(x => x.userId === A.id).score < (await call('GET', '/referrals', undefined, A.token)).stats.total, { rks });
 const rankCoins = async () => Object.fromEntries(await Promise.all([A, B, D, E].map(async u => [u.id, (await wallet(u)).coins])));
 const r0 = await rankCoins();
 const close = new Date(Date.now() + (Date.now() % 60000 > 50000 ? 120000 : 60000));

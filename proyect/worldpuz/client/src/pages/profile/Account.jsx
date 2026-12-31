@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { Avatar } from '../../components/UI';
+import PhotoPicker from '../../components/PhotoPicker';
+import PlanChange from '../../components/PlanChange';
 import Icon from '../../components/Icons';
 import { Balances } from './Wallet';
 import { dateShort } from '../../format';
@@ -12,7 +13,7 @@ export default function Account() {
   return (
     <>
       <section className="card account">
-        <Avatar name={user.username} size={60} />
+        <PhotoPicker />
         <div className="grow">
           <h1>{user.username}</h1>
           <small>{user.email}</small>
@@ -20,6 +21,8 @@ export default function Account() {
         </div>
         <Link className="btn btn-soft btn-sm" to="/plans"><Icon name="crown" size={16} /> {user.plan ? `${user.plan.name}, hasta el ${dateShort(user.plan.expiresAt)}` : 'Sin plan. Ver planes'}</Link>
       </section>
+
+      <PlanChange plan={user.plan} />
 
       <Balances />
 

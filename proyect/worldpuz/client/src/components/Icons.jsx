@@ -78,6 +78,21 @@ export function LogoMark({ size = 32 }) {
   );
 }
 
+// Corona de los tres primeros: oro, plata y cobre.
+const CROWN = { 1: ['#ffe68a', '#ffc800', '#a87400'], 2: ['#ffffff', '#c3cad3', '#747d89'], 3: ['#f6b98d', '#c8713a', '#7b3d19'] };
+export function Crown({ place, size = 40 }) {
+  const [light, main, dark] = CROWN[place];
+  return (
+    <svg viewBox="0 0 64 48" width={size} height={size * .75} className="crown" aria-hidden="true">
+      <path d="M6 14 19 25 32 5 45 25 58 14 52 40H12Z" fill={main} stroke={dark} strokeWidth="2.500" strokeLinejoin="round" />
+      <path d="M12 40h40l1-6H11Z" fill={dark} />
+      <path d="M32 11 23 27l9 4Z" fill={light} />
+      {[[6, 13], [32, 5], [58, 13]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="4" fill={light} stroke={dark} strokeWidth="2" />)}
+      <circle cx="32" cy="37" r="2.500" fill={light} />
+    </svg>
+  );
+}
+
 // Moneda CoinsPuzz.
 export function CoinMark({ size = 18, className }) {
   return (

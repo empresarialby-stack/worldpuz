@@ -32,6 +32,7 @@ function makeUpload(subdir, exts) {
 }
 
 module.exports = {
+  photoUpload: makeUpload(null, ['.png', '.jpg', '.jpeg', '.webp']),
   puzzleUpload: makeUpload('puzzles', ['.svg', '.png', '.jpg', '.jpeg', '.webp']),
   proofUpload: makeUpload(null, ['.png', '.jpg', '.jpeg', '.webp', '.pdf']),
   supportUpload: makeUpload('support', ['.png', '.jpg', '.jpeg', '.webp'])

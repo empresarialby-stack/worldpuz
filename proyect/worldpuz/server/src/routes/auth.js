@@ -6,7 +6,9 @@ const cfg = require('../config');
 const { auth, rateLimit, requireFields } = require('../middleware');
 const { refCode: mkRefCode, avatarColor, badRequest, isEmail, isUsername, token: mkToken } = require('../lib/util');
 const { ensureWallet } = require('../lib/ledger');
-const { getUserFull, getWallet } = require('../lib/users');
+const { getUserFull, getWallet, setPhoto } = require('../lib/users');
+const { photoUpload } = require('../middleware/uploads');
+const { publish } = require('../lib/events');
 const { onRegister } = require('../lib/referrals');
 const { logActivity, notify } = require('../lib/activity');
 const { accrueUser } = require('../lib/profit');
@@ -160,6 +162,20 @@ router.get('/me', auth, async (req, res) => {
     wallet: await getWallet(req.userId),
     unread: Number(unread.c)
   });
+});
+
+// Foto de perfil: se ve en los rankings, así que se avisa a todos.
+router.post('/photo', auth, photoUpload.single('photo'), async (req, res) => {
+  if (!req.file) throw badRequest('Elige una foto');
+  await setPhoto(req.userId, req.file.buffer);
+  await publish();
+  res.json({ user: await getUserFull(req.userId) });
+});
+
+router.delete('/photo', auth, async (req, res) => {
+  await setPhoto(req.userId, null);
+  await publish();
+  res.json({ user: await getUserFull(req.userId) });
 });
 
 module.exports = router;

@@ -2,22 +2,22 @@ const db = require('../db');
 const fs = require('fs/promises');
 const path = require('path');
 const { UPLOADS_DIR } = require('../paths');
-const { u2n, badRequest } = require('./util');
+const { u2n, badRequest, photoUrl } = require('./util');
 const { ensureWallet, lockUser, debit } = require('./ledger');
 const { disconnectUser } = require('../ws');
-const { activePlan } = require('./plans');
+const { activePlan, changeView } = require('./plans');
 
 // Usuario tal como lo consume el frontend.
 async function getUserFull(userId) {
-  const u = await db.get('SELECT id, username, email, avatar_color, ref_code, referred_by, status, created_at, google_sub FROM users WHERE id = ?', [userId]);
+  const u = await db.get('SELECT id, username, email, avatar_color, ref_code, referred_by, status, created_at, google_sub, photo_version FROM users WHERE id = ?', [userId]);
   if (!u) return null;
   const plan = await activePlan(userId);
   return {
-    id: u.id, username: u.username, email: u.email, avatarColor: u.avatar_color,
+    id: u.id, username: u.username, email: u.email, avatarColor: u.avatar_color, photo: photoUrl(u.id, u.photo_version),
     refCode: u.ref_code, referredBy: u.referred_by, status: u.status, createdAt: u.created_at,
     googleLinked: !!u.google_sub,
     level: plan ? plan.level : 0,
-    plan: plan ? { id: plan.id, name: plan.name, level: plan.level, expiresAt: plan.expires_at, puzzlesPerDay: plan.puzzles_per_day } : null
+    plan: plan ? { id: plan.id, name: plan.name, level: plan.level, expiresAt: plan.expires_at, puzzlesPerDay: plan.puzzles_per_day, change: changeView(plan) } : null
   };
 }
 
@@ -50,11 +50,12 @@ async function deleteUser(userId) {
     for (const [currency, amount] of [['CPZ', w?.available_coins], ['USDT', w?.available_usdt]]) {
       if (amount > 0) await debit(u.id, 'admin_adjustment', amount, { currency, description: 'Cuenta eliminada' });
     }
-    await db.run("UPDATE user_plans SET status = 'expired' WHERE user_id = ? AND status = 'active'", [u.id]);
+    await db.run("UPDATE user_plans SET status = 'expired', change = NULL, change_at = NULL WHERE user_id = ? AND status = 'active'", [u.id]);
     await db.run("UPDATE game_sessions SET status = 'expired' WHERE user_id = ? AND status = 'active'", [u.id]);
     await db.run("DELETE FROM referral_bonuses WHERE status = 'pending' AND (referrer_id = ? OR referee_id = ?)", [u.id, u.id]);
     await db.run('DELETE FROM referrals WHERE referrer_id = ? OR referee_id = ?', [u.id, u.id]);
     await db.run('UPDATE users SET referred_by = NULL WHERE referred_by = ?', [u.id]);
+    await db.run('DELETE FROM user_photos WHERE user_id = ?', [u.id]);
     await db.run('DELETE FROM notifications WHERE user_id = ?', [u.id]);
     await db.run('DELETE FROM activity_log WHERE user_id = ?', [u.id]);
     const files = await db.all(`SELECT m.image_path FROM support_messages m JOIN support_tickets t ON t.id = m.ticket_id
@@ -62,11 +63,29 @@ async function deleteUser(userId) {
     await db.run('DELETE FROM support_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE user_id = ?)', [u.id]);
     await db.run('DELETE FROM support_tickets WHERE user_id = ?', [u.id]);
     await db.run(`UPDATE users SET status = 'deleted', username = ?, email = NULL, password_hash = NULL, google_sub = NULL,
-      register_ip = NULL, referred_by = NULL, bonus_spins = 0, token_version = token_version + 1 WHERE id = ?`, [`eliminado#${u.id}`, u.id]);
+      register_ip = NULL, referred_by = NULL, bonus_spins = 0, photo_version = NULL, token_version = token_version + 1 WHERE id = ?`, [`eliminado#${u.id}`, u.id]);
     return files.map(f => f.image_path);
   });
   disconnectUser(userId);
   for (const f of images) await fs.unlink(path.join(UPLOADS_DIR, 'support', path.basename(f))).catch(() => {});
 }
 
-module.exports = { getUserFull, getWallet, deleteUser };
+// Guarda la foto (o la quita con null). El tipo se decide por el contenido, no por el nombre.
+async function setPhoto(userId, data) {
+  let mime = null;
+  if (data) {
+    if (data.length > 600 * 1024) throw badRequest('La foto pesa demasiado. Prueba con otra más pequeña');
+    if (data.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) mime = 'image/jpeg';
+    else if (data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) mime = 'image/png';
+    else if (data.toString('latin1', 0, 4) === 'RIFF' && data.toString('latin1', 8, 12) === 'WEBP') mime = 'image/webp';
+    else throw badRequest('Ese archivo no es una foto válida. Usa JPG, PNG o WebP');
+  }
+  await db.tx(async () => {
+    if (mime) await db.run(`INSERT INTO user_photos (user_id, mime, data) VALUES (?, ?, ?)
+      ON CONFLICT (user_id) DO UPDATE SET mime = excluded.mime, data = excluded.data`, [userId, mime, data]);
+    else await db.run('DELETE FROM user_photos WHERE user_id = ?', [userId]);
+    await db.run('UPDATE users SET photo_version = ? WHERE id = ?', [mime ? Date.now().toString(36) : null, userId]);
+  });
+}
+
+module.exports = { setPhoto, getUserFull, getWallet, deleteUser };

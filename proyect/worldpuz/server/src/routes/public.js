@@ -51,4 +51,11 @@ router.get('/announcements', async (req, res) => {
   res.json(rows.map(a => ({ id: a.id, title: a.title, body: a.body, kind: a.kind, createdAt: a.created_at })));
 });
 
+// Fotos de perfil. La dirección cambia con cada foto, así que el navegador puede guardarla.
+router.get('/photos/:id', async (req, res) => {
+  const p = await db.get("SELECT f.mime, f.data FROM user_photos f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND u.status <> 'deleted'", [Number(req.params.id) || 0]);
+  if (!p) return res.status(404).json({ error: 'Sin foto' });
+  res.set({ 'Content-Type': p.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=86400' }).send(p.data);
+});
+
 module.exports = router;

@@ -4,6 +4,7 @@ import { get, post } from '../api';
 import { useChanges } from '../live';
 import { useApp } from '../context/AppContext';
 import { Button, Modal, Loader, Empty, Coins, PageHead } from '../components/UI';
+import PlanChange from '../components/PlanChange';
 import Icon from '../components/Icons';
 import { cpz, usdt, dateShort } from '../format';
 
@@ -49,6 +50,8 @@ export default function Plans() {
           <div className="grow"><b>Tu plan: {current.name}</b><small>Nivel {current.level}, activo hasta el {dateShort(current.expiresAt)}</small></div>
         </div>
       )}
+
+      <PlanChange plan={current} />
 
       {error ? <Empty icon="info" title="No se pudieron cargar los planes" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>
         : !plans ? <Loader /> : plans.length === 0 ? <Empty icon="crown" title="Ahora no hay planes a la venta" hint="Puedes seguir jugando los puzzles gratis." /> : (

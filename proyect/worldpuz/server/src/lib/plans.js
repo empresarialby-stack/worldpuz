@@ -6,9 +6,19 @@ const { getNumber, isOn } = require('./settings');
 // con las condiciones que tenía al comprarlo.
 async function activePlan(userId) {
   return db.get(`
-    SELECT up.id AS user_plan_id, up.expires_at, p.id, p.level, p.name, up.puzzles_per_day, up.reward_coins, up.daily_coins
+    SELECT up.id AS user_plan_id, up.expires_at, p.id, p.level, p.name, up.puzzles_per_day, up.reward_coins, up.daily_coins, up.change, up.change_at
     FROM user_plans up JOIN plans p ON p.id = up.plan_id
     WHERE up.user_id = ? AND up.status = 'active' AND up.expires_at > ?`, [userId, new Date().toISOString()]);
+}
+
+// Cambio pendiente de un plan, tal como se le enseña a su dueño y al panel.
+function changeView(up) {
+  if (!up.change) return null;
+  const c = JSON.parse(up.change);
+  return {
+    at: up.change_at, action: c.action, reason: c.reason, refund: u2n(c.refundU),
+    ...(c.action === 'adjust' && { planId: c.planId, planName: c.planName, puzzlesPerDay: c.puzzlesPerDay, rewardCoins: u2n(c.rewardU), dailyCoins: u2n(c.dailyU), expiresAt: c.expiresAt })
+  };
 }
 
 // Lo que influye en el total de un plan además de sus propios importes: el valor de la
@@ -42,4 +52,4 @@ function amountsFor(p, ctx, pct) {
   return { rewardU: n2u(reward), dailyU: n2u(tenth((own - reward * plays) / p.duration_days)) };
 }
 
-module.exports = { activePlan, returnContext, planReturn, amountsFor };
+module.exports = { activePlan, changeView, returnContext, planReturn, amountsFor };
