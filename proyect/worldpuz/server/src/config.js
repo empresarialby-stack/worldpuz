@@ -15,6 +15,8 @@ module.exports = {
   jwtSecretIsDefault: EXAMPLE_SECRETS.includes(envSecret) || envSecret.length < MIN_SECRET, // db/migrate.js pone uno propio
   jwtExpires: '7d',
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  brevoApiKey: process.env.BREVO_API_KEY || '',
+  mailFrom: process.env.MAIL_FROM || '',
   adminUsername: process.env.ADMIN_USERNAME || 'admin',
   adminPassword: goodAdminPassword ? envAdminPassword : '', // vacía si falta, es corta o es la pública
   publicAdminPassword: PUBLIC_ADMIN_PASSWORD,

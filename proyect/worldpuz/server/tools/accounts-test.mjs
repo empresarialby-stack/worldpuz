@@ -1,5 +1,5 @@
 // Google obligatorio y una cuenta por teléfono, contra una API con una base DE PRUEBAS arrancada así:
-//   GOOGLE_CLIENT_ID=prueba RATE_LIMIT_SCALE=100 node -r ./server/tools/fake-google.cjs server/src/index.js
+//   GOOGLE_CLIENT_ID=prueba BREVO_API_KEY=prueba MAIL_FROM=prueba@example.com RATE_LIMIT_SCALE=100 node -r ./server/tools/fake-google.cjs server/src/index.js
 // Uso: ADMIN_PASSWORD=... npm run accounts -- http://localhost:4000
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -29,7 +29,7 @@ const login = (identifier, device) => raw('POST', '/auth/login', { identifier, p
 
 const admin = { token: (await raw('POST', '/admin/login', { username: 'admin', password: process.env.ADMIN_PASSWORD })).token };
 const settings = (s) => raw('PUT', '/admin/settings', s, admin);
-await settings({ google_only_signup: 1, google_to_withdraw: 1, one_account_per_device: 1 });
+await settings({ google_only_signup: 1, google_to_withdraw: 1, one_account_per_device: 1, email_code: 0 });
 
 // Solo Google
 const cfg = await raw('GET', '/config');
@@ -92,6 +92,52 @@ const linked = await link('iris', 'Password123');
 check('se vincula y toma el correo de Google', linked.user?.googleLinked && linked.user.email === `iris.${uniq}@gmail.com`, linked);
 check('ya se puede retirar', (await withdraw()).status === 200);
 check('y entrar con Google en la misma cuenta', (await google('iris', phoneI)).user?.id === iris.user.id);
+await settings({ google_only_signup: 1 });
+
+// El botón con el diseño de la web entrega un permiso de acceso en vez de una credencial
+const access = (name, claims, opts, device = phone(), body) => raw('POST', '/auth/google', { access: credential(name, claims, opts), ...body }, { device });
+const jose = await access('jose');
+check('se entra con el botón propio', jose.created && jose.user.email === `jose.${uniq}@gmail.com`, jose);
+check('un permiso dado a otra web se rechaza', (await access('jose', {}, { aud: 'otra' })).code === 'GOOGLE_INVALID');
+check('un permiso inventado se rechaza', (await access('jose', {}, { key: stranger })).code === 'GOOGLE_INVALID');
+check('un permiso con el correo sin verificar se rechaza', (await access('jose', { email_verified: false })).code === 'GOOGLE_INVALID');
+
+// Código por correo
+await settings({ email_code: 1 });
+const mailTo = (name) => JSON.parse(fs.readFileSync(`${os.tmpdir()}/worldpuz-fake-mail/${name}.${uniq}@gmail.com`));
+const codeFor = (name) => /^\d{6}/.exec(mailTo(name).subject)[0];
+const send = (ticket, code, device) => raw('POST', '/auth/code', { ticket, code }, { device });
+const phoneK = phone();
+const kike = await access('kike', {}, {}, phoneK, { username: `kike_${uniq}`, ref: ana.user.refCode });
+check('una cuenta nueva pide el código y aún no entra', kike.codeRequired && !kike.token && !kike.user && !JSON.stringify(kike).includes(codeFor('kike')), kike);
+check('y todavía no existe', !(await raw('GET', `/admin/users?q=kike_${uniq}`, undefined, admin))[0]);
+const good = codeFor('kike');
+check('un código equivocado no vale', (await send(kike.ticket, good === '000000' ? '000001' : '000000', phoneK)).code === 'CODE_WRONG');
+check('el código de otro ticket no vale', (await send('f'.repeat(48), good, phoneK)).code === 'CODE_EXPIRED');
+const both = await Promise.all([send(kike.ticket, good, phoneK), send(kike.ticket, good, phoneK)]);
+const done = both.find(r => r.token);
+check('el bueno crea la cuenta, una sola vez', both.filter(r => r.token).length === 1 && done.user.username === `kike_${uniq}` && done.user.referredBy === ana.user.id, both);
+check('la segunda vez ya no lo pide', !!(await access('kike', {}, {}, phoneK)).token);
+check('otro teléfono con cuenta se rechaza antes de mandar nada', (await access('leo', {}, {}, phoneK)).code === 'DEVICE_TAKEN' && !fs.existsSync(`${os.tmpdir()}/worldpuz-fake-mail/leo.${uniq}@gmail.com`));
+const joseAgain = await access('jose');
+check('quien ya entraba con Google lo escribe una vez', joseAgain.codeRequired && (await send(joseAgain.ticket, codeFor('jose'))).user?.id === jose.user.id && !!(await access('jose')).token);
+const mia = await access('mia');
+const wrong = await Promise.all(Array.from({ length: 8 }, () => send(mia.ticket, 'nada')));
+check('con cinco fallos deja de valer, aunque luego sea el bueno', wrong.filter(r => r.code === 'CODE_WRONG').length === 4 && (await send(mia.ticket, codeFor('mia'))).code === 'CODE_EXPIRED', wrong);
+check('hay que esperar para pedir otro', (await raw('POST', '/auth/code/resend', { ticket: mia.ticket })).code === 'WAIT');
+const many = [];
+for (let i = 0; i < 6; i++) many.push((await access('mia')).status);
+check('cinco códigos por hora a un mismo correo', many.filter(x => x === 200).length === 4 && many.at(-1) === 429, many);
+const failed = await access('sincorreo');
+check('si el correo no sale, lo dice y no crea nada', failed.status === 503 && /correo/.test(failed.error), failed);
+await settings({ google_only_signup: 0 });
+const nora = `nora.${uniq}`;
+const reg = await raw('POST', '/auth/register', { username: `nora_${uniq}`, email: `${nora}@gmail.com`, password: 'Password123' }, { device: phone() });
+const noraIn = await send(reg.ticket, codeFor('nora'), phone());
+check('el registro con contraseña también lo pide', reg.codeRequired && !!noraIn.token, noraIn);
+const tie = await raw('POST', '/auth/google/link', { access: credential('noragoogle'), password: 'Password123' }, { token: noraIn.token });
+const tied = await send(tie.ticket, codeFor('noragoogle'));
+check('vincular Google lo pide y después queda vinculado', tie.codeRequired && tied.user?.googleLinked && !tied.token, tied);
 await settings({ google_only_signup: 1 });
 
 console.log(`\n${ok} correctas, ${fail} con error`);

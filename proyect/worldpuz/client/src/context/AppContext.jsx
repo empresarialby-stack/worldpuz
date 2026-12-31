@@ -143,6 +143,7 @@ export function AppProvider({ children }) {
 
   const enter = useCallback(async (path, body) => {
     const out = await post(path, body);
+    if (!out.token) { if (out.user) setUser(out.user); return out; } // falta el código, o ya había sesión
     setToken(out.token);
     setUser(out.user);
     await refreshMe();
@@ -156,8 +157,10 @@ export function AppProvider({ children }) {
       login: (identifier, password) => enter('/auth/login', { identifier, password }),
       register: (data) => enter('/auth/register', data),
       changePassword: (current, next) => enter('/auth/password', { current, next }),
-      googleLogin: (credential, ref, username) => enter('/auth/google', { credential, ref, username }),
-      linkGoogle: async (credential, password) => setUser((await post('/auth/google/link', { credential, password })).user)
+      googleLogin: (google, ref, username) => enter('/auth/google', { ...google, ref, username }),
+      linkGoogle: (google, password) => enter('/auth/google/link', { ...google, password }),
+      confirmCode: (ticket, code) => enter('/auth/code', { ticket, code }),
+      resendCode: (ticket) => post('/auth/code/resend', { ticket })
     }}>
       {children}
     </Ctx.Provider>

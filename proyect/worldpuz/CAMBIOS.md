@@ -5,6 +5,14 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Botón de Google propio y código por correo (31 de diciembre)
+
+- «Continuar con Google» lleva el diseño de la página al entrar, al crear cuenta y al vincular en el perfil. Si la ventana de Google no se abre en algún navegador, sale el botón original de Google.
+- Para verificar la cuenta llega al correo un código de 6 números. Se pide una vez por cuenta: al crearla, al vincular Google o la próxima vez que entre con Google quien ya lo usaba. La cuenta nueva no existe hasta escribirlo.
+- El código vale 10 minutos y 5 intentos. Se puede pedir otro cada minuto, con un máximo de 5 por hora a un mismo correo.
+- Quien entra con usuario y contraseña en una cuenta que ya existía no tiene que escribirlo.
+- Empieza a valer cuando Render tiene `BREVO_API_KEY` y `MAIL_FROM` ([DEPLOY.md](DEPLOY.md)). Se quita en **Ajustes, Cuentas**.
+
 ## Cuentas verificadas con Google y una por teléfono (31 de diciembre)
 
 ### Google

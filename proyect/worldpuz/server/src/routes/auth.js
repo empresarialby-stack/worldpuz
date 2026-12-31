@@ -17,7 +17,8 @@ const { tellAdmins } = require('../lib/admin-events');
 const { loginGuard } = require('../lib/guard');
 const { googleRules } = require('../lib/settings');
 const { verifyGoogle } = require('../lib/google');
-const { claimDevice, rememberDevice, enterDevice } = require('../lib/devices');
+const { claimDevice, checkDevice, rememberDevice, enterDevice } = require('../lib/devices');
+const { codeNeeded, askCode, resendCode, useCode } = require('../lib/codes');
 const { disconnectUser } = require('../ws');
 
 const router = express.Router();
@@ -49,15 +50,15 @@ function checkUsername(username) {
 }
 
 // Guarda la cuenta nueva con su billetera, su teléfono y quien la invitó.
-async function createUser(req, { username, email, hash = null, sub = null, referrer, welcome }) {
+async function createUser(req, { username, email, hash = null, sub = null, referrer, verified, welcome }) {
   let code = mkRefCode();
   while (await db.get('SELECT id FROM users WHERE ref_code = ?', [code])) code = mkRefCode();
   return db.tx(async () => {
     await claimDevice(req, null);
     const { lastInsertRowid: id } = await db.run(`
-      INSERT INTO users (username, email, password_hash, avatar_color, ref_code, referred_by, register_ip, google_sub)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-      [username, email, hash, avatarColor(username), code, referrer ? referrer.id : null, req.ip || '', sub]);
+      INSERT INTO users (username, email, password_hash, avatar_color, ref_code, referred_by, register_ip, google_sub, email_verified_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      [username, email, hash, avatarColor(username), code, referrer ? referrer.id : null, req.ip || '', sub, verified ? new Date().toISOString() : null]);
     await rememberDevice(req, id);
     await ensureWallet(id);
     if (referrer) await onRegister(id, referrer.id, (req.ip || '') === (referrer.register_ip || ''));
@@ -85,85 +86,139 @@ router.post('/register', rateLimit(), async (req, res) => {
   if (!isEmail(email) || email.length > 120) throw badRequest('Correo electrónico inválido (usa tu Gmail)');
   checkPassword(password);
 
+  await checkFree(username, email);
+  await findReferrer(ref);
+  await checkDevice(req, null);
+  newAccounts.check(req); // solo cuentan las altas con datos correctos
+  const data = { username, email, hash: await bcrypt.hash(password, 10), ref };
+  if (await codeNeeded()) return res.json(await askCode('register', email.toLowerCase(), data));
+  res.json(await finishRegister(req, data, false));
+});
+
+async function checkFree(username, email) {
   const dup = await db.get('SELECT id FROM users WHERE lower(username) = lower(?) OR (email IS NOT NULL AND lower(email) = lower(?))', [username, email]);
   if (dup) throw badRequest('El nombre de usuario o el correo ya están registrados');
+}
 
+// Las funciones finish* hacen lo pedido: al momento, o después de acertar el código (`verified`).
+// Vuelven a comprobar lo que pudo cambiar mientras se esperaba el código.
+async function finishRegister(req, { username, email, hash, ref }, verified) {
+  await checkFree(username, email);
   const referrer = await findReferrer(ref);
-  newAccounts.check(req); // solo cuentan las altas con datos correctos
-  const userId = await createUser(req, {
-    username, email, hash: await bcrypt.hash(password, 10), referrer,
-    welcome: 'Completa desafíos de criptomonedas, consigue recompensas e invita amigos.'
-  });
-
+  const userId = await createUser(req, { username, email, hash, referrer, verified, welcome: 'Completa desafíos de criptomonedas, consigue recompensas e invita amigos.' });
   const user = await getUserFull(userId);
   await logActivity('register', { id: user.id, username: user.username }, 'se unió a Worldpuz');
   await tellRegister(user, referrer);
-  res.json({ token: await signUser(user), user });
+  return { token: await signUser(user), user };
+}
+
+// Acceso con Google: entra, o crea la cuenta vinculada. El código se pide una vez por cuenta.
+router.post('/google', rateLimit(), async (req, res) => {
+  const info = await verifyGoogle(req.body);
+  if (!info) throw badRequest('No se pudo validar el acceso con Google. Inténtalo de nuevo.', 'GOOGLE_INVALID');
+  const user = await googleUser(info);
+  if (user) {
+    await checkDevice(req, user.id);
+    if (!user.email_verified_at && await codeNeeded()) return res.json(await askCode('google', info.email, info));
+    return res.json(await finishGoogle(req, info, false));
+  }
+  const data = { ...info, ref: req.body.ref, username: String(req.body.username || '').trim() };
+  if (data.username) await checkName(data.username);
+  await findReferrer(data.ref);
+  await checkDevice(req, null);
+  newAccounts.check(req);
+  if (await codeNeeded()) return res.json(await askCode('google', info.email, data));
+  res.json(await finishGoogle(req, data, false));
 });
 
-// Acceso con Google: valida el ID token y entra o crea la cuenta vinculada.
-router.post('/google', rateLimit(), async (req, res) => {
-  const { credential, ref } = req.body || {};
-  const info = await verifyGoogle(credential);
-  if (!info) throw badRequest('No se pudo validar el acceso con Google. Inténtalo de nuevo.', 'GOOGLE_INVALID');
-  const { sub, email } = info;
-  let user = await db.get('SELECT id, status FROM users WHERE google_sub = ?', [sub]);
-  if (!user) user = await db.get('SELECT id, status FROM users WHERE email IS NOT NULL AND lower(email) = ?', [email]);
+async function googleUser({ sub, email }) {
+  const user = await db.get('SELECT id, status, email_verified_at FROM users WHERE google_sub = ?', [sub])
+    || await db.get('SELECT id, status, email_verified_at FROM users WHERE email IS NOT NULL AND lower(email) = ?', [email]);
+  if (user?.status === 'suspended') throw badRequest('Tu cuenta está suspendida. Contacta con soporte.', 'SUSPENDED');
+  return user;
+}
 
+async function checkName(username) {
+  checkUsername(username);
+  if (await db.get('SELECT id FROM users WHERE lower(username) = lower(?)', [username])) throw badRequest('Ese nombre de usuario ya está en uso. Elige otro', 'NAME_TAKEN');
+}
+
+async function finishGoogle(req, { sub, email, ref, username }, verified) {
+  const user = await googleUser({ sub, email });
   if (user) {
-    if (user.status === 'suspended') throw badRequest('Tu cuenta está suspendida. Contacta con soporte.', 'SUSPENDED');
     await enterDevice(req, user.id);
     // Al vincular por correo se quita la contraseña y se cierran las sesiones: nadie comprobó ese correo al
     // registrarse, así que otra persona pudo crear la cuenta antes para entrar después en ella.
     const linked = await db.run('UPDATE users SET google_sub = ?, password_hash = NULL, token_version = token_version + 1 WHERE id = ? AND google_sub IS NULL', [sub, user.id]);
     if (linked.changes) disconnectUser(user.id);
+    if (verified) await markVerified(user.id);
     await accrueUser(user.id);
     const full = await getUserFull(user.id);
-    return res.json({ token: await signUser(full), user: full, created: false });
+    return { token: await signUser(full), user: full, created: false };
   }
 
   const referrer = await findReferrer(ref);
   // El nombre lo elige la persona. Si no escribe ninguno, sale de su correo.
-  let username = String(req.body.username || '').trim();
-  if (username) {
-    checkUsername(username);
-    if (await db.get('SELECT id FROM users WHERE lower(username) = lower(?)', [username])) throw badRequest('Ese nombre de usuario ya está en uso. Elige otro', 'NAME_TAKEN');
-  } else {
+  if (username) await checkName(username);
+  else {
     username = email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 14) || 'user';
     if (!isUsername(username) || isReservedName(username)) username = `user_${username}`.slice(0, 20);
     while (await db.get('SELECT id FROM users WHERE lower(username) = lower(?)', [username])) {
       username = `${username.slice(0, 14)}${Math.floor(Math.random() * 900 + 100)}`.slice(0, 20);
     }
   }
-  newAccounts.check(req);
   const userId = await createUser(req, {
-    username, email, sub, referrer,
+    username, email, sub, referrer, verified,
     welcome: 'Tu cuenta de Google está vinculada. Completa desafíos de criptomonedas, consigue recompensas e invita amigos.'
   });
-
   const full = await getUserFull(userId);
   await logActivity('register', { id: full.id, username: full.username }, 'se unió a Worldpuz con Google');
   await tellRegister(full, referrer);
-  res.json({ token: await signUser(full), user: full, created: true });
-});
+  return { token: await signUser(full), user: full, created: true };
+}
+
+const markVerified = (userId) => db.run('UPDATE users SET email_verified_at = ? WHERE id = ?', [new Date().toISOString(), userId]);
 
 // Vincular Google a la cuenta abierta. Su correo pasa a ser el de Google, que sí está comprobado.
 // Pide la contraseña: quien encuentre un teléfono con la sesión abierta no puede quedarse la cuenta.
 router.post('/google/link', auth, rateLimit({ max: 20, by: 'user' }), async (req, res) => {
-  const user = await db.get('SELECT id, password_hash, google_sub FROM users WHERE id = ?', [req.userId]);
-  if (user.google_sub) throw badRequest('Tu cuenta ya está vinculada a Google', 'ALREADY_LINKED');
+  const user = await db.get('SELECT id, password_hash FROM users WHERE id = ?', [req.userId]);
   guard.take(req.ip, `#${user.id}`);
   if (!await bcrypt.compare(String(req.body?.password || ''), user.password_hash || NO_HASH)) throw badRequest('La contraseña no es correcta');
   guard.ok(req.ip, `#${user.id}`);
-  const info = await verifyGoogle(req.body?.credential);
+  const info = await verifyGoogle(req.body);
   if (!info) throw badRequest('No se pudo validar el acceso con Google. Inténtalo de nuevo.', 'GOOGLE_INVALID');
-  const other = await db.get('SELECT id FROM users WHERE id <> ? AND (google_sub = ? OR lower(email) = ?)', [user.id, info.sub, info.email]);
-  if (other) throw badRequest('Esa cuenta de Google ya se usa en otra cuenta de Worldpuz', 'GOOGLE_USED');
-  await db.run('UPDATE users SET google_sub = ?, email = ? WHERE id = ? AND google_sub IS NULL', [info.sub, info.email, user.id]);
-  await notify(user.id, 'Google vinculado', `Ya puedes entrar con ${info.email}.`, 'account');
-  tellAdmins('users');
-  res.json({ user: await getUserFull(user.id) });
+  const data = { ...info, userId: user.id };
+  await checkLink(data);
+  if (await codeNeeded()) return res.json(await askCode('link', info.email, data));
+  res.json(await finishLink(req, data, false));
 });
+
+async function checkLink({ userId, sub, email }) {
+  const user = await db.get("SELECT google_sub FROM users WHERE id = ? AND status = 'active'", [userId]);
+  if (!user) throw badRequest('Esta cuenta ya no está activa');
+  if (user.google_sub) throw badRequest('Tu cuenta ya está vinculada a Google', 'ALREADY_LINKED');
+  const other = await db.get('SELECT id FROM users WHERE id <> ? AND (google_sub = ? OR lower(email) = ?)', [userId, sub, email]);
+  if (other) throw badRequest('Esa cuenta de Google ya se usa en otra cuenta de Worldpuz', 'GOOGLE_USED');
+}
+
+async function finishLink(req, data, verified) {
+  await checkLink(data);
+  const { userId, sub, email } = data;
+  await db.run('UPDATE users SET google_sub = ?, email = ? WHERE id = ? AND google_sub IS NULL', [sub, email, userId]);
+  if (verified) await markVerified(userId);
+  await notify(userId, 'Google vinculado', `Ya puedes entrar con ${email}.`, 'account');
+  tellAdmins('users');
+  return { user: await getUserFull(userId) };
+}
+
+// El código que llegó al correo. Si es correcto, se termina lo que estaba esperando.
+const FINISH = { register: finishRegister, google: finishGoogle, link: finishLink };
+router.post('/code', rateLimit(), async (req, res) => {
+  const { kind, payload } = await useCode(req.body?.ticket, req.body?.code);
+  res.json(await FINISH[kind](req, payload, true));
+});
+router.post('/code/resend', rateLimit({ max: 10 }), async (req, res) => res.json(await resendCode(req.body?.ticket)));
 
 router.post('/login', rateLimit(), async (req, res) => {
   const { identifier, password } = req.body || {};

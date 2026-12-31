@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { Button, Field, Loader } from '../components/UI';
 import { LogoMark } from '../components/Icons';
 import GoogleButton from '../components/GoogleButton';
+import CodeForm, { usePendingCode } from '../components/CodeForm';
 
 export default function Register() {
   const { register, googleLogin, toast, config } = useApp();
@@ -19,9 +20,15 @@ export default function Register() {
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [pending, setPending] = usePendingCode('auth');
   const google = !!config?.google?.clientId;
   const onlyGoogle = !!config?.google?.onlySignup;
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+
+  const enterApp = () => {
+    toast('Tu cuenta está lista');
+    nav('/', { replace: true });
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -30,9 +37,9 @@ export default function Register() {
     setProblem('');
     setBusy(true);
     try {
-      await register({ ...form, ref: form.ref.trim() || undefined });
-      toast('Cuenta creada');
-      nav('/', { replace: true });
+      const out = await register({ ...form, ref: form.ref.trim() || undefined });
+      if (out.codeRequired) setPending(out);
+      else enterApp();
     } catch (err) {
       setProblem(err.message);
     } finally {
@@ -40,14 +47,14 @@ export default function Register() {
     }
   };
 
-  const onGoogle = async (credential) => {
+  const onGoogle = async (answer) => {
     if (googleBusy) return;
     setProblem('');
     setGoogleBusy(true);
     try {
-      await googleLogin(credential, form.ref.trim() || undefined, form.username.trim() || undefined);
-      toast('Cuenta lista con Google');
-      nav('/', { replace: true });
+      const out = await googleLogin(answer, form.ref.trim() || undefined, form.username.trim() || undefined);
+      if (out.codeRequired) setPending(out);
+      else enterApp();
     } catch (err) {
       setProblem(err.message);
     } finally {
@@ -60,11 +67,11 @@ export default function Register() {
       <div className="auth-card">
         <Link to="/" className="auth-logo" aria-label="Volver a Inicio"><LogoMark size={56} /></Link>
         <div className="auth-intro">
-          <h1>Crea tu cuenta</h1>
+          <h1>{pending ? 'Verifica tu cuenta' : 'Crea tu cuenta'}</h1>
           {refParam && <p className="badge ok">Te invitaron con el código {refParam}</p>}
         </div>
         {problem && <p className="note" role="alert">{problem}</p>}
-        {!config ? <Loader /> : (
+        {pending ? <CodeForm pending={pending} setPending={setPending} onDone={enterApp} /> : !config ? <Loader /> : (
           <>
             <form onSubmit={submit}>
               <Field label={onlyGoogle ? 'Nombre de usuario (opcional)' : 'Nombre de usuario'} hint="De 3 a 20 letras, números o guiones bajos. Lo ven los demás">
@@ -86,8 +93,7 @@ export default function Register() {
               {!onlyGoogle && <Button className="btn-lg btn-block" disabled={busy || googleBusy}>{busy ? 'Creando cuenta…' : 'Crear cuenta'}</Button>}
             </form>
             {google && !onlyGoogle && <div className="auth-divider"><span>o</span></div>}
-            <GoogleButton onCredential={onGoogle} />
-            {googleBusy && <small className="session-note">Creando tu cuenta…</small>}
+            <GoogleButton onGoogle={onGoogle} busy={googleBusy} />
             {config.oneAccountPerDevice && <small className="session-note">Solo se permite una cuenta por teléfono. Para comprobarlo guardamos un identificador de este dispositivo.</small>}
           </>
         )}

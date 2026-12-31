@@ -21,7 +21,7 @@ async function googleKey(kid) {
   return jwk ? crypto.createPublicKey({ key: jwk, format: 'jwk' }) : null;
 }
 
-async function verifyGoogle(credential) {
+async function fromCredential(credential) {
   // Sin nuestro ID de cliente no se puede saber si la credencial se emitió para esta web.
   if (!cfg.googleClientId || typeof credential !== 'string' || credential.length > 5000) return null;
   const kid = jwt.decode(credential, { complete: true })?.header?.kid;
@@ -40,5 +40,25 @@ async function verifyGoogle(credential) {
     return { sub: String(info.sub), email: String(info.email).toLowerCase() };
   } catch { return null; }
 }
+
+// El botón con el diseño de la web entrega un permiso de acceso. Se pregunta a Google de quién es,
+// y solo vale si se emitió para esta web: uno conseguido en otra página no sirve para entrar aquí.
+async function fromAccess(access) {
+  if (!cfg.googleClientId || typeof access !== 'string' || !access || access.length > 5000) return null;
+  let res;
+  try {
+    res = await fetch('https://oauth2.googleapis.com/tokeninfo', { method: 'POST', body: new URLSearchParams({ access_token: access }), signal: AbortSignal.timeout(10000) });
+    if (res.status >= 500) throw new Error(`Google respondió ${res.status}`);
+  } catch (e) {
+    console.error('[worldpuz] permiso de Google:', e.message);
+    throw Object.assign(new Error('No se pudo hablar con Google. Inténtalo de nuevo en un momento.'), { status: 503, expose: true });
+  }
+  const info = await res.json().catch(() => null);
+  if (!res.ok || info?.aud !== cfg.googleClientId || !info.sub || !info.email || String(info.email_verified) !== 'true') return null;
+  return { sub: String(info.sub), email: String(info.email).toLowerCase() };
+}
+
+// `body` trae `access` (botón propio) o `credential` (botón de Google).
+const verifyGoogle = (body) => (body?.access ? fromAccess(body.access) : fromCredential(body?.credential));
 
 module.exports = { verifyGoogle };
