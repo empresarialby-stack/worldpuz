@@ -5,6 +5,23 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Eventos de puzzles con premios (31 de diciembre)
+
+### Para los usuarios
+- Mientras hay un evento, Inicio lo muestra arriba del todo con la cuenta atrás, los premios y quién va primero.
+- Se juega en **Jugar**, sin límite de puzzles. Los del evento no pagan CPZ por separado ni gastan los del día.
+- Gana quien más puzzles resuelve. En un empate va delante quien llegó antes a esa cantidad. La clasificación se actualiza sola.
+- Al terminar, los puestos con premio lo reciben en su saldo, sin anuncio, con un aviso y su línea en Historial. Los ganadores se ven durante 24 horas.
+- Un puzzle que se acaba después del final no cuenta.
+
+### En administración, Eventos
+- Se crea con nombre, duración (24 horas de salida) y el premio de cada uno de los 10 puestos. Se ve cuánto suma en CPZ y en USDT.
+- Se activa al momento o a una fecha y hora, y termina solo. Todos los usuarios reciben un aviso al empezar. Solo hay un evento en marcha a la vez.
+- Al desactivarlo antes de tiempo se elige entre pagar a los 10 primeros o cancelar sin premios.
+- En marcha se puede cambiar la duración y subir premios, pero no bajarlos.
+- La clasificación enseña el tiempo medio por puzzle de cada jugador, para detectar programas automáticos. Una cuenta suspendida no cobra.
+- Hay un permiso nuevo, «Eventos». Las cuentas de administrador que ya existían lo reciben; a los moderadores se les da desde Equipo.
+
 ## Panel en tiempo real y equipo para todos los administradores (30 de diciembre)
 
 ### Avisos al momento

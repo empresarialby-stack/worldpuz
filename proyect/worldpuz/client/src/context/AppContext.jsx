@@ -5,7 +5,7 @@ const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 let toastSeq = 0;
-const TOAST_KINDS = ['deposit', 'withdrawal', 'payment', 'news', 'support', 'spin']; // lo demás ya se ve en su pantalla
+const TOAST_KINDS = ['deposit', 'withdrawal', 'payment', 'news', 'support', 'spin', 'event']; // lo demás ya se ve en su pantalla
 const DEFAULT_COIN = { name: 'CoinsPuzz', symbol: 'CPZ', value: 0.01 };
 const wsUrl = () => {
   const url = new URL(`${API_BASE || window.location.origin}/ws`);
@@ -13,6 +13,9 @@ const wsUrl = () => {
   if (getToken()) url.searchParams.set('token', getToken());
   return url;
 };
+
+// Las horas llegan como tiempo restante, para no depender del reloj del dispositivo.
+const timed = (e) => e && { ...e, startsAt: Date.now() + e.startsInMs, endsAt: Date.now() + e.endsInMs };
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -25,6 +28,7 @@ export function AppProvider({ children }) {
   const [config, setConfig] = useState(null);
   const [activity, setActivity] = useState(null);
   const [ranking, setRanking] = useState(null);
+  const [event, setEvent] = useState(null);
   const [toasts, setToasts] = useState([]);
 
   const toast = useCallback((message, type = 'ok') => {
@@ -66,7 +70,11 @@ export function AppProvider({ children }) {
     return () => { stop = true; clearTimeout(timer); };
   }, [refreshMe]);
 
+  // Va aparte: si falla, el resto de la página carga igual.
+  const loadEvent = useCallback(() => get('/events/current').then(d => setEvent(timed(d.event))).catch(() => {}), []);
+
   const loadPublic = useCallback(async () => {
+    loadEvent();
     try {
       const [c, a, r] = await Promise.all([get('/config'), get('/activity?limit=30'), get('/ranking')]);
       setConfig(c);
@@ -76,7 +84,7 @@ export function AppProvider({ children }) {
     } catch (e) {
       setOffline(!!e.network);
     }
-  }, []);
+  }, [loadEvent]);
 
   // Respaldo del tiempo real: refresco periódico, más rápido si no hay conexión.
   useEffect(() => { loadPublic(); }, [loadPublic]);
@@ -98,6 +106,7 @@ export function AppProvider({ children }) {
         const { type, payload } = JSON.parse(ev.data);
         if (type === 'activity') setActivity(a => [payload, ...(a || []).filter(x => x.id !== payload.id)].slice(0, 30));
         if (type === 'ranking') setRanking(payload);
+        if (type === 'event') setEvent(timed(payload));
         if (type === 'notification') {
           refreshMe();
           if (TOAST_KINDS.includes(payload.kind)) toast(payload.title);
@@ -124,7 +133,7 @@ export function AppProvider({ children }) {
   return (
     <Ctx.Provider value={{
       user, wallet, unread, booting, live, slow, offline, config, coin: config?.coin || DEFAULT_COIN,
-      activity, ranking, toasts, toast, refreshMe, setUnread, setWallet,
+      activity, ranking, event, loadEvent, toasts, toast, refreshMe, setUnread, setWallet,
       login: (identifier, password) => enter('/auth/login', { identifier, password }),
       register: (data) => enter('/auth/register', data),
       googleLogin: (credential, ref) => enter('/auth/google', { credential, ref })

@@ -4,6 +4,7 @@ import { get } from '../api';
 import { assetUrl } from '../asset';
 import { useApp } from '../context/AppContext';
 import AdClaim, { PendingList, usePending } from '../components/AdClaim';
+import EventCard from '../components/EventCard';
 import Countdown from '../components/Countdown';
 import { Button, Coins, Empty, Loader, PageHead } from '../components/UI';
 import Icon from '../components/Icons';
@@ -32,6 +33,8 @@ export default function Play() {
   return (
     <>
       <PageHead title="Puzzles">Cada día te tocan puzzles distintos al azar. Coloca las tres piezas que faltan.</PageHead>
+
+      <EventCard full />
 
       {can ? (
         <section className="card play-head">

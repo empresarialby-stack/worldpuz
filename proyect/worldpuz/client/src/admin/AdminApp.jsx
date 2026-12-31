@@ -15,6 +15,7 @@ import Stats from './Stats';
 import Settings from './Settings';
 import Tickets from './Tickets';
 import Roulette from './Roulette';
+import Events from './Events';
 import Team from './Team';
 
 // Panel de administración independiente y protegido (/admin).
@@ -23,10 +24,11 @@ const TABS = [
   { to: '/admin/users', icon: 'users', label: 'Usuarios', needs: ['users'], page: <Users /> },
   { to: '/admin/plans', icon: 'card', label: 'Planes', needs: ['plans'], page: <PlansAdmin /> },
   { to: '/admin/roulette', icon: 'wheel', label: 'Ruleta', needs: ['roulette'], page: <Roulette /> },
+  { to: '/admin/events', icon: 'trophy', label: 'Eventos', needs: ['events'], page: <Events /> },
   { to: '/admin/library', icon: 'image', label: 'Puzzles', needs: ['library'], page: <Library /> },
   { to: '/admin/finance', icon: 'cash', label: 'Finanzas', needs: ['finance', 'settings'], page: <Finance /> },
   { to: '/admin/referrals', icon: 'gift', label: 'Referidos', needs: ['referrals'], page: <Referrals /> },
-  { to: '/admin/stats', icon: 'trophy', label: 'Estadísticas', needs: ['stats'], page: <Stats /> },
+  { to: '/admin/stats', icon: 'chart', label: 'Estadísticas', needs: ['stats'], page: <Stats /> },
   { to: '/admin/tickets', icon: 'support', label: 'Tickets', needs: ['tickets'], page: <Tickets /> },
   { to: '/admin/team', icon: 'shield', label: 'Equipo', team: true, page: <Team /> },
   { to: '/admin/settings', icon: 'settings', label: 'Ajustes', page: <Settings /> } // todos pueden cambiar su contraseña
@@ -35,7 +37,7 @@ const TABS = [
 // Adónde lleva cada aviso.
 const linkFor = (topic, me) => ({
   deposits: '/admin/finance?tab=deposits', withdrawals: '/admin/finance?tab=withdrawals',
-  tickets: '/admin/tickets', referrals: '/admin/referrals',
+  tickets: '/admin/tickets', events: '/admin/events', referrals: '/admin/referrals',
   plans: me.permissions.includes('users') ? '/admin/users' : '/admin/finance?tab=txs'
 }[topic]);
 

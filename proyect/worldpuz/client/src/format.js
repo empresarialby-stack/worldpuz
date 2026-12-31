@@ -27,3 +27,7 @@ export function timeAgo(iso) {
   return `hace ${Math.floor(s / 86400)} d`;
 }
 export const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.max(0, sec) % 60).padStart(2, '0')}`;
+export function duration(minutes) {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return [h && `${h} ${h === 1 ? 'hora' : 'horas'}`, m && `${m} ${m === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' y ');
+}

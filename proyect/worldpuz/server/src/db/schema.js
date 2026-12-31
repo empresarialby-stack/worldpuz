@@ -319,6 +319,44 @@ CREATE TABLE IF NOT EXISTS deposit_proofs (
   data       BYTEA NOT NULL
 );
 
+-- Eventos: se juegan aparte de los puzzles diarios y solo cobran los 10 primeros.
+-- prizes: lista JSON de 10 importes en CPZ (unidades de 1e4), del puesto 1 al 10.
+CREATE TABLE IF NOT EXISTS events (
+  id               SERIAL PRIMARY KEY,
+  name             TEXT NOT NULL,
+  description      TEXT NOT NULL DEFAULT '',
+  prizes           TEXT NOT NULL,
+  duration_minutes INTEGER NOT NULL,
+  status           TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','scheduled','active','finished','cancelled')),
+  starts_at        TEXT,
+  ends_at          TEXT,
+  created_at       TEXT NOT NULL DEFAULT ${NOW_ISO}
+);
+CREATE UNIQUE INDEX IF NOT EXISTS events_one_active ON events(status) WHERE status = 'active';
+
+ALTER TABLE game_sessions ADD COLUMN IF NOT EXISTS event_id INTEGER REFERENCES events(id);
+
+CREATE TABLE IF NOT EXISTS event_results (
+  id           SERIAL PRIMARY KEY,
+  event_id     INTEGER NOT NULL REFERENCES events(id),
+  session_id   INTEGER NOT NULL UNIQUE REFERENCES game_sessions(id),
+  user_id      INTEGER NOT NULL REFERENCES users(id),
+  puzzle_id    INTEGER NOT NULL REFERENCES puzzles(id),
+  duration_ms  INTEGER NOT NULL,
+  completed_at TEXT NOT NULL DEFAULT ${NOW_ISO}
+);
+CREATE INDEX IF NOT EXISTS idx_event_results ON event_results(event_id, user_id);
+
+CREATE TABLE IF NOT EXISTS event_winners (
+  event_id INTEGER NOT NULL REFERENCES events(id),
+  position INTEGER NOT NULL,
+  user_id  INTEGER NOT NULL REFERENCES users(id),
+  solved   INTEGER NOT NULL,
+  coins    BIGINT NOT NULL,
+  paid_at  TEXT,
+  PRIMARY KEY (event_id, position)
+);
+
 CREATE TABLE IF NOT EXISTS app_secrets (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -328,7 +366,8 @@ CREATE TABLE IF NOT EXISTS app_secrets (
 const TABLES = ['users', 'plans', 'user_plans', 'puzzles', 'game_sessions', 'game_results', 'wallets',
   'transactions', 'deposits', 'withdrawals', 'referrals', 'referral_bonuses', 'notifications',
   'support_tickets', 'support_messages', 'announcements', 'admin_users', 'audit_logs', 'activity_log',
-  'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'deposit_proofs', 'app_secrets'];
+  'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'deposit_proofs', 'app_secrets',
+  'events', 'event_results', 'event_winners'];
 
 async function ensureSchema(execFn) {
   await execFn(DDL);

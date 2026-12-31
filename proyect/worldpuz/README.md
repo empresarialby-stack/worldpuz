@@ -21,10 +21,11 @@ La lista de novedades de esta versión está en [CAMBIOS.md](CAMBIOS.md) y las g
 | Inicio | Cómo funciona, banner en vivo (nuevos usuarios, puzzles con plan, resultados de la ruleta), cómo ganar CPZ y ranking |
 | Planes | 15 planes editables. Un solo plan activo: al comprar uno superior se pierde el anterior |
 | Jugar | 26 puzzles ilustrados de 9 posiciones con 3 piezas por colocar, contra el reloj |
+| Eventos | Puzzles sin límite durante un tiempo, con premios en CPZ para los puestos del 1 al 10 |
 | Ruleta | Premios y probabilidades editables, sorteo en el servidor |
 | Referidos | Código y enlace propios para cada cuenta, con bonos y comisiones |
 | Perfil | Billetera, cambio de CPZ a USDT, depósitos, retiros, historial, soporte y comunidad |
-| `/admin` | Panel, usuarios, planes, biblioteca, ruleta, finanzas, referidos, estadísticas, tickets y ajustes |
+| `/admin` | Panel, usuarios, planes, biblioteca, ruleta, eventos, finanzas, referidos, estadísticas, tickets y ajustes |
 
 ## Requisitos
 
@@ -80,6 +81,8 @@ worldpuz/
 - **Anuncios.** Sin plan, el premio queda pendiente hasta ver el anuncio. El tiempo lo mide el servidor. Ahora es
   un anuncio simulado (`client/src/components/AdClaim.jsx`), preparado para sustituirlo por una red real.
 - **Un plan activo.** Lo garantiza un índice único en la base de datos, además del código.
+- **Eventos.** Sus partidas van en `event_results`, aparte de las diarias. El servidor los empieza y los cierra a su hora
+  (`lib/events.js`), y cada premio se paga una sola vez aunque se reinicie a medias.
 - **Retiros.** El importe se reserva al solicitarlo y vuelve al saldo si se rechaza.
 - **Tiempo real.** WebSocket en `/ws`, con consulta periódica de respaldo.
 
@@ -89,7 +92,7 @@ worldpuz/
 npm run smoke -- http://localhost:4000
 ```
 
-Recorre 119 comprobaciones contra un servidor en marcha. **Usa una base de datos de pruebas**: crea
+Recorre 146 comprobaciones contra un servidor en marcha. **Usa una base de datos de pruebas**: crea
 usuarios y cambia ajustes. Necesita la contraseña de administrador en `ADMIN_PASSWORD` si no es la de ejemplo.
 
 ## Ilustraciones

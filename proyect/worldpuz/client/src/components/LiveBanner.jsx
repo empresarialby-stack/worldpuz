@@ -4,7 +4,7 @@ import { timeAgo } from '../format';
 import { Coins } from './UI';
 import Icon from './Icons';
 
-const ICON = { register: 'user', puzzle: 'puzzle', roulette: 'wheel' };
+const ICON = { register: 'user', puzzle: 'puzzle', roulette: 'wheel', event: 'trophy' };
 
 // Banner de la comunidad: quién se une, quién completa puzzles con plan y qué
 // sale en la ruleta. Con pocos movimientos no se desplaza, para no repetirlos.

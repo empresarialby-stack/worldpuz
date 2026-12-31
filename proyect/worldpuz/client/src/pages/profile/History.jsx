@@ -5,11 +5,11 @@ import Icon from '../../components/Icons';
 import { dateTime, money, signed } from '../../format';
 
 const FILTERS = [
-  { key: '', label: 'Todo' }, { key: 'puzzle_reward', label: 'Puzzles' }, { key: 'roulette', label: 'Ruleta' },
+  { key: '', label: 'Todo' }, { key: 'puzzle_reward', label: 'Puzzles' }, { key: 'roulette', label: 'Ruleta' }, { key: 'event_prize', label: 'Eventos' },
   { key: 'daily_profit', label: 'Monedas diarias' }, { key: 'referral_bonus', label: 'Referidos' }, { key: 'swap', label: 'Cambios' },
   { key: 'plan_purchase', label: 'Planes' }, { key: 'deposit', label: 'Depósitos' }, { key: 'withdrawal_hold', label: 'Retiros' }
 ];
-const ICON = { puzzle_reward: 'puzzle', roulette: 'wheel', daily_profit: 'crown', plan_purchase: 'crown', referral_bonus: 'gift', swap: 'swap', deposit: 'deposit', admin_adjustment: 'edit' };
+const ICON = { puzzle_reward: 'puzzle', roulette: 'wheel', event_prize: 'trophy', daily_profit: 'crown', plan_purchase: 'crown', referral_bonus: 'gift', swap: 'swap', deposit: 'deposit', admin_adjustment: 'edit' };
 
 export function TxList({ items }) {
   return (

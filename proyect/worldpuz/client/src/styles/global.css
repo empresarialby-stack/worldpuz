@@ -213,6 +213,22 @@ textarea.input { min-height: 96px; resize: vertical; }
 .top-1 .pos { background: var(--accent); color: var(--on-accent); }
 .ranking .me b { color: var(--accent); }
 
+/* Eventos */
+.event { display: grid; gap: 20px; border-color: var(--accent); }
+.event-main { display: grid; gap: 8px; align-content: start; justify-items: start; min-width: 0; }
+.event-main h2 { font-size: clamp(22px, 6vw, 30px); overflow-wrap: anywhere; }
+.event-main .btn { margin-top: 6px; }
+.event-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 700; }
+.event:not(.active) .event-tag { background: var(--accent-soft); color: var(--accent); }
+.event-when { margin-top: 6px; font-weight: 600; }
+.event .countdown { margin: 0; }
+.event-me b { color: var(--accent); }
+.prize-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin-bottom: 12px; }
+.prize-grid label { display: flex; align-items: center; gap: 8px; }
+.prize-grid .pos { background: var(--surface-2); }
+.prize-grid + p { margin-bottom: 14px; }
+.stack { display: grid; gap: 10px; margin-top: 16px; }
+
 /* Planes */
 .current-plan, .linkcard, .account { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .current-plan { border-color: var(--accent); }
@@ -429,6 +445,7 @@ textarea.input { min-height: 96px; resize: vertical; }
   .steps { grid-template-columns: repeat(4, 1fr); }
   .steps li { padding: 60px 18px 20px; }
   .two-cols { grid-template-columns: 1fr 1fr; }
+  .event { grid-template-columns: 1fr 1fr; gap: 36px; padding: 24px; }
   .play-head { grid-template-columns: 1fr auto; align-items: center; }
   .play-head .small { grid-column: 1 / -1; }
 }
