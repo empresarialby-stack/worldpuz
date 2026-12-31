@@ -3,7 +3,6 @@ const { n2u, u2n, photoUrl, badRequest } = require('./util');
 const { getNumber } = require('./settings');
 const { credit, lockUser } = require('./ledger');
 const { openSession, checkSession } = require('./game');
-const { publishRankings } = require('./ranking');
 const duels = require('./duels');
 const { notify, notifyAll, logActivity } = require('./activity');
 const { tellAdmins } = require('./admin-events');
@@ -74,7 +73,6 @@ async function publish() {
   clearTimeout(timer);
   timer = null;
   broadcast('event', await current());
-  await publishRankings();
   tellAdmins('events');
 }
 function publishSoon() {

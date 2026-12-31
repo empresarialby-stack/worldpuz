@@ -45,6 +45,11 @@
 - Los 3 primeros de cada ranking semanal salen en círculos flotantes con corona de oro, plata y cobre.
 - En el perfil se pone, cambia o quita la foto. Se guarda en la base de datos, así que no se pierde al publicar. El panel puede quitar una foto inapropiada.
 
+## Ranking solo con puzzles del día y pool en vivo (31 de diciembre)
+
+- El ranking de puzzles cuenta solo los puzzles del día. Los de eventos y batallas dejan de sumar, también los ya jugados en la semana en curso.
+- En el pool se ve cómo bajan los puzzles: si entre todos se resuelven 2, aparece «-2» unos segundos al lado de los que quedan, en Inicio, en Jugar y durante la partida.
+
 ## Ajustar plan a la vista en Usuarios (31 de diciembre)
 
 - En **Administración, Usuarios** cada usuario con plan tiene el botón **Ajustar plan** en la lista. Antes solo estaba al final de su ficha.

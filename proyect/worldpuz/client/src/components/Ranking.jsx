@@ -5,7 +5,7 @@ import Podium from './Podium';
 import { Avatar, Loader } from './UI';
 
 const BOARDS = {
-  puzzles: { title: 'Más puzzles resueltos', one: 'puzzle', many: 'puzzles', empty: 'Resuelve un puzzle y ocupa el puesto 1.' },
+  puzzles: { title: 'Más puzzles resueltos', one: 'puzzle', many: 'puzzles', empty: 'Resuelve un puzzle del día y ocupa el puesto 1.' },
   invites: { title: 'Más usuarios invitados', one: 'invitado', many: 'invitados', empty: 'Invita a alguien y ocupa el puesto 1.' }
 };
 const count = (n, b) => `${n} ${n === 1 ? b.one : b.many}`;
@@ -25,7 +25,7 @@ export default function Ranking() {
         <Countdown days to={ranking.endsAt} onEnd={loadRanking} />
       </div>
       <div className="two-cols">
-        <Board board="puzzles" data={ranking.puzzles} />
+        <Board board="puzzles" data={ranking.puzzles} note="Cuentan solo los puzzles del día, no los de los eventos." />
         <Board board="invites" data={ranking.invites} note="Un invitado suma cuando se registra y completa todos sus puzzles de un día." />
       </div>
     </>
