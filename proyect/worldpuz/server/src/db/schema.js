@@ -445,6 +445,24 @@ CREATE INDEX IF NOT EXISTS idx_devices_traits ON user_devices(traits, ip);
 -- device_free: administración le deja compartir teléfono con otras cuentas.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS device_free BOOLEAN NOT NULL DEFAULT FALSE;
 
+-- Códigos enviados al correo (lib/codes.js). Del ticket y del código solo se guarda su huella.
+CREATE TABLE IF NOT EXISTS email_codes (
+  ticket     TEXT PRIMARY KEY,
+  kind       TEXT NOT NULL,
+  email      TEXT NOT NULL,
+  payload    TEXT NOT NULL,
+  code       TEXT NOT NULL,
+  tries      INTEGER NOT NULL DEFAULT 0,
+  sent_at    TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS email_sends (
+  email TEXT NOT NULL,
+  at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_email_sends ON email_sends(email, at);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TEXT;
+
 CREATE TABLE IF NOT EXISTS app_secrets (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -455,7 +473,7 @@ const TABLES = ['users', 'plans', 'user_plans', 'puzzles', 'game_sessions', 'gam
   'transactions', 'deposits', 'withdrawals', 'referrals', 'referral_bonuses', 'notifications',
   'support_tickets', 'support_messages', 'announcements', 'admin_users', 'audit_logs', 'activity_log',
   'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'deposit_proofs', 'app_secrets',
-  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'duels', 'user_photos', 'user_devices'];
+  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'duels', 'user_photos', 'user_devices', 'email_codes', 'email_sends'];
 
 async function ensureSchema(execFn) {
   await execFn(DDL);

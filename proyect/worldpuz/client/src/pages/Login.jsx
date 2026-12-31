@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { Button, Field } from '../components/UI';
 import { LogoMark } from '../components/Icons';
 import GoogleButton from '../components/GoogleButton';
+import CodeForm, { usePendingCode } from '../components/CodeForm';
 
 export default function Login() {
   const { login, googleLogin, toast, config } = useApp();
@@ -15,6 +16,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [pending, setPending] = usePendingCode('auth');
   const google = !!config?.google?.clientId;
 
   const submit = async (e) => {
@@ -32,14 +34,19 @@ export default function Login() {
     }
   };
 
-  const onGoogle = async (credential) => {
+  const enterApp = () => {
+    toast('Sesión iniciada con Google');
+    nav(location.state?.from?.pathname || '/', { replace: true });
+  };
+
+  const onGoogle = async (answer) => {
     if (googleBusy) return;
     setProblem('');
     setGoogleBusy(true);
     try {
-      await googleLogin(credential, params.get('ref') || undefined);
-      toast('Sesión iniciada con Google');
-      nav(location.state?.from?.pathname || '/', { replace: true });
+      const out = await googleLogin(answer, params.get('ref') || undefined);
+      if (out.codeRequired) setPending(out);
+      else enterApp();
     } catch (err) {
       setProblem(err.message);
     } finally {
@@ -52,11 +59,11 @@ export default function Login() {
       <div className="auth-card">
         <Link to="/" className="auth-logo" aria-label="Volver a Inicio"><LogoMark size={56} /></Link>
         <div className="auth-intro">
-          <h1>Entra en Worldpuz</h1>
+          <h1>{pending ? 'Verifica tu cuenta' : 'Entra en Worldpuz'}</h1>
         </div>
+        {pending ? <CodeForm pending={pending} setPending={setPending} onDone={enterApp} /> : <>
         {problem && <p className="note" role="alert">{problem}</p>}
-        <GoogleButton onCredential={onGoogle} />
-        {googleBusy && <small className="session-note">Validando con Google…</small>}
+        <GoogleButton onGoogle={onGoogle} busy={googleBusy} />
         {google && <div className="auth-divider"><span>o con tu contraseña</span></div>}
         <form onSubmit={submit}>
           <Field label="Usuario o correo">
@@ -72,6 +79,7 @@ export default function Login() {
         <div className="auth-alt">
           ¿No tienes cuenta? <Link to={`/register${params.get('ref') ? `?ref=${encodeURIComponent(params.get('ref'))}` : ''}`}>Crea una gratis</Link>
         </div>
+        </>}
         <small className="session-note">Tu sesión se mantiene abierta en este dispositivo.</small>
       </div>
     </div>

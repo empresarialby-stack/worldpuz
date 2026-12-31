@@ -48,6 +48,7 @@ const DEFAULTS = {
   // Las dos de Google solo valen si el servidor tiene GOOGLE_CLIENT_ID.
   google_only_signup: '1',
   google_to_withdraw: '1',
+  email_code: '1', // solo vale con el envío de correos configurado (lib/mailer.js)
   one_account_per_device: '1',
   support_email: 'soporte@worldpuz.com'
 };

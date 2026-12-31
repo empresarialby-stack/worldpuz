@@ -52,6 +52,9 @@ async function rememberDevice(req, userId) {
     [userId, device.id, device.traits, req.ip || '', now, now, new Date(Date.now() - 3600000).toISOString()]);
 }
 
+// Mira si se puede, sin apuntar nada: antes de mandar un código.
+const checkDevice = (req, userId) => db.tx(() => claimDevice(req, userId));
+
 // Entrar en una cuenta que ya existe.
 const enterDevice = (req, userId) => db.tx(async () => {
   await claimDevice(req, userId);
@@ -67,4 +70,4 @@ async function sharedWith(userId) {
   return rows.map(r => ({ id: r.id, username: r.username, status: r.status, same: r.same }));
 }
 
-module.exports = { claimDevice, rememberDevice, enterDevice, sharedWith };
+module.exports = { claimDevice, checkDevice, rememberDevice, enterDevice, sharedWith };

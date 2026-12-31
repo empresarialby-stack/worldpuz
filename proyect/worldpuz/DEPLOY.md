@@ -29,6 +29,7 @@ Variables de entorno:
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | La primera vez | Cuenta del panel, con una contraseña de 10 caracteres o más. Se usan al crearla, o si la cuenta aún tiene la contraseña inicial pública. Sin contraseña válida se genera una y sale en los registros |
 | `UPLOADS_DIR` | Si hay disco | Carpeta de imágenes subidas |
 | `GOOGLE_CLIENT_ID` | Recomendada | Cuentas nuevas solo con Google (apartado 5). Sin ella se siguen creando con usuario y contraseña |
+| `BREVO_API_KEY`, `MAIL_FROM` | No | Código de verificación por correo (apartado 6). Sin las dos no se pide código |
 
 `PORT` lo pone la plataforma.
 
@@ -71,6 +72,19 @@ No ejecutes `npm run smoke` contra la base de producción: crea usuarios y cambi
 
 Desde ese momento las cuentas nuevas solo se crean con Google y hace falta tenerlo vinculado para retirar. Las dos reglas, y la de una
 cuenta por teléfono, se quitan en **Ajustes, Cuentas**.
+
+## 6. Código de verificación por correo
+
+Los correos salen por [Brevo](https://www.brevo.com), que se usa por HTTPS: Render cierra los puertos de correo normales en su plan gratuito.
+
+1. Crea una cuenta gratuita (300 correos al día).
+2. En **Settings, Senders, Domains, IPs, Senders** añade el correo que enviará los códigos y confírmalo con el código que recibe.
+3. Crea una clave en [SMTP & API, API keys](https://account.brevo.com/advanced/api).
+4. En **Security, Authorised IPs**, desactiva el bloqueo de direcciones desconocidas para la API si está activo: la dirección de Render puede cambiar.
+5. En Render pon `BREVO_API_KEY` con la clave y `MAIL_FROM` con el correo confirmado. La clave es secreta: no la pongas en el repositorio ni en Vercel.
+
+Con un correo de Gmail, Brevo cambia la dirección del remitente por una suya y algunos códigos pueden caer en spam. Con un dominio propio
+verificado en Brevo llegan mejor. Si los correos fallan, el código se quita en **Ajustes, Cuentas**.
 
 ## Otras opciones
 

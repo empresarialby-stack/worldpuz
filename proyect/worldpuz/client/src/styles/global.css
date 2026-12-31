@@ -424,7 +424,15 @@ button.linkcard { width: 100%; font: inherit; cursor: pointer; }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted); }
 .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .google-btn-wrap, .google-btn-host { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; width: 100%; }
-.google-btn-wrap { min-height: 44px; }
+.btn-google { background: #131314; border-color: var(--accent); color: #f1ede0; }
+.btn-google:hover:not(:disabled) { background: #1f1e1a; border-color: #ffd84a; }
+.google-logo { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 7px; background: #fff; }
+.link-btn { padding: 8px 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-btn:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.code-intro { margin: 0 0 16px; color: var(--muted); overflow-wrap: anywhere; }
+.code-intro b { color: var(--text); }
+.code-input { font-size: 26px; font-weight: 700; letter-spacing: 10px; text-align: center; font-variant-numeric: tabular-nums; }
+.code-actions { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; }
 .auth-card .note { margin: 0 0 16px; }
 .session-note { display: block; margin-top: 12px; text-align: center; }
 
