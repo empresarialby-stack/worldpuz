@@ -3,6 +3,7 @@ const path = require('path');
 const db = require('../../db');
 const { supportUpload } = require('../../middleware/uploads');
 const { badRequest } = require('../../lib/util');
+const { saveUpload, IMAGES } = require('../../lib/files');
 const { notify, audit } = require('../../lib/activity');
 const { UPLOADS_DIR } = require('../../paths');
 const { touch } = require('../../lib/live');
@@ -39,7 +40,7 @@ router.post('/:id/reply', supportUpload.single('image'), async (req, res) => {
   if (!t) return res.status(404).json({ error: 'Ticket no encontrado' });
   if (t.status === 'closed') throw badRequest('El ticket está cerrado');
   const body = String(req.body?.body || '').trim().slice(0, 2000);
-  const image = req.file ? `support/${req.file.filename}` : null;
+  const image = req.file ? `support/${await saveUpload('support', req.file, IMAGES)}` : null;
   if (!body && !image) throw badRequest('Escribe una respuesta o adjunta una imagen');
   await db.tx(async () => {
     await db.run('INSERT INTO support_messages (ticket_id, sender, body, image_path) VALUES (?, ?, ?, ?)', [t.id, 'admin', body, image]);
@@ -60,7 +61,7 @@ router.post('/:id/close', async (req, res) => {
 });
 
 router.get('/images/:file', async (req, res) => {
-  const m = await db.get('SELECT id FROM support_messages WHERE image_path LIKE ?', [`%${req.params.file}`]);
+  const m = await db.get('SELECT id FROM support_messages WHERE image_path = ?', [`support/${req.params.file}`]);
   if (!m) return res.status(404).json({ error: 'Archivo no encontrado' });
   res.sendFile(path.join(UPLOADS_DIR, 'support', path.basename(req.params.file)));
 });

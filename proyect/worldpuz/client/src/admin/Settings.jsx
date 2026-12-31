@@ -326,7 +326,6 @@ function PasswordForm({ toast }) {
     try {
       const { token } = await adminApi('/password', { method: 'POST', body: { current, next } });
       setAdminToken(token);
-      sessionStorage.removeItem('worldpuz_default_password');
       form.reset();
       toast('Contraseña cambiada');
     } catch (err) { toast(err.message, 'err'); }

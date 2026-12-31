@@ -1,7 +1,8 @@
 const { WebSocketServer } = require('ws');
-const jwt = require('jsonwebtoken');
-const cfg = require('./config');
-const { adminFromToken, sessionUser } = require('./middleware');
+const { adminFromToken, sessionUser, verifyToken } = require('./middleware');
+const { clientIp } = require('./lib/guard');
+
+const MAX_PER_IP = 60; // conexiones abiertas a la vez desde un mismo sitio
 
 let wss = null;
 const clients = new Map(); // ws -> userId | null (invitados reciben eventos públicos)
@@ -11,27 +12,40 @@ function init(server) {
   wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
   wss.on('error', (e) => console.error('[worldpuz] websocket', e.message));
 
-  wss.on('connection', async (ws, req) => {
-    let uid = null;
-    let payload = null;
-    try {
-      const token = new URL(req.url, 'http://localhost').searchParams.get('token');
-      if (token) {
-        payload = jwt.verify(token, cfg.jwtSecret);
-        if (payload.role === 'admin') { uid = 'admin'; admins.set(ws, token); }
-      }
-    } catch (_) { uid = null; }
-    clients.set(ws, uid);
+  wss.on('connection', (ws, req) => {
+    const ip = clientIp(req);
+    if ([...clients.keys()].filter(c => c.ip === ip).length >= MAX_PER_IP) return ws.close(1013);
+    ws.ip = ip;
+    clients.set(ws, null);
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
     ws.on('close', () => { clients.delete(ws); admins.delete(ws); });
     ws.on('error', () => { try { ws.terminate(); } catch (_) {} clients.delete(ws); admins.delete(ws); });
-    if (payload && !uid) {
-      const user = await sessionUser(payload).catch(() => null);
-      if (user && clients.has(ws)) { uid = String(user.id); clients.set(ws, uid); }
-    }
-    if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'hello', payload: { connected: true, authed: !!uid } }));
+
+    // La sesión llega en el primer mensaje, { token }: en la dirección quedaría en los registros del
+    // servidor. Las pestañas con la web anterior aún la mandan en la dirección.
+    let asked = false;
+    const enter = async (token) => {
+      if (asked) return;
+      asked = true;
+      await identify(ws, token).catch((e) => console.error('[worldpuz] websocket', e.message));
+      if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'hello', payload: { connected: true, authed: !!clients.get(ws) } }));
+    };
+    ws.on('message', (data) => { try { enter(String(JSON.parse(data).token || '')); } catch (_) { /* mensaje sin sentido */ } });
+    let old = null;
+    try { old = new URL(req.url, 'http://localhost').searchParams.get('token'); } catch (_) { /* sin sesión */ }
+    if (old) enter(old);
   });
+
+  // De quién es la conexión. Con una sesión que no vale queda como visitante.
+  async function identify(ws, token) {
+    let payload;
+    try { payload = verifyToken(token); } catch (_) { return; }
+    const id = payload.role === 'admin' ? (await adminFromToken(token)) && 'admin' : (await sessionUser(payload))?.id;
+    if (!id || !clients.has(ws)) return;
+    clients.set(ws, String(id));
+    if (id === 'admin') admins.set(ws, token);
+  }
 
   // Heartbeat: cierra conexiones muertas.
   const interval = setInterval(() => {

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const db = require('./index');
 const cfg = require('../config');
 const { getSetting, setSetting } = require('../lib/settings');
@@ -137,6 +138,28 @@ async function migrateReferralSteps() {
   });
 }
 
+// La contraseña inicial de antes está en el repositorio, que es público. Si una cuenta aún la usa,
+// se cierran sus sesiones y ya no sirve para entrar. La cuenta de ADMIN_USERNAME recibe la de ADMIN_PASSWORD.
+async function retirePublicPassword() {
+  for (const a of await db.all('SELECT id, username, password_hash FROM admin_users')) {
+    if (!await bcrypt.compare(cfg.publicAdminPassword, a.password_hash)) continue;
+    const mine = cfg.adminPassword && a.username.toLowerCase() === cfg.adminUsername.toLowerCase();
+    await db.run('UPDATE admin_users SET token_version = token_version + 1, password_hash = ? WHERE id = ?',
+      [mine ? await bcrypt.hash(cfg.adminPassword, 10) : a.password_hash, a.id]);
+    if (mine) console.log(`[worldpuz] ${a.username} usaba la contraseña pública: ahora entra con ADMIN_PASSWORD`);
+    else console.warn(`[worldpuz] AVISO: ${a.username} usa la contraseña pública y no puede entrar. ${a.username.toLowerCase() === cfg.adminUsername.toLowerCase()
+      ? 'Pon ADMIN_PASSWORD (10 caracteres o más) y vuelve a publicar' : 'Ponle otra en Equipo'}`);
+  }
+}
+
+// Supabase publica las tablas de `public` en su propia API, y sin RLS las lee cualquiera que tenga
+// la clave pública del proyecto. Aquí nadie usa esa API: con RLS y sin reglas queda cerrada. Este
+// servidor es el dueño de las tablas, así que a él no le afecta.
+async function closeDataApi() {
+  const open = await db.all("SELECT quote_ident(tablename) AS t FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user AND NOT rowsecurity");
+  for (const { t } of open) await db.run(`ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY`);
+}
+
 async function migrate() {
   await migrateCoins();
   await snapshotPlans();
@@ -146,8 +169,10 @@ async function migrate() {
   await migrateReferralSteps();
   await clearExampleAddresses();
   await ensureOwner();
+  await retirePublicPassword();
   await grantOnce('events_permission_v1', 'events');
   await grantOnce('accounts_permission_v1', 'accounts', (has) => has.includes('users'));
+  await closeDataApi();
 }
 
 module.exports = { migrate, adjustPlans };

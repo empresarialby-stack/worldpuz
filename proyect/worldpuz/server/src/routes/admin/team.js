@@ -44,11 +44,11 @@ function readAccess(body, me) {
   return { role, permissions };
 }
 
-function readPassword(value) {
+async function readPassword(value) {
   const password = String(value || '');
   if (password.length < 10) throw badRequest('La contraseña debe tener al menos 10 caracteres');
-  if (password === cfg.defaultAdminPassword) throw badRequest('Esa contraseña es pública. Elige otra');
-  return bcrypt.hashSync(password, 10);
+  if (password === cfg.publicAdminPassword) throw badRequest('Esa contraseña es pública. Elige otra');
+  return bcrypt.hash(password, 10);
 }
 
 async function findMember(req) {
@@ -63,7 +63,7 @@ router.post('/', async (req, res) => {
   const username = String(req.body?.username || '').trim();
   if (!isUsername(username)) throw badRequest('El usuario debe tener de 3 a 20 letras, números o guiones bajos');
   const { role, permissions } = readAccess(req.body, req.admin);
-  const hash = readPassword(req.body.password);
+  const hash = await readPassword(req.body.password);
   if (await db.get('SELECT 1 AS x FROM admin_users WHERE lower(username) = lower(?)', [username])) throw badRequest('Ya existe una cuenta con ese usuario');
   const r = await db.run('INSERT INTO admin_users (username, password_hash, role, permissions) VALUES (?, ?, ?, ?) RETURNING id', [username, hash, role, JSON.stringify(permissions)]);
   await audit(req.adminId, req.adminName, 'create_admin', 'admin', r.lastInsertRowid, { username, role, permissions });
@@ -82,7 +82,7 @@ router.put('/:id', async (req, res) => {
 // Contraseña nueva: cierra las sesiones abiertas de esa cuenta.
 router.post('/:id/password', async (req, res) => {
   const member = await findMember(req);
-  await db.run('UPDATE admin_users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [readPassword(req.body?.password), member.id]);
+  await db.run('UPDATE admin_users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [await readPassword(req.body?.password), member.id]);
   await audit(req.adminId, req.adminName, 'reset_admin_password', 'admin', member.id, { username: member.username });
   res.json({ ok: true });
 });

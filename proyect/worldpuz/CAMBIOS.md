@@ -5,6 +5,27 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Seguridad (31 de diciembre)
+
+### Cuentas y sesiones
+- La contraseña de administrador inicial, que es pública en el repositorio, ya no sirve para entrar. Si la cuenta principal aún la usaba, toma la de `ADMIN_PASSWORD` al arrancar y se cierran sus sesiones.
+- Una cuenta admite 10 intentos de contraseña cada 15 minutos desde un mismo sitio y 50 entre todos, en la web y en el panel. Los fallos en el panel quedan en Auditoría, con la dirección IP.
+- Cada usuario puede cambiar su contraseña en su perfil. Al hacerlo se cierran las demás sesiones.
+- Al entrar con Google por primera vez en una cuenta que ya existía, se quita la contraseña anterior y se cierran sus sesiones. Así nadie puede registrar antes el correo de otra persona para entrar después en su cuenta.
+- Los nombres que parecen del equipo (admin, soporte, moderador, worldpuz…) no se pueden registrar.
+- Un `JWT_SECRET` de menos de 32 caracteres no se usa: el servidor genera uno propio.
+
+### Dinero
+- Si dos administradores pulsaban a la vez «aprobar» y «revisar» en un retiro, podía quedar abierto otra vez y pagarse dos veces. Corregido.
+- Los retiros demasiado pequeños o sin dirección y los ajustes de saldo de más de 1.000.000 se rechazan.
+- Máximo 15 cuentas nuevas por hora desde una misma conexión, para frenar a quien las crea en masa y cobra premios e invitaciones.
+
+### Archivos, base de datos y navegador
+- Las fotos y comprobantes se aceptan por su contenido, no por su nombre.
+- Las tablas quedan cerradas en la API pública de Supabase (RLS activado). La web no usa esa API.
+- La web solo carga código propio y de Google, solo habla con su API y no se puede meter dentro de otra página.
+- La sesión ya no viaja en la dirección del tiempo real, donde podía quedar en los registros.
+
 ## Planes de usuarios, batallas 1 vs 1, podio y foto de perfil (31 de diciembre)
 
 ### Ajustar o quitar el plan de un usuario

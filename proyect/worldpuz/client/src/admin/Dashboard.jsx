@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { adminApi } from './adminApi';
 import { useLive } from './live';
 import { Card, Loader, Empty } from '../components/UI';
-import Icon from '../components/Icons';
 import { Link } from 'react-router-dom';
 import { cpz, usdt } from '../format';
 
@@ -41,9 +40,6 @@ export default function Dashboard() {
       {!data.users && data.users !== undefined ? (
         <Empty icon="chart" title="Sin datos todavía" hint="Cuando la plataforma tenga actividad aparecerán las métricas." />
       ) : null}
-      {sessionStorage.getItem('worldpuz_default_password') === '1' && (
-        <div className="warn" role="alert"><Icon name="lock" size={20} /><p><b>Tu contraseña es la inicial y está publicada en el repositorio.</b> Cámbiala en Ajustes, sección Seguridad.</p></div>
-      )}
       <div className="kpi-grid">
         {kpis.map(k => (
           <div className="kpi" key={k.label}>
@@ -55,7 +51,6 @@ export default function Dashboard() {
       <Card>
         <h3>Antes de abrir al público</h3>
         <ul className="rows">
-          <li><span className="grow">Cambia la contraseña de administrador si sigues usando la inicial.</span><Link to="/admin/settings">Ajustes</Link></li>
           <li><span className="grow">Pon tus direcciones de billetera y abre los depósitos.</span><Link to="/admin/finance?tab=setup">Depósitos</Link></li>
           <li><span className="grow">Revisa cuánto devuelve cada plan sobre su precio.</span><Link to="/admin/plans">Planes</Link></li>
         </ul>

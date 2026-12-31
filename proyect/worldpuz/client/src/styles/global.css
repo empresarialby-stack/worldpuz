@@ -293,7 +293,8 @@ textarea.input { min-height: 96px; resize: vertical; }
 .current-plan, .linkcard, .account { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .current-plan { border-color: var(--accent); }
 .current-plan small, .account small { display: block; }
-.linkcard { color: var(--text); text-decoration: none; }
+.linkcard { color: var(--text); text-decoration: none; text-align: left; }
+button.linkcard { width: 100%; font: inherit; cursor: pointer; }
 .linkcard > svg:first-child, .linkcard b { color: var(--accent); }
 .plans { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
 .plans li { display: flex; flex-direction: column; gap: 12px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }

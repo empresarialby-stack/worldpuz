@@ -18,9 +18,8 @@ export function connectLive(onStatus) {
   const connect = () => {
     const url = new URL(`${API_BASE || window.location.origin}/ws`);
     url.protocol = url.protocol.replace('http', 'ws');
-    url.searchParams.set('token', getAdminToken());
     ws = new WebSocket(url);
-    ws.onopen = () => { live = true; onStatus(true); emit({ topic: '*' }); }; // lo perdido mientras no había conexión
+    ws.onopen = () => { ws.send(JSON.stringify({ token: getAdminToken() })); live = true; onStatus(true); emit({ topic: '*' }); }; // lo perdido mientras no había conexión
     ws.onmessage = (ev) => { const { type, payload } = JSON.parse(ev.data); if (type === 'admin') emit(payload); };
     ws.onclose = () => {
       if (stopped) return;

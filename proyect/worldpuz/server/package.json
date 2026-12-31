@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "smoke": "node tools/smoke-test.mjs"
+    "smoke": "node tools/smoke-test.mjs",
+    "security": "node tools/security-test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -21,6 +21,7 @@ const eventsRoutes = require('./routes/events');
 const rewardsRoutes = require('./routes/rewards');
 const { announce } = require('./lib/live');
 const adminRoutes = require('./routes/admin');
+const { clientIp, rateLimit } = require('./lib/guard');
 
 async function buildApp() {
   // El esquema y las semillas se ejecutan en db.whenReady (ver db/index.js).
@@ -29,9 +30,28 @@ async function buildApp() {
   app.disable('x-powered-by');
   // Detrás de Render/Nginx: sin esto todos los visitantes comparten la IP del proxy.
   app.set('trust proxy', 1);
-  app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
+  app.use((req, res, next) => {
+    const ip = clientIp(req);
+    Object.defineProperty(req, 'ip', { value: ip });
+    next();
+  });
+  // La web en Vercel lleva las mismas reglas en vercel.json.
+  app.use(helmet({
+    crossOriginResourcePolicy: false,
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' }, // ventana de Google
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'self'"], scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style'],
+        imgSrc: ["'self'", 'data:', 'blob:'], connectSrc: ["'self'", 'ws:', 'wss:', 'https://accounts.google.com/gsi/'],
+        frameSrc: ['https://accounts.google.com/gsi/'], objectSrc: ['blob:'],
+        baseUri: ["'none'"], formAction: ["'self'"], frameAncestors: ["'none'"]
+      }
+    }
+  }));
   app.use(cors());
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '100kb' }));
 
   // Comprobación de estado para plataformas de despliegue (Render, etc.).
   app.get('/api/health', (req, res) => res.json({ ok: true, name: 'worldpuz-api', ts: new Date().toISOString() }));
@@ -44,6 +64,7 @@ async function buildApp() {
   }));
 
   // API. Cada cambio avisa en vivo a las pantallas a las que les afecta.
+  app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 600 }));
   app.use('/api', announce);
   app.use('/api/auth', authRoutes);
   app.use('/api/plans', plansRoutes);
@@ -61,12 +82,12 @@ async function buildApp() {
   // Manejador de errores (incluye errores de multer).
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
-    const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 400 : 500);
+    const status = err.status || (err.name === 'MulterError' ? 400 : 500);
     const message = err.code === 'LIMIT_FILE_SIZE'
       ? 'El archivo es demasiado grande (máximo 3 MB)'
       : (status >= 500 ? 'Error interno. Inténtalo de nuevo.' : err.message);
     if (status >= 500) console.error('[worldpuz]', err);
-    res.status(status).json({ error: message, code: err.code || undefined });
+    res.status(status).json({ error: message, code: status < 500 ? err.code : undefined });
   });
 
   // Frontend compilado (modo producción: `npm run build` en client/).

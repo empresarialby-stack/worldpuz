@@ -42,6 +42,8 @@ function token(len = 24) {
 
 const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || ''));
 const isUsername = (s) => /^[a-zA-Z0-9_]{3,20}$/.test(String(s || ''));
+// Nombres que harían creer que quien escribe es del equipo.
+const isReservedName = (s) => /^_*(admin|administra|soporte|support|moderador|worldpuz|oficial|official|sistema)/i.test(String(s || ''));
 const isUrlSafeAddress = {
   TRC20: (s) => /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(String(s || '').trim()),
   BEP20: (s) => /^0x[a-fA-F0-9]{40}$/.test(String(s || '').trim()),
@@ -72,4 +74,4 @@ function badRequest(msg, code) {
   return e;
 }
 
-module.exports = { U, n2u, u2n, dayKey, nextDayStart, dayDiff, shuffle, refCode, token, isEmail, isUsername, isUrlSafeAddress, maskUsername, avatarColor, photoUrl, badRequest };
+module.exports = { U, n2u, u2n, dayKey, nextDayStart, dayDiff, shuffle, refCode, token, isEmail, isUsername, isReservedName, isUrlSafeAddress, maskUsername, avatarColor, photoUrl, badRequest };
