@@ -8,7 +8,7 @@
 ## Anuncios y tareas de Lootably (31 de diciembre)
 
 - Para canjear el premio de un puzzle o de la ruleta hay que completar un anuncio o una tarea de Lootably. Se abre en otra pestaña y el premio se desbloquea cuando Lootably lo confirma al servidor.
-- Cada tarea confirmada desbloquea un premio. Además, el usuario recibe los CPZ que Lootably le enseñó por esa tarea. Las que sobran sirven para los siguientes premios.
+- Lootably paga al dueño de la web. Cada tarea confirmada desbloquea un premio. Con la parte del usuario a 0 en Lootably, solo recibe ese premio; si es mayor, también los CPZ que Lootably le enseñó. Las que sobran sirven para los siguientes premios.
 - Si a alguien no le salen anuncios, a los 10 minutos puede ver el anuncio de la web. El tiempo se cambia en **Ajustes, Anuncios y ruleta**, y con 0 no se permite.
 - Con plan, los puzzles siguen sin anuncio y la ruleta lo pide. Las dos reglas se cambian en el mismo sitio.
 - Mientras el servidor no tenga las claves de Lootably (apartado 7 de [DEPLOY.md](DEPLOY.md)) todo sigue con el anuncio de prueba.

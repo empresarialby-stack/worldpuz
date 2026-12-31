@@ -91,7 +91,7 @@ quita en **Ajustes, Cuentas**.
 ## 7. Anuncios de Lootably
 
 1. En tu Placement de [Lootably](https://dashboard.lootably.com/placements), en **Currency**, pon la moneda `CPZ`, cuántos valen 1 dólar (1000 si 1 CPZ = 0,001 USDT)
-   y la parte del usuario. Si cambias el valor del CPZ en Ajustes, cambia también este número.
+   y la parte del usuario: 0 para que solo cobre el premio del puzzle o la ruleta. Si cambias el valor del CPZ en Ajustes, cambia también este número.
 2. En **Postback**, pega la dirección que sale en **Ajustes, Anuncios y ruleta** y pon 5 reintentos, por si la API está dormida.
 3. En Render, copia el secreto del postback en `LOOTABLY_SECRET` y el enlace directo (*Integration Link*) en `LOOTABLY_WALL_URL`, dejando `{USER_ID}` tal cual:
    la API lo cambia por el número de cada usuario. No publiques el secreto: quien lo tenga puede crear saldo.
