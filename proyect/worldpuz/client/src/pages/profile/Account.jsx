@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import PhotoPicker from '../../components/PhotoPicker';
 import PlanChange from '../../components/PlanChange';
 import Icon from '../../components/Icons';
 import { Balances } from './Wallet';
+import { Button, Field } from '../../components/UI';
 import { dateShort } from '../../format';
 
 export default function Account() {
@@ -29,6 +30,41 @@ export default function Account() {
       <Link to="/invite" className="card linkcard">
         <Icon name="gift" size={20} /><span className="grow">Tu código para invitar: <b>{user.refCode}</b></span><Icon name="chevron" size={18} />
       </Link>
+
+      <PasswordForm />
+    </>
+  );
+}
+
+function PasswordForm() {
+  const { user, changePassword, toast } = useApp();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    const { current, next, repeat } = Object.fromEntries(new FormData(e.currentTarget));
+    if (next !== repeat) return toast('Las contraseñas nuevas no coinciden', 'err');
+    setBusy(true);
+    try {
+      await changePassword(current, next);
+      setOpen(false);
+      toast('Contraseña guardada. Se cerraron las demás sesiones');
+    } catch (err) { toast(err.message, 'err'); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <button type="button" className="card linkcard" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <Icon name="lock" size={20} /><span className="grow">{user.hasPassword ? 'Cambiar mi contraseña' : 'Crear una contraseña'}</span><Icon name="chevron" size={18} />
+      </button>
+      {open && (
+        <form className="card" onSubmit={submit}>
+          {user.hasPassword && <Field label="Contraseña actual"><input className="input" type="password" name="current" autoComplete="current-password" required /></Field>}
+          <Field label="Contraseña nueva" hint="Mínimo 8 caracteres"><input className="input" type="password" name="next" minLength={8} maxLength={72} autoComplete="new-password" required /></Field>
+          <Field label="Repite la contraseña nueva"><input className="input" type="password" name="repeat" minLength={8} maxLength={72} autoComplete="new-password" required /></Field>
+          <Button disabled={busy}>{busy ? 'Guardando…' : 'Guardar contraseña'}</Button>
+        </form>
+      )}
     </>
   );
 }

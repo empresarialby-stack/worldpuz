@@ -146,7 +146,6 @@ function AdminLogin({ onLogin, toast }) {
     try {
       const out = await adminApi('/login', { method: 'POST', body: { username, password } });
       setAdminToken(out.token);
-      sessionStorage.setItem('worldpuz_default_password', out.defaultPassword ? '1' : '');
       onLogin();
       toast(`Sesión administrativa iniciada (${out.admin.username})`);
     } catch (err) {

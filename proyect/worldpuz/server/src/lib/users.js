@@ -6,16 +6,17 @@ const { u2n, badRequest, photoUrl } = require('./util');
 const { ensureWallet, lockUser, debit } = require('./ledger');
 const { disconnectUser } = require('../ws');
 const { activePlan, changeView } = require('./plans');
+const { kindOf } = require('./files');
 
 // Usuario tal como lo consume el frontend.
 async function getUserFull(userId) {
-  const u = await db.get('SELECT id, username, email, avatar_color, ref_code, referred_by, status, created_at, google_sub, photo_version FROM users WHERE id = ?', [userId]);
+  const u = await db.get('SELECT id, username, email, avatar_color, ref_code, referred_by, status, created_at, google_sub, photo_version, password_hash IS NOT NULL AS has_password FROM users WHERE id = ?', [userId]);
   if (!u) return null;
   const plan = await activePlan(userId);
   return {
     id: u.id, username: u.username, email: u.email, avatarColor: u.avatar_color, photo: photoUrl(u.id, u.photo_version),
     refCode: u.ref_code, referredBy: u.referred_by, status: u.status, createdAt: u.created_at,
-    googleLinked: !!u.google_sub,
+    googleLinked: !!u.google_sub, hasPassword: u.has_password,
     level: plan ? plan.level : 0,
     plan: plan ? { id: plan.id, name: plan.name, level: plan.level, expiresAt: plan.expires_at, puzzlesPerDay: plan.puzzles_per_day, change: changeView(plan) } : null
   };
@@ -75,10 +76,8 @@ async function setPhoto(userId, data) {
   let mime = null;
   if (data) {
     if (data.length > 600 * 1024) throw badRequest('La foto pesa demasiado. Prueba con otra más pequeña');
-    if (data.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) mime = 'image/jpeg';
-    else if (data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) mime = 'image/png';
-    else if (data.toString('latin1', 0, 4) === 'RIFF' && data.toString('latin1', 8, 12) === 'WEBP') mime = 'image/webp';
-    else throw badRequest('Ese archivo no es una foto válida. Usa JPG, PNG o WebP');
+    mime = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[kindOf(data)];
+    if (!mime) throw badRequest('Ese archivo no es una foto válida. Usa JPG, PNG o WebP');
   }
   await db.tx(async () => {
     if (mime) await db.run(`INSERT INTO user_photos (user_id, mime, data) VALUES (?, ?, ?)

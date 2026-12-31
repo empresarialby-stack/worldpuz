@@ -3,6 +3,7 @@ const path = require('path');
 const db = require('../db');
 const { UPLOADS_DIR } = require('../paths');
 const { getSetting, isOn } = require('./settings');
+const { checkedExt, IMAGES } = require('./files');
 
 // Direcciones y datos de ejemplo que sembraba la versión anterior: nunca se
 // enseñan, porque el dinero enviado ahí se perdería.
@@ -59,7 +60,7 @@ function cleanTxid(raw) {
 
 // Los comprobantes viven en la base de datos: el disco de Render se borra al reiniciar.
 const PROOF_DIR = '/uploads/proofs/';
-const newProofPath = (file) => PROOF_DIR + crypto.randomBytes(16).toString('hex') + path.extname(file.originalname).toLowerCase();
+const newProofPath = (file) => PROOF_DIR + crypto.randomBytes(16).toString('hex') + checkedExt(file, [...IMAGES, 'pdf']);
 
 async function sendProof(res, deposit) {
   if (!deposit?.proof_path) return res.status(404).json({ error: 'Archivo no encontrado' });

@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { auth } = require('../middleware');
+const { auth, rateLimit } = require('../middleware');
 const { proofUpload } = require('../middleware/uploads');
 const { n2u, u2n, badRequest, isUrlSafeAddress } = require('../lib/util');
 const { getSetting, getNumber, isOn, getCoin } = require('../lib/settings');
@@ -11,6 +11,7 @@ const { parseList, openDepositOptions, cleanTxid, PROOF_DIR, newProofPath, sendP
 const { tellAdmins } = require('../lib/admin-events');
 
 const router = express.Router();
+const moneyLimit = rateLimit({ max: 30, by: 'user' }); // de sobra para una persona
 
 const TX_LABELS = {
   deposit: 'Depósito acreditado',
@@ -67,7 +68,7 @@ router.get('/deposit-info', auth, async (req, res) => {
 
 const MAX_PENDING_DEPOSITS = 5;
 
-router.post('/deposits', auth, proofUpload.single('proof'), async (req, res) => {
+router.post('/deposits', auth, moneyLimit, proofUpload.single('proof'), async (req, res) => {
   const { networks, paymentMethods } = await openDepositOptions();
   if (!networks.length && !paymentMethods.length) throw badRequest('Los depósitos están cerrados en este momento', 'DEPOSITS_CLOSED');
   const chosen = String(req.body?.network || '');
@@ -125,7 +126,7 @@ router.get('/withdraw-info', auth, async (req, res) => {
   });
 });
 
-router.post('/withdrawals', auth, async (req, res) => {
+router.post('/withdrawals', auth, moneyLimit, async (req, res) => {
   const min = Number(await getSetting('min_withdrawal_usdt', '10'));
   const feePct = Number(await getSetting('withdrawal_fee_pct', '0'));
   const networks = await readList('withdraw_networks');
@@ -133,15 +134,17 @@ router.post('/withdrawals', auth, async (req, res) => {
   const network = String(req.body?.network || '');
   const address = String(req.body?.address || '').trim();
 
-  if (!Number.isFinite(amount) || amount <= 0) throw badRequest('Cantidad inválida');
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e6) throw badRequest('Cantidad inválida');
   if (amount < min) throw badRequest(`El retiro mínimo es ${min} USDT`);
   if (!networks.some(n => n.key === network)) throw badRequest('Red no válida');
+  if (!address || address.length > 200) throw badRequest('Escribe la dirección de tu billetera');
   const validator = isUrlSafeAddress[network];
   if (validator && !validator(address)) throw badRequest('La dirección de billetera no es válida para la red seleccionada');
 
   const amountU = n2u(amount);
   const feeU = Math.round(amountU * feePct / 100);
   const netU = amountU - feeU;
+  if (netU <= 0) throw badRequest('La cantidad es demasiado pequeña para retirarla');
 
   // El importe sale del saldo al solicitarlo y vuelve si se rechaza, así no se
   // puede pedir dos veces el mismo dinero.
@@ -190,7 +193,7 @@ router.get('/swap', auth, async (req, res) => {
   });
 });
 
-router.post('/swap', auth, async (req, res) => {
+router.post('/swap', auth, moneyLimit, async (req, res) => {
   if (!await isOn('swap_enabled')) throw badRequest('El cambio está desactivado por ahora', 'SWAP_OFF');
   const coins = Number(req.body?.coins);
   const min = await getNumber('swap_min_coins');

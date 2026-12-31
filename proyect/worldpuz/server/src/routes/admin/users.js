@@ -88,6 +88,7 @@ router.get('/:id', async (req, res) => {
 
 router.post('/:id/suspend', async (req, res) => {
   await db.run("UPDATE users SET status = 'suspended' WHERE id = ? AND status <> 'deleted'", [req.params.id]);
+  disconnectUser(req.params.id);
   await notify(req.params.id, 'Cuenta suspendida', 'Tu cuenta ha sido suspendida. Contacta con soporte.', 'account');
   await publish(); // sale de las clasificaciones
   await audit(req.adminId, req.adminName, 'suspend_user', 'user', req.params.id, '');
@@ -106,7 +107,7 @@ router.post('/:id/reactivate', async (req, res) => {
 router.post('/:id/adjust', allow('balances'), async (req, res) => {
   const amount = Number(req.body?.amount);
   const reason = String(req.body?.reason || '').trim();
-  if (!Number.isFinite(amount) || amount === 0) throw badRequest('Cantidad de ajuste inválida');
+  if (!Number.isFinite(amount) || Math.abs(amount) > 1e6 || n2u(amount) === 0) throw badRequest('Cantidad de ajuste inválida');
   const currency = req.body?.currency === 'CPZ' ? 'CPZ' : 'USDT';
   if (!reason) throw badRequest('Indica el motivo del ajuste');
   const u = req.target;
@@ -186,7 +187,7 @@ router.post('/:id/password', allow('accounts'), async (req, res) => {
   const u = req.target;
   const password = String(req.body?.password || '');
   if (password.length < 8) throw badRequest('La contraseña debe tener al menos 8 caracteres');
-  await db.run("UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ? AND status <> 'deleted'", [bcrypt.hashSync(password, 10), u.id]);
+  await db.run("UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ? AND status <> 'deleted'", [await bcrypt.hash(password, 10), u.id]);
   await notify(u.id, 'Contraseña cambiada', 'La administración puso una contraseña nueva a tu cuenta.', 'account');
   disconnectUser(u.id);
   await audit(req.adminId, req.adminName, 'reset_user_password', 'user', u.id, { username: u.username });

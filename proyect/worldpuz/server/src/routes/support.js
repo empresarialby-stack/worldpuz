@@ -1,13 +1,15 @@
 const express = require('express');
 const path = require('path');
 const db = require('../db');
-const { auth } = require('../middleware');
+const { auth, rateLimit } = require('../middleware');
 const { supportUpload } = require('../middleware/uploads');
 const { UPLOADS_DIR } = require('../paths');
 const { badRequest } = require('../lib/util');
+const { saveUpload, IMAGES } = require('../lib/files');
 const { tellAdmins } = require('../lib/admin-events');
 
 const router = express.Router();
+const writeLimit = rateLimit({ max: 30, by: 'user', message: 'Has enviado muchos mensajes seguidos. Espera unos minutos.' });
 const NOW = () => new Date().toISOString();
 
 router.get('/tickets', auth, async (req, res) => {
@@ -21,7 +23,7 @@ router.get('/tickets', auth, async (req, res) => {
   })));
 });
 
-router.post('/tickets', auth, async (req, res) => {
+router.post('/tickets', auth, writeLimit, async (req, res) => {
   const subject = String(req.body?.subject || '').trim().slice(0, 120);
   const body = String(req.body?.body || '').trim().slice(0, 2000);
   if (!subject) throw badRequest('Indica un asunto');
@@ -49,12 +51,12 @@ router.get('/tickets/:id', auth, async (req, res) => {
   });
 });
 
-router.post('/tickets/:id/messages', auth, supportUpload.single('image'), async (req, res) => {
+router.post('/tickets/:id/messages', auth, writeLimit, supportUpload.single('image'), async (req, res) => {
   const t = await db.get('SELECT * FROM support_tickets WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
   if (!t) return res.status(404).json({ error: 'Ticket no encontrado' });
   if (t.status === 'closed') throw badRequest('El ticket está cerrado. Abre uno nuevo si necesitas más ayuda.');
   const body = String(req.body?.body || '').trim().slice(0, 2000);
-  const image = req.file ? `support/${req.file.filename}` : null;
+  const image = req.file ? `support/${await saveUpload('support', req.file, IMAGES)}` : null;
   if (!body && !image) throw badRequest('Escribe un mensaje o adjunta una imagen');
   await db.tx(async () => {
     await db.run('INSERT INTO support_messages (ticket_id, sender, body, image_path) VALUES (?, ?, ?, ?)', [t.id, 'user', body, image]);
@@ -66,8 +68,8 @@ router.post('/tickets/:id/messages', auth, supportUpload.single('image'), async 
 
 // Imágenes de tickets: solo participantes.
 router.get('/images/:file', auth, async (req, res) => {
-  const m = await db.get('SELECT m.ticket_id FROM support_messages m JOIN support_tickets t ON t.id = m.ticket_id WHERE m.image_path LIKE ? AND (t.user_id = ?)',
-    [`%${req.params.file}`, req.userId]);
+  const m = await db.get('SELECT m.ticket_id FROM support_messages m JOIN support_tickets t ON t.id = m.ticket_id WHERE m.image_path = ? AND (t.user_id = ?)',
+    [`support/${req.params.file}`, req.userId]);
   if (!m) return res.status(404).json({ error: 'Archivo no encontrado' });
   res.sendFile(path.join(UPLOADS_DIR, 'support', path.basename(req.params.file)));
 });

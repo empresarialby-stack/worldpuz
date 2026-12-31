@@ -1,28 +1,13 @@
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
-const crypto = require('crypto');
 const cfg = require('../config');
-const { UPLOADS_DIR } = require('../paths');
 
-const ROOT = UPLOADS_DIR;
+// Los archivos pasan por memoria: solo se guardan los que de verdad son lo que dicen (lib/files.js).
 
-function makeStorage(subdir) {
-  const dir = path.join(ROOT, subdir);
-  fs.mkdirSync(dir, { recursive: true });
-  return multer.diskStorage({
-    destination: (req, file, cb) => cb(null, dir),
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname || '').toLowerCase().slice(0, 6);
-      cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext || ''}`);
-    }
-  });
-}
-
-function makeUpload(subdir, exts) {
+function makeUpload(exts) {
   return multer({
-    storage: subdir ? makeStorage(subdir) : multer.memoryStorage(),
-    limits: { fileSize: cfg.uploadMaxBytes },
+    storage: multer.memoryStorage(),
+    limits: { fileSize: cfg.uploadMaxBytes, files: 1, fields: 20, fieldSize: 20 * 1024 },
     fileFilter: (req, file, cb) => {
       const ext = path.extname(file.originalname || '').toLowerCase();
       if (exts.includes(ext)) return cb(null, true);
@@ -32,8 +17,8 @@ function makeUpload(subdir, exts) {
 }
 
 module.exports = {
-  photoUpload: makeUpload(null, ['.png', '.jpg', '.jpeg', '.webp']),
-  puzzleUpload: makeUpload('puzzles', ['.svg', '.png', '.jpg', '.jpeg', '.webp']),
-  proofUpload: makeUpload(null, ['.png', '.jpg', '.jpeg', '.webp', '.pdf']),
-  supportUpload: makeUpload('support', ['.png', '.jpg', '.jpeg', '.webp'])
+  photoUpload: makeUpload(['.png', '.jpg', '.jpeg', '.webp']),
+  puzzleUpload: makeUpload(['.svg', '.png', '.jpg', '.jpeg', '.webp']),
+  proofUpload: makeUpload(['.png', '.jpg', '.jpeg', '.webp', '.pdf']),
+  supportUpload: makeUpload(['.png', '.jpg', '.jpeg', '.webp'])
 };

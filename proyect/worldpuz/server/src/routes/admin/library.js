@@ -3,8 +3,10 @@ const db = require('../../db');
 const { puzzleUpload } = require('../../middleware/uploads');
 const { u2n, badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
+const { saveUpload, IMAGES } = require('../../lib/files');
 
 const router = express.Router();
+const saveImage = async (file) => `/uploads/puzzles/${await saveUpload('puzzles', file, [...IMAGES, 'svg'])}`;
 
 // ---- Biblioteca de puzzles (sin niveles: todos los puzzles activos salen al azar) ----
 router.get('/puzzles', async (req, res) => {
@@ -26,7 +28,7 @@ router.post('/puzzles', puzzleUpload.single('image'), async (req, res) => {
   if (!name) throw badRequest('Indica el nombre de la imagen');
   if (!req.file) throw badRequest('Adjunta una imagen (svg, png, jpg o webp)');
   const info = await db.run('INSERT INTO puzzles (name, coin, image_path) VALUES (?, ?, ?) RETURNING id',
-    [name, coin, `/uploads/puzzles/${req.file.filename}`]);
+    [name, coin, await saveImage(req.file)]);
   await audit(req.adminId, req.adminName, 'upload_puzzle', 'puzzle', info.lastInsertRowid, name);
   res.json({ ok: true, id: info.lastInsertRowid });
 });
@@ -36,7 +38,7 @@ router.put('/puzzles/:id', puzzleUpload.single('image'), async (req, res) => {
   if (!p) return res.status(404).json({ error: 'Puzzle no encontrado' });
   const name = String(req.body?.name ?? p.name).trim().slice(0, 60);
   const coin = String(req.body?.coin ?? p.coin).trim().slice(0, 12);
-  const imagePath = req.file ? `/uploads/puzzles/${req.file.filename}` : p.image_path;
+  const imagePath = req.file ? await saveImage(req.file) : p.image_path;
   await db.run('UPDATE puzzles SET name = ?, coin = ?, image_path = ? WHERE id = ?', [name, coin, imagePath, p.id]);
   await audit(req.adminId, req.adminName, 'update_puzzle', 'puzzle', p.id, name);
   res.json({ ok: true });

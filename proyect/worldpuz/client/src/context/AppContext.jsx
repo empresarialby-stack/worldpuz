@@ -11,7 +11,6 @@ const DEFAULT_COIN = { name: 'CoinsPuzz', symbol: 'CPZ', value: 0.01 };
 const wsUrl = () => {
   const url = new URL(`${API_BASE || window.location.origin}/ws`);
   url.protocol = url.protocol.replace('http', 'ws');
-  if (getToken()) url.searchParams.set('token', getToken());
   return url;
 };
 
@@ -43,7 +42,8 @@ export function AppProvider({ children }) {
 
   // Solo un 401 cierra la sesión. Un fallo de red la conserva y se reintenta.
   const refreshMe = useCallback(async () => {
-    if (!getToken()) return true;
+    const token = getToken();
+    if (!token) return true;
     try {
       const me = await get('/auth/me');
       setUser(me.user);
@@ -53,6 +53,7 @@ export function AppProvider({ children }) {
     } catch (e) {
       if (e.code === 'SUSPENDED') toast(e.message, 'err');
       else if (e.status !== 401) return false;
+      if (getToken() !== token) return true; // era una sesión anterior: ya hay otra
       setToken(null);
       setUser(null);
       setWallet(null);
@@ -116,7 +117,7 @@ export function AppProvider({ children }) {
     let lost = false;
     const connect = () => {
       ws = new WebSocket(wsUrl());
-      ws.onopen = () => { setLive(true); if (lost) emitChange('*'); lost = false; }; // lo perdido sin conexión
+      ws.onopen = () => { if (getToken()) ws.send(JSON.stringify({ token: getToken() })); setLive(true); if (lost) emitChange('*'); lost = false; }; // lo perdido sin conexión
       ws.onmessage = (ev) => {
         const { type, payload } = JSON.parse(ev.data);
         if (type === 'activity') setActivity(a => [payload, ...(a || []).filter(x => x.id !== payload.id)].slice(0, 30));
@@ -154,6 +155,7 @@ export function AppProvider({ children }) {
       activity, ranking, loadRanking, event, loadEvent, toasts, toast, refreshMe, setUnread, setWallet,
       login: (identifier, password) => enter('/auth/login', { identifier, password }),
       register: (data) => enter('/auth/register', data),
+      changePassword: (current, next) => enter('/auth/password', { current, next }),
       googleLogin: (credential, ref) => enter('/auth/google', { credential, ref })
     }}>
       {children}

@@ -87,7 +87,9 @@ async function loadWithdrawal(id, expected) {
 
 router.post('/withdrawals/:id/review', async (req, res) => {
   const w = await loadWithdrawal(req.params.id, ['pending']);
-  await db.run("UPDATE withdrawals SET status = 'reviewing', reviewed_by = ?, reviewed_at = ? WHERE id = ?", [req.adminId, NOW(), w.id]);
+  // La condición va también aquí: si otro administrador lo aprobó mientras tanto, no se reabre (se pagaría dos veces).
+  const r = await db.run("UPDATE withdrawals SET status = 'reviewing', reviewed_by = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'", [req.adminId, NOW(), w.id]);
+  if (!r.changes) throw badRequest('El retiro ya fue revisado');
   touch(w.user_id);
   await audit(req.adminId, req.adminName, 'review_withdrawal', 'withdrawal', w.id, '');
   res.json({ ok: true });

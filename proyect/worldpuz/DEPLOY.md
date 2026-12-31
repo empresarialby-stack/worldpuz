@@ -25,8 +25,8 @@ Variables de entorno:
 | Variable | Obligatoria | Para qué |
 |---|---|---|
 | `DATABASE_URL` | Sí | En Supabase, *Connect, Session pooler*. La conexión cifrada se activa sola |
-| `JWT_SECRET` | Recomendada | Texto largo y aleatorio que firma las sesiones. Si falta, se genera uno y se guarda en la base |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | La primera vez | Cuenta del panel. Solo se usan al crearla |
+| `JWT_SECRET` | Recomendada | Texto aleatorio de 32 caracteres o más que firma las sesiones. Si falta o es más corto, se genera uno y se guarda en la base |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | La primera vez | Cuenta del panel, con una contraseña de 10 caracteres o más. Se usan al crearla, o si la cuenta aún tiene la contraseña inicial pública. Sin contraseña válida se genera una y sale en los registros |
 | `UPLOADS_DIR` | Si hay disco | Carpeta de imágenes subidas |
 | `GOOGLE_CLIENT_ID` | No | Entrar con Google |
 
@@ -43,7 +43,8 @@ despertar. La web muestra un aviso mientras tanto y conecta sola.
 
 - Root Directory: `proyect/worldpuz`. El resto está en `vercel.json`.
 - Variable `VITE_API_URL` con la dirección de la API, por ejemplo `https://tu-api.onrender.com`, sin barra final.
-  Hay que volver a publicar cada vez que cambie.
+  Hay que volver a publicar cada vez que cambie, y poner la misma dirección en `Content-Security-Policy`, dentro de `vercel.json`:
+  el navegador bloquea cualquier otra.
 - `VITE_GOOGLE_CLIENT_ID`, solo si se usa Google.
 
 Vercel publica al unir cambios en `main`. Publica primero la API y después la web, porque la web nueva

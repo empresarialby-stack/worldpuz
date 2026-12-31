@@ -95,8 +95,10 @@ worldpuz/
 npm run smoke -- http://localhost:4000
 ```
 
-Recorre 169 comprobaciones contra un servidor en marcha. **Usa una base de datos de pruebas**: crea
-usuarios y cambia ajustes. Necesita la contraseña de administrador en `ADMIN_PASSWORD` si no es la de ejemplo.
+Recorre toda la web contra un servidor en marcha, arrancado con `RATE_LIMIT_SCALE=100`. **Usa una base de datos de pruebas**: crea
+usuarios y cambia ajustes. Necesita la contraseña de administrador en `ADMIN_PASSWORD`.
+
+`npm run security` comprueba las sesiones, los archivos, los retiros y los límites contra una API recién arrancada, sin `RATE_LIMIT_SCALE`.
 
 ## Ilustraciones
 

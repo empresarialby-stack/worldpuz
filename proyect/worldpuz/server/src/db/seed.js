@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('./index');
 const cfg = require('../config');
@@ -107,9 +108,10 @@ async function seed() {
   // Administrador
   const adminExists = await db.get('SELECT id FROM admin_users WHERE lower(username) = lower(?)', [cfg.adminUsername]);
   if (!adminExists) {
+    const password = cfg.adminPassword || crypto.randomBytes(12).toString('base64url');
     await db.run('INSERT INTO admin_users (username, password_hash, role) VALUES (?, ?, ?)',
-      [cfg.adminUsername, bcrypt.hashSync(cfg.adminPassword, 10), 'owner']);
-    console.log(`[worldpuz] Administrador creado → usuario: ${cfg.adminUsername}`);
+      [cfg.adminUsername, bcrypt.hashSync(password, 10), 'owner']);
+    console.log(`[worldpuz] Administrador creado → usuario: ${cfg.adminUsername}${cfg.adminPassword ? '' : `, contraseña: ${password} (cámbiala en Ajustes, Seguridad)`}`);
   }
 }
 

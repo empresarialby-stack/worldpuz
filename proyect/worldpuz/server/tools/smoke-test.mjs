@@ -1,8 +1,9 @@
 // Prueba integral contra una API en marcha con una base de datos DE PRUEBAS:
 // crea usuarios, planes y retiros, y cambia ajustes. No usar con la base real.
-// Uso: npm run smoke -- http://localhost:4000
+// Arranca la API con RATE_LIMIT_SCALE=100: la prueba hace en unos minutos lo de mucha gente.
+// Uso: ADMIN_PASSWORD=... npm run smoke -- http://localhost:4000
 const BASE = process.argv[2] || 'http://localhost:4000';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Worldpuz2026!';
+const { ADMIN_PASSWORD } = process.env;
 const uniq = Date.now().toString(36).slice(-6);
 let ok = 0, fail = 0;
 const check = (name, cond, extra = '') => {
@@ -32,10 +33,10 @@ async function refuses(name, code, ...args) {
 
 // Escucha lo que llega en vivo con esa sesión (null: visitante).
 const listen = (token) => new Promise((resolve, reject) => {
-  const ws = new WebSocket(`${BASE.replace('http', 'ws')}/ws${token ? `?token=${token}` : ''}`);
+  const ws = new WebSocket(`${BASE.replace('http', 'ws')}/ws`);
   const got = [];
   ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.type === 'admin') got.push(m.payload); };
-  ws.onopen = () => resolve({ got, close: () => ws.close(), titles: (topic) => got.filter(x => x.topic === topic && x.title), topics: () => new Set(got.map(x => x.topic)) });
+  ws.onopen = () => { if (token) ws.send(JSON.stringify({ token })); resolve({ got, close: () => ws.close(), titles: (topic) => got.filter(x => x.topic === topic && x.title), topics: () => new Set(got.map(x => x.topic)) }); };
   ws.onerror = reject;
 });
 
