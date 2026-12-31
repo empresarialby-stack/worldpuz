@@ -5,6 +5,20 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Privacidad y términos (31 de diciembre)
+
+- Páginas nuevas de **Privacidad** y **Términos de uso**, enlazadas al pie de la web, al entrar y al crear la cuenta.
+- El nombre y el correo del responsable se escriben en **Ajustes, Retiros, soporte y responsable**. No van en el código, que es público.
+- Son textos de partida que describen lo que hace la web. Conviene que los revise un abogado.
+
+## Anuncios y tareas de Lootably (31 de diciembre)
+
+- Para canjear el premio de un puzzle o de la ruleta hay que completar un anuncio o una tarea de Lootably. Se abre en otra pestaña y el premio se desbloquea cuando Lootably lo confirma al servidor.
+- Lootably paga al dueño de la web. Cada tarea confirmada desbloquea un premio. Con la parte del usuario a 0 en Lootably, solo recibe ese premio; si es mayor, también los CPZ que Lootably le enseñó. Las que sobran sirven para los siguientes premios.
+- Si a alguien no le salen anuncios, a los 10 minutos puede ver el anuncio de la web. El tiempo se cambia en **Ajustes, Anuncios y ruleta**, y con 0 no se permite.
+- Con plan, los puzzles siguen sin anuncio y la ruleta lo pide. Las dos reglas se cambian en el mismo sitio.
+- Mientras el servidor no tenga las claves de Lootably (apartado 7 de [DEPLOY.md](DEPLOY.md)) todo sigue con el anuncio de prueba.
+
 ## Botón de Google propio y código por correo (31 de diciembre)
 
 - «Continuar con Google» lleva el diseño de la página al entrar, al crear cuenta y al vincular en el perfil. Si la ventana de Google no se abre en algún navegador, sale el botón original de Google.

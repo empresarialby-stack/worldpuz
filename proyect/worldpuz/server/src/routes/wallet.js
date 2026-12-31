@@ -24,6 +24,7 @@ const TX_LABELS = {
   daily_profit: 'Monedas diarias del plan',
   referral_bonus: 'Bonificación por referido',
   roulette: 'Premio de la ruleta',
+  ad_task: 'Anuncio o tarea',
   event_prize: 'Premio de evento',
   ranking_prize: 'Premio del ranking',
   swap: 'Cambio de monedas',

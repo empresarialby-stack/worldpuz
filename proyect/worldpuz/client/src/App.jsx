@@ -9,6 +9,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Home from './pages/Home';
 import Plans from './pages/Plans';
+import { LegalLinks, Privacy, Terms } from './pages/Legal';
 import Play from './pages/Play';
 import Game from './pages/Game';
 import Duel from './pages/Duel';
@@ -38,7 +39,7 @@ function Layout() {
   return (
     <>
       <TopBar />
-      <main className="app-shell"><Outlet /></main>
+      <main className="app-shell"><Outlet /><footer><LegalLinks /></footer></main>
       <BottomNav />
     </>
   );
@@ -89,6 +90,8 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<Home />} />
             <Route path="/plans" element={<Plans />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/terms" element={<Terms />} />
             <Route element={<RequireAuth />}>
               <Route path="/play" element={<Play />} />
               <Route path="/play/now" element={<Game key="day" />} />

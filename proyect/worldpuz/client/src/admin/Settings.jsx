@@ -5,11 +5,12 @@ import { useAdmin } from './AdminApp';
 import { useLive } from './live';
 import { Card, Button, Field, Empty, Modal, Loader } from '../components/UI';
 import Icon from '../components/Icons';
-import { dateTime } from '../format';
+import { API_BASE } from '../api';
+import { cpz, dateTime } from '../format';
 
 const ANN_KINDS = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado', payment: 'Día de pago' };
 const YES_NO = [['1', 'Sí'], ['0', 'No']];
-const TEXT = ['coin_name', 'coin_symbol', 'support_email'];
+const TEXT = ['coin_name', 'coin_symbol', 'support_email', 'legal_name', 'legal_email'];
 // [clave, etiqueta, permiso]
 const TABS = [['general', 'Moneda y premios', 'settings'], ['networks', 'Billeteras y redes', 'settings'], ['payments', 'Métodos de pago', 'settings'],
   ['anns', 'Comunidad', 'community'], ['security', 'Seguridad'], ['audit', 'Auditoría', 'audit']];
@@ -34,7 +35,10 @@ const GROUPS = [
     ['daily_reset_hour_utc', 'Hora en que empieza el día (UTC)']
   ]],
   ['Anuncios y ruleta', [
-    ['ad_seconds', 'Duración del anuncio (segundos)'], ['roulette_enabled', 'Ruleta abierta', null, YES_NO],
+    ['lootably_enabled', 'Usar anuncios de Lootably', 'Empieza a valer al configurar Lootably en el servidor', YES_NO],
+    ['lootably_fallback_minutes', 'Si no le salen anuncios, minutos de espera', 'Después puede ver el anuncio de la web. Con 0 el premio espera hasta que complete una tarea'],
+    ['puzzle_ad_for_plans', 'Anuncio en los puzzles también con plan', null, YES_NO],
+    ['ad_seconds', 'Duración del anuncio de la web (segundos)'], ['roulette_enabled', 'Ruleta abierta', null, YES_NO],
     ['roulette_free_spins', 'Tiradas al día sin plan'], ['roulette_plan_spins', 'Tiradas al día con plan'],
     ['roulette_ad_for_plans', 'Anuncio en la ruleta también con plan', null, YES_NO]
   ]],
@@ -46,9 +50,11 @@ const GROUPS = [
     ['referral_valid_days', 'Días con puzzle para ganar el giro', 'Días distintos en los que el invitado resuelve al menos un puzzle'],
     ['referral_valid_spins', 'Giros gratis al cumplir esos días']
   ]],
-  ['Retiros y soporte', [
+  ['Retiros, soporte y responsable', [
     ['min_withdrawal_usdt', 'Retiro mínimo (USDT)'],
-    ['withdrawal_fee_pct', 'Comisión de retiro (%)'], ['support_email', 'Correo de soporte']
+    ['withdrawal_fee_pct', 'Comisión de retiro (%)'], ['support_email', 'Correo de soporte'],
+    ['legal_name', 'Responsable de la web', 'Nombre público en Privacidad y Términos. Pide permiso a esa persona'],
+    ['legal_email', 'Correo del responsable', 'También es público. Vacío: se usa el de soporte']
   ]]
 ];
 
@@ -172,6 +178,7 @@ export default function Settings() {
           {GROUPS.map(([title, fields]) => (
             <fieldset key={title} style={{ border: 0, padding: 0, margin: 0 }}>
               <h3 className="sub">{title}</h3>
+              {title === 'Anuncios y ruleta' && <LootablyStatus />}
               <div className="form-row">
                 {fields.map(([key, label, hint, options]) => (
                   <Field key={key} label={label} hint={hint}>
@@ -317,6 +324,23 @@ export default function Settings() {
           </>
         )}
       </Modal>
+    </>
+  );
+}
+
+// Si Lootably está conectado, lo que ha confirmado y la dirección que hay que pegar en su panel.
+const MACROS = ['userID', 'transactionID', 'ip', 'revenue', 'currencyReward', 'status', 'offerName', 'hash'];
+const postbackUrl = `${API_BASE || window.location.origin}/api/lootably/postback?${MACROS.map(m => `${m}={${m}}`).join('&')}`;
+function LootablyStatus() {
+  const [s, setS] = useState(null);
+  useEffect(() => { adminApi('/settings/lootably').then(setS).catch(() => {}); }, []);
+  if (!s) return null;
+  return (
+    <>
+      <p className="muted small">{s.configured
+        ? `Lootably está conectado. En 30 días: ${s.tasks} tareas, ${s.revenueUsd.toFixed(2)} USD para la web y ${cpz(s.coins)} CPZ para los usuarios.`
+        : 'Lootably no está conectado: se ve el anuncio de prueba. Faltan LOOTABLY_WALL_URL y LOOTABLY_SECRET en el servidor.'}</p>
+      <Field label="Dirección del postback" hint="Cópiala en tu Placement de Lootably, en Postback"><input className="input" readOnly value={postbackUrl} onFocus={e => e.target.select()} /></Field>
     </>
   );
 }

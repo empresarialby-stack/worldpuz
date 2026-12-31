@@ -1,6 +1,6 @@
 const db = require('../db');
 const { n2u, u2n, dayKey, nextDayStart, token: mkToken, shuffle, badRequest } = require('./util');
-const { getNumber } = require('./settings');
+const { getNumber, isOn } = require('./settings');
 const { credit, lockUser } = require('./ledger');
 const { activePlan } = require('./plans');
 const { logActivity, notify } = require('./activity');
@@ -11,6 +11,7 @@ const { publishRankings } = require('./ranking');
 //  · Tablero 3×3: 6 piezas ya colocadas y 3 en la bandeja.
 //  · El pago es el del plan activo; sin plan, el ajuste de puzzles gratuitos.
 //  · Con plan se acredita al terminar. Sin plan queda pendiente hasta ver un anuncio.
+//    Con el ajuste puzzle_ad_for_plans, con plan también.
 //  · Tiempo, cupo diario y colocaciones se validan aquí, no en el navegador.
 const GRID = 9;
 const MISSING = 3;
@@ -140,7 +141,7 @@ async function finishSession(userId, body) {
 
     const puzzle = await db.get('SELECT name FROM puzzles WHERE id = ?', [s.puzzle_id]);
     const totalU = state.rewardU + state.bonusU;
-    const needsAd = !state.plan && totalU > 0;
+    const needsAd = totalU > 0 && (!state.plan || await isOn('puzzle_ad_for_plans'));
     await close('completed');
     const r = await db.run(`
       INSERT INTO game_results (session_id, user_id, puzzle_id, duration_ms, reward_usdt, total_usdt, reward_coins, claim_status, day_key)

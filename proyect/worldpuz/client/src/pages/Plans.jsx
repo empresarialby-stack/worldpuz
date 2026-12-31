@@ -42,7 +42,7 @@ export default function Plans() {
 
   return (
     <>
-      <PageHead title="Planes">Con un plan cobras más por cada puzzle, recibes monedas cada día y no ves anuncios para canjear los puzzles. Cada uno muestra su precio y lo que devuelve en total. Solo puedes tener un plan a la vez.</PageHead>
+      <PageHead title="Planes">Con un plan cobras más por cada puzzle, recibes monedas cada día{config?.ads?.puzzleForPlans ? '' : ' y no ves anuncios para canjear los puzzles'}. Cada uno muestra su precio y lo que devuelve en total. Solo puedes tener un plan a la vez.</PageHead>
 
       {current && (
         <div className="card current-plan">

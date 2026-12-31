@@ -56,7 +56,7 @@ export default function Roulette() {
 
   return (
     <>
-      <PageHead title="Ruleta">Gira y gana {coin.symbol}. {data.needsAd ? 'Para canjear el premio verás un anuncio breve.' : 'Tu premio se canjea al momento.'}</PageHead>
+      <PageHead title="Ruleta">Gira y gana {coin.symbol}. {data.needsAd ? 'Para canjear el premio completas un anuncio o una tarea.' : 'Tu premio se canjea al momento.'}</PageHead>
       <div className="two-cols roulette">
         <section className="wheel-box">
           <Wheel prizes={data.prizes} turn={turn} />

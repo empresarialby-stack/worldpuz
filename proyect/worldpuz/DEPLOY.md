@@ -30,6 +30,7 @@ Variables de entorno:
 | `UPLOADS_DIR` | Si hay disco | Carpeta de imágenes subidas |
 | `GOOGLE_CLIENT_ID` | Recomendada | Cuentas nuevas solo con Google (apartado 5). Sin ella se siguen creando con usuario y contraseña |
 | `MAIL_SCRIPT_URL` | No | Código de verificación por correo desde tu Gmail (apartado 6). Sin ella no se pide código |
+| `LOOTABLY_WALL_URL`, `LOOTABLY_SECRET` | No | Anuncios y tareas de Lootably (apartado 7). Sin las dos se ve el anuncio de prueba |
 
 `PORT` lo pone la plataforma.
 
@@ -86,6 +87,15 @@ puertos de correo en su plan gratuito.
 
 Un Gmail normal manda hasta 100 códigos al día. Si los correos fallan, el motivo sale en los registros de Render, y el código se
 quita en **Ajustes, Cuentas**.
+
+## 7. Anuncios de Lootably
+
+1. En tu Placement de [Lootably](https://dashboard.lootably.com/placements), en **Currency**, pon la moneda `CPZ`, cuántos valen 1 dólar (1000 si 1 CPZ = 0,001 USDT)
+   y la parte del usuario: 0 para que solo cobre el premio del puzzle o la ruleta. Si cambias el valor del CPZ en Ajustes, cambia también este número.
+2. En **Postback**, pega la dirección que sale en **Ajustes, Anuncios y ruleta** y pon 5 reintentos, por si la API está dormida.
+3. En Render, copia el secreto del postback en `LOOTABLY_SECRET` y el enlace directo (*Integration Link*) en `LOOTABLY_WALL_URL`, dejando `{USER_ID}` tal cual:
+   la API lo cambia por el número de cada usuario. No publiques el secreto: quien lo tenga puede crear saldo.
+4. Completa una tarea con tu cuenta y comprueba que llegan los CPZ.
 
 ## Otras opciones
 

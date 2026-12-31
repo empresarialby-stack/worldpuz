@@ -19,6 +19,7 @@
     "art": "node tools/generate-art.mjs",
     "smoke": "node server/tools/smoke-test.mjs",
     "security": "node server/tools/security-test.mjs",
-    "accounts": "node server/tools/accounts-test.mjs"
+    "accounts": "node server/tools/accounts-test.mjs",
+    "lootably": "node server/tools/lootably-test.mjs"
   }
 }

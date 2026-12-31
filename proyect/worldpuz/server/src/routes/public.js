@@ -3,6 +3,7 @@ const db = require('../db');
 const { u2n } = require('../lib/util');
 const { getSetting, getNumber, isOn, googleRules, getCoin } = require('../lib/settings');
 const { rankings } = require('../lib/ranking');
+const lootably = require('../lib/lootably');
 const { codeNeeded } = require('../lib/codes');
 const { PUBLIC_KINDS } = require('../lib/activity');
 
@@ -15,6 +16,7 @@ router.get('/config', async (req, res) => {
     freePuzzles: await getNumber('free_daily_puzzles'),
     freeReward: await getNumber('free_puzzle_reward_coins'),
     rouletteEnabled: await isOn('roulette_enabled'),
+    ads: { puzzleForPlans: await isOn('puzzle_ad_for_plans'), lootably: await lootably.active() },
     referral: {
       registrationBonus: await getNumber('bonus_registration_coins'),
       registrationRelease: await getSetting('bonus_registration_release'),
@@ -30,8 +32,15 @@ router.get('/config', async (req, res) => {
     minDeposit: await getNumber('min_deposit_usdt'),
     minWithdrawal: await getNumber('min_withdrawal_usdt'),
     withdrawalFeePct: await getNumber('withdrawal_fee_pct'),
-    supportEmail: await getSetting('support_email')
+    supportEmail: await getSetting('support_email'),
+    legal: { name: await getSetting('legal_name'), email: await getSetting('legal_email') || await getSetting('support_email') }
   });
+});
+
+// Aviso de Lootably cuando un usuario completa una tarea. Espera un «1» si todo fue bien.
+router.get('/lootably/postback', async (req, res) => {
+  const status = await lootably.postback(req.query);
+  res.status(status).type('text/plain').send(status === 200 ? '1' : '0');
 });
 
 // Banner de Inicio: registros, puzzles completados con plan y premios de la ruleta.
