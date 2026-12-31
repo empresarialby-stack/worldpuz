@@ -304,10 +304,14 @@ ALTER TABLE user_plans    ADD COLUMN IF NOT EXISTS reward_coins BIGINT;
 ALTER TABLE user_plans    ADD COLUMN IF NOT EXISTS daily_coins BIGINT;
 ALTER TABLE announcements DROP CONSTRAINT IF EXISTS announcements_kind_check;
 
--- Invitados válidos: dan giros extra que se guardan hasta usarlos.
+-- Invitados que juegan varios días: dan giros extra que se guardan hasta usarlos.
 ALTER TABLE users          ADD COLUMN IF NOT EXISTS bonus_spins INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE roulette_spins ADD COLUMN IF NOT EXISTS bonus       SMALLINT NOT NULL DEFAULT 0;
 ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS validated_at TEXT;
+-- approved_at: resolvió su primer puzzle. ranked_at: completó todos los de un día y suma en el ranking.
+ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS approved_at TEXT;
+ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS ranked_at TEXT;
+ALTER TABLE referral_bonuses DROP CONSTRAINT IF EXISTS referral_bonuses_kind_check;
 
 -- Equipo de administración: role es owner, admin o moderator.
 ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS permissions   TEXT NOT NULL DEFAULT '[]';

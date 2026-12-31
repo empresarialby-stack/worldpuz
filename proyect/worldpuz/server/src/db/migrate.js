@@ -126,12 +126,24 @@ async function grantOnce(key, permission, filter = () => true) {
   }
 }
 
+// Los invitados de antes de estas reglas: quien ya jugó queda aprobado, sin pago con
+// efecto retroactivo, y quien ya sumaba en el ranking conserva su punto. Una sola vez.
+async function migrateReferralSteps() {
+  await db.tx(async () => {
+    const first = await db.run("INSERT INTO settings (key, value) VALUES ('referral_steps_v1', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+    if (!first.changes) return;
+    await db.run(`UPDATE referrals re SET ranked_at = validated_at,
+      approved_at = (SELECT MIN(completed_at) FROM game_results g WHERE g.user_id = re.referee_id)`);
+  });
+}
+
 async function migrate() {
   await migrateCoins();
   await snapshotPlans();
   await enforceSinglePlan();
   await ensureJwtSecret();
   await resetForLaunch();
+  await migrateReferralSteps();
   await clearExampleAddresses();
   await ensureOwner();
   await grantOnce('events_permission_v1', 'events');

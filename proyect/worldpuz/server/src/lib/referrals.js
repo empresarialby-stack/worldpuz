@@ -44,20 +44,31 @@ async function onPuzzleReward(refereeId, totalU) {
   if (amountU > 0) await creditBonus(referrer.id, refereeId, 'commission', amountU, 'Comisión por puzzle de un invitado');
 }
 
-// Un invitado es válido cuando ha resuelto puzzles en varios días distintos. Una sola
-// vez por invitado, da giros de ruleta a quien lo invitó. Usar dentro de db.tx().
-async function onPuzzleDay(refereeId) {
-  const ref = await db.get(`SELECT re.id, re.referrer_id, f.username FROM referrals re
+// Los avances de un invitado con los puzzles del día. Cada uno ocurre una sola vez:
+//  · Primer puzzle: queda aprobado, cuenta como invitado y quien lo invitó cobra.
+//  · Todos los puzzles de un día (`dayDone`): suma en el ranking de invitados.
+//  · Puzzles en varios días distintos: giros de ruleta para quien lo invitó.
+// Usar dentro de db.tx(), después de guardar el resultado.
+async function onPuzzleDay(refereeId, dayDone) {
+  const ref = await db.get(`SELECT re.*, f.username FROM referrals re
     JOIN users f ON f.id = re.referee_id JOIN users r ON r.id = re.referrer_id
-    WHERE re.referee_id = ? AND re.validated_at IS NULL AND r.status = 'active'`, [refereeId]);
+    WHERE re.referee_id = ? AND r.status = 'active'`, [refereeId]);
   if (!ref) return;
+  const reach = async (step) => !ref[step] &&
+    (await db.run(`UPDATE referrals SET ${step} = ? WHERE id = ? AND ${step} IS NULL`, [new Date().toISOString(), ref.id])).changes > 0;
+
+  if (await reach('approved_at')) {
+    const amountU = n2u(await getNumber('referral_approved_coins'));
+    if (amountU > 0) await creditBonus(ref.referrer_id, refereeId, 'first_puzzle', amountU, 'Primer puzzle de un invitado');
+  }
+  if (dayDone) await reach('ranked_at');
+
   const { c } = await db.get('SELECT COUNT(DISTINCT day_key) AS c FROM game_results WHERE user_id = ?', [refereeId]);
-  if (Number(c) < await getNumber('referral_valid_days')) return;
-  const done = await db.run('UPDATE referrals SET validated_at = ? WHERE id = ? AND validated_at IS NULL', [new Date().toISOString(), ref.id]);
+  if (Number(c) < await getNumber('referral_valid_days') || !await reach('validated_at')) return;
   const spins = Math.floor(await getNumber('referral_valid_spins'));
-  if (!done.changes || spins <= 0) return;
+  if (spins <= 0) return;
   await db.run('UPDATE users SET bonus_spins = bonus_spins + ? WHERE id = ?', [spins, ref.referrer_id]);
-  await notify(ref.referrer_id, spins === 1 ? 'Ganaste un giro gratis' : `Ganaste ${spins} giros gratis`, `${ref.username} ya es un invitado válido. Úsalo en la ruleta cuando quieras.`, 'spin');
+  await notify(ref.referrer_id, spins === 1 ? 'Ganaste un giro gratis' : `Ganaste ${spins} giros gratis`, `${ref.username} ya jugó los días necesarios. Úsalo en la ruleta cuando quieras.`, 'spin');
 }
 
 // Paga un bono pendiente una sola vez. Los anteriores a CoinsPuzz siguen en USDT.

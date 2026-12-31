@@ -73,7 +73,7 @@ export default function Rankings() {
         {['puzzles', 'invites'].map(b => (
           <Card key={b}>
             <h3>{TITLE[b]}</h3>
-            <p className="muted small">{b === 'puzzles' ? 'Cuentan los del día y los de eventos.' : 'Cuentan los invitados que se hicieron válidos en esta ronda.'} Una cuenta suspendida no sale.</p>
+            <p className="muted small">{b === 'puzzles' ? 'Cuentan los del día y los de eventos.' : 'Cuentan los invitados que completaron todos sus puzzles de un día por primera vez en esta ronda.'} Una cuenta suspendida no sale.</p>
             {data[b].length === 0 ? <Empty icon="trophy" title="Nadie suma todavía" /> : (
               <div className="table-wrap"><table className="mini-table">
                 <thead><tr><th>Puesto</th><th>Usuario</th><th>{UNIT[b]}</th><th>Premio</th></tr></thead>
