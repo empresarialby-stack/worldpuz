@@ -103,7 +103,9 @@ function afterCommit(fn) {
 async function whenReady() {
   const url = databaseUrl();
   if (!url) {
-    throw new Error('Falta DATABASE_URL (ej.: postgres://usuario:clave@host:5432/worldpuz). Define la conexión PostgreSQL en las variables de entorno.');
+    const e = new Error('Falta DATABASE_URL (ej.: postgres://usuario:clave@host:5432/worldpuz). Define la conexión PostgreSQL en las variables de entorno.');
+    e.noAccess = true;
+    throw e;
   }
   // Supabase, Neon y Render cifran con certificados propios: se cifra sin validar la CA.
   // sslmode se quita de la URL porque pg le daría prioridad sobre la opción ssl.
@@ -121,12 +123,16 @@ async function whenReady() {
   // con status 1; con ellos la conexión rota se descarta y la siguiente consulta abre otra.
   pool.on('error', (e) => console.error('[worldpuz] conexión en reposo perdida:', e.message));
   pool.on('connect', (c) => c.on('error', (e) => console.error('[worldpuz] conexión perdida:', e.message)));
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const v = await client.query('SELECT version()');
     console.log('[worldpuz] PostgreSQL conectado:', v.rows[0].version.split(',')[0]);
+  } catch (e) {
+    e.noAccess = true; // no se llegó a entrar en la base: no es un fallo del esquema
+    throw e;
   } finally {
-    client.release();
+    if (client) client.release();
   }
   // Requeridos aquí (no en la cabecera) para evitar la dependencia circular:
   // seed.js/schema.js requieren este módulo.
