@@ -397,6 +397,8 @@ ALTER TABLE users ADD CONSTRAINT users_status_check CHECK (status IN ('active','
 ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS change        TEXT;
 ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS change_at     TEXT;
 ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS change_warned SMALLINT NOT NULL DEFAULT 0;
+-- assigned: lo puso la administración, sin compra.
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS assigned      SMALLINT NOT NULL DEFAULT 0;
 ALTER TABLE user_plans DROP CONSTRAINT IF EXISTS user_plans_status_check;
 ALTER TABLE user_plans ADD CONSTRAINT user_plans_status_check CHECK (status IN ('active','expired','replaced','removed'));
 
