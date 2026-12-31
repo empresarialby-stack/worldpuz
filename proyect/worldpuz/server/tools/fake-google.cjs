@@ -14,11 +14,11 @@ const MAIL = path.join(os.tmpdir(), 'worldpuz-fake-mail');
 fs.mkdirSync(MAIL, { recursive: true });
 // El script de Gmail se ejecuta de verdad, con los servicios de Google simulados.
 const script = require('vm').createContext({
-  MailApp: { sendEmail(mail) {
-    if (mail.to.startsWith('sincorreo')) throw new Error('Service invoked too many times for one day: email.');
-    fs.writeFileSync(path.join(MAIL, mail.to), JSON.stringify(mail));
+  MailApp: { sendEmail(to, subject, body) {
+    if (to.startsWith('sincorreo')) throw new Error('Service invoked too many times for one day: email.');
+    fs.writeFileSync(path.join(MAIL, to), JSON.stringify({ to, subject, body }));
   } },
-  ContentService: { MimeType: {}, createTextOutput: (text) => ({ setMimeType: () => text }) }
+  ContentService: { createTextOutput: (text) => text }
 });
 require('vm').runInContext(fs.readFileSync(path.join(__dirname, 'gmail-codigos.gs'), 'utf8'), script);
 const real = globalThis.fetch;
