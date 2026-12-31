@@ -4,7 +4,8 @@ import { get } from '../api';
 import { useApp } from '../context/AppContext';
 import { battleTime, cpz, duration } from '../format';
 import Countdown from './Countdown';
-import { Coins, Progress } from './UI';
+import PoolLeft from './PoolLeft';
+import { Coins } from './UI';
 import Icon from './Icons';
 
 const puzzles = (n) => `${cpz(n)} ${n === 1 ? 'puzzle' : 'puzzles'}`;
@@ -50,10 +51,7 @@ export default function EventCard({ full = false }) {
           </>
         )}
         {pool && !done && (
-          <div className="pool">
-            <span>{active ? <>Quedan <b>{cpz(pool.left)}</b> de {puzzles(pool.size)}</> : <>{puzzles(pool.size)} para todos</>}</span>
-            {active && <Progress value={pool.left} max={pool.size} />}
-          </div>
+          active ? <PoolLeft key={id} pool={pool} /> : <div className="pool"><span>{puzzles(pool.size)} para todos</span></div>
         )}
         <p className="muted small">
           {pool ? (done ? 'Los CPZ ya están en el saldo de quienes participaron.'

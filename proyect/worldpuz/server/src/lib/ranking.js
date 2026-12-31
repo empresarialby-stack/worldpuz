@@ -6,7 +6,7 @@ const { notify, logActivity } = require('./activity');
 const { tellAdmins } = require('./admin-events');
 const { broadcast } = require('../ws');
 
-// Dos rankings: quien más puzzles resuelve y quien más invitados consigue que completen los puzzles de un día.
+// Dos rankings: quien más puzzles del día resuelve (los de eventos y batallas no cuentan) y quien más invitados consigue que completen los puzzles de un día.
 //  · Cuentan por rondas semanales. Una ronda empieza de cero donde acaba la anterior.
 //  · Al cerrar cobran los tres primeros, con los premios que ponga la administración.
 //  · En un empate va delante quien llegó antes a esa cantidad.
@@ -20,7 +20,7 @@ const BOARDS = {
   puzzles: {
     title: 'más puzzles resueltos',
     sql: `SELECT u.id, u.username, u.photo_version, COUNT(*) AS score, 0 AS same_ip, MAX(r.at) AS last
-      FROM (SELECT user_id, completed_at AS at FROM game_results UNION ALL SELECT user_id, completed_at FROM event_results) r
+      FROM (SELECT user_id, completed_at AS at FROM game_results) r
       JOIN users u ON u.id = r.user_id AND u.status = 'active'`
   },
   invites: {

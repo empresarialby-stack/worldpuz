@@ -5,6 +5,7 @@ import { assetUrl } from '../asset';
 import { useChanges } from '../live';
 import { useApp } from '../context/AppContext';
 import AdClaim from '../components/AdClaim';
+import PoolLeft from '../components/PoolLeft';
 import { Button, Coins, Empty, Loader } from '../components/UI';
 import Icon from '../components/Icons';
 import { clock, cpz } from '../format';
@@ -89,6 +90,7 @@ export default function Game({ event = false }) {
       <div className="card prestart">
         <img src={assetUrl(puzzle.image)} alt={`Imagen completa de ${puzzle.name}`} width="400" height="400" />
         <h1>{puzzle.name}</h1>
+        {pool && <PoolLeft pool={pool} />}
         <p className="muted">Fíjate bien en la imagen. Tendrás {data.timeSeconds} segundos para colocar las {data.piecesToDrag} piezas que faltan.</p>
         {event
           ? <p>{pool ? `Este puzzle vale ${cpz(pool.reward)} CPZ, que recibes al terminar el evento. No gasta los de hoy.` : 'Cada puzzle suma para tu puesto. Los del evento no pagan CPZ por separado ni gastan los de hoy.'}</p>
@@ -101,6 +103,7 @@ export default function Game({ event = false }) {
 
   return (
     <>
+      {pool && current.status === 'active' && <PoolLeft pool={pool} />}
       <Board key={session.sessionId} session={session} done={!!result} onFinish={finish} />
       {result && (
         <div className="card result" role="status">
