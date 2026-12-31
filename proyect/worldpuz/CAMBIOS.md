@@ -47,8 +47,10 @@
 
 ## El servidor ya no se cierra con status 1 (31 de diciembre)
 
+- Causa vista en los Logs de Render: al eliminar la cuenta demo desde el panel, el siguiente arranque intentaba crearla otra vez con el mismo código de invitado, chocaba y la API se cerraba. La cuenta demo ya no existe en el código: no se crea nunca, aunque Render tenga `DEMO_USERNAME` y `DEMO_PASSWORD` (se pueden borrar).
 - Cuando la base de datos cortaba una conexión en reposo, la API se cerraba entera. Ahora descarta esa conexión y abre otra.
-- Si la base no contesta al arrancar, la API espera y reintenta en vez de cerrarse.
+- Si la base no contesta al arrancar, la API espera y reintenta en vez de cerrarse. Tampoco se cierra si Supabase rechaza la clave, no encuentra el proyecto (en pausa) o falta `DATABASE_URL`: abre el puerto, responde 503 y entra sola en cuanto la base la acepte.
+- El motivo se ve en `/api/health` (`reason`) y, con la explicación, en los Logs de Render.
 - Usa como mucho 7 conexiones, para que al publicar quepan la versión vieja y la nueva en el límite de Supabase, y al apagarse las suelta.
 - Un error suelto se registra y no tumba la web.
 

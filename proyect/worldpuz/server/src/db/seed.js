@@ -2,9 +2,8 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('./index');
 const cfg = require('../config');
-const { n2u, avatarColor } = require('../lib/util');
+const { n2u } = require('../lib/util');
 const { DEFAULTS } = require('../lib/settings');
-const { ensureWallet } = require('../lib/ledger');
 
 // Datos iniciales. Sin niveles: los puzzles se eligen al azar y cada plan
 // tiene su propio pago por puzzle (reward_coins).
@@ -113,17 +112,6 @@ async function seed() {
     await db.run('INSERT INTO admin_users (username, password_hash, role) VALUES (?, ?, ?)',
       [cfg.adminUsername, bcrypt.hashSync(password, 10), 'owner']);
     console.log(`[worldpuz] Administrador creado → usuario: ${cfg.adminUsername}${cfg.adminPassword ? '' : `, contraseña: ${password} (cámbiala en Ajustes, Seguridad)`}`);
-  }
-
-  // Cuenta demo documentada (para probar la plataforma; se puede suspender/borrar desde el admin)
-  if (!cfg.demoPassword) return;
-  const demoExists = await db.get('SELECT id FROM users WHERE lower(username) = lower(?)', [cfg.demoUsername]);
-  if (!demoExists) {
-    const info = await db.run(`INSERT INTO users (username, email, password_hash, avatar_color, ref_code)
-                               VALUES (?, ?, ?, ?, ?) RETURNING id`,
-      [cfg.demoUsername, 'demo@worldpuz.app', bcrypt.hashSync(cfg.demoPassword, 10), avatarColor(cfg.demoUsername), 'DEMO0001']);
-    await ensureWallet(info.lastInsertRowid);
-    console.log('[worldpuz] Cuenta demo creada → usuario: demo / contraseña en .env.example');
   }
 }
 

@@ -12,24 +12,63 @@ const db = require('./db');
 process.on('unhandledRejection', (e) => console.error('[worldpuz] promesa sin capturar', e));
 process.on('uncaughtException', (e) => {
   console.error('[worldpuz] error sin capturar', e);
-  if (!started) process.exit(1); // sin arrancar no hay nada que conservar
+  if (!server) process.exit(1); // sin arrancar no hay nada que conservar
 });
 
-let started = false;
 let server = null;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Si la base no contesta al arrancar, se espera y se reintenta en vez de cerrar. Un error
-// que no es de conexión (por ejemplo, del esquema) sí termina tras varios intentos.
+// Mientras no se pueda entrar en la base (en pausa, clave cambiada, red caída, falta la
+// dirección) el servidor no se cierra: abre el puerto, responde 503 con el motivo y reintenta.
+// Un error del esquema sí termina tras varios intentos: así Render conserva la versión anterior.
 const LOST = /timeout|terminat|connect|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|max clients|too many|starting up|shutting down|deadlock|recovery/i;
+const errorText = (e) => `${e.code || ''} ${e.message} ${(e.errors || []).map(x => x.message).join(' ')}`.trim();
+
+// Motivo sin datos privados: se puede ver desde fuera en /api/health.
+function reasonOf(e, text) {
+  if (/DATABASE_URL|Invalid URL|ERR_INVALID_URL/i.test(text)) return ['falta_database_url', 'DATABASE_URL falta o está mal escrita en Render, Environment.'];
+  if (/tenant|paused/i.test(text)) return ['proyecto_no_encontrado', 'Supabase no encuentra el proyecto: suele estar en pausa (Restore) o el usuario o la región de DATABASE_URL no son los suyos.'];
+  if (/^28|password|authentication|SASL|SCRAM/i.test(text)) return ['clave_rechazada', 'Supabase rechaza el usuario o la contraseña de DATABASE_URL.'];
+  if (/too many|max clients|^53/i.test(text)) return ['sin_conexiones', 'La base no admite más conexiones ahora.'];
+  return ['base_no_responde', 'La base de datos no contesta: puede estar en pausa, o ser incorrecta la dirección de DATABASE_URL.'];
+}
+
+let handler = null; // la aplicación, cuando está lista
+let waitingFor = 'arrancando';
+function respond(req, res) {
+  if (handler) return handler(req, res);
+  res.writeHead(req.method === 'OPTIONS' ? 204 : 503, {
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '15',
+    'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': '*'
+  });
+  res.end(req.method === 'OPTIONS' ? undefined : JSON.stringify({ ok: false, reason: waitingFor, error: 'El servidor está esperando a la base de datos. Vuelve a intentarlo en unos minutos.' }));
+}
+
+let opening = null;
+function openPort() {
+  if (!opening) opening = new Promise((resolve, reject) => {
+    server = http.createServer(respond);
+    server.once('error', reject);
+    server.listen(cfg.port, () => {
+      server.off('error', reject);
+      server.on('error', (e) => console.error('[worldpuz] servidor HTTP:', e.message));
+      resolve();
+    });
+  });
+  return opening;
+}
+
 async function prepareDatabase() {
   for (let i = 1, other = 0; ; i++) {
     try { return await db.whenReady(); } catch (e) {
-      const text = `${e.code || ''} ${e.message} ${(e.errors || []).map(x => x.message).join(' ')}`;
-      if (!process.env.DATABASE_URL && /DATABASE_URL/.test(text)) throw e;
-      if (!LOST.test(text) && ++other >= 3) throw e;
-      const seconds = Math.min(30, 2 * i);
-      console.error(`[worldpuz] La base de datos no está lista (${text.trim()}). Reintento en ${seconds} s.`);
+      const text = errorText(e);
+      if (e.code === 'ERR_INVALID_URL') e.noAccess = true;
+      if (!e.noAccess && !LOST.test(text) && ++other >= 3) throw e;
+      let help = '';
+      if (e.noAccess) { [waitingFor, help] = reasonOf(e, text); await openPort(); }
+      // Con la clave mal se espera más: Supabase bloquea a quien insiste muy seguido.
+      const seconds = waitingFor === 'clave_rechazada' ? 60 : Math.min(30, 2 * i);
+      console.error(`[worldpuz] La base de datos no está lista (${text}). ${help} Reintento en ${seconds} s.`);
       await wait(seconds * 1000);
     }
   }
@@ -49,8 +88,7 @@ process.on('SIGINT', stop);
 // se abre el puerto HTTP con la API y el WebSocket.
 prepareDatabase().then(async () => {
   const app = await buildApp();               // esquema + seed ya listos en whenReady
-  server = http.createServer(app);
-
+  await openPort();
   ws.init(server);
 
   // Devengo de ganancias diarias de planes activos (cada 10 minutos).
@@ -78,15 +116,9 @@ prepareDatabase().then(async () => {
   // Cambio de día de juego.
   setInterval(() => { dayTick().catch((e) => console.error('[worldpuz] día', e)); }, 5000).unref();
 
-  server.on('error', (e) => {
-    console.error('[worldpuz] No se pudo abrir el puerto:', e.message);
-    if (!started) process.exit(1);
-  });
-  server.listen(cfg.port, () => {
-    started = true;
-    console.log(`[worldpuz] API y aplicación escuchando en http://localhost:${cfg.port}`);
-    console.log('[worldpuz] Panel de administración: /admin');
-  });
+  handler = app;
+  console.log(`[worldpuz] API y aplicación escuchando en http://localhost:${cfg.port}`);
+  console.log('[worldpuz] Panel de administración: /admin');
 }).catch((err) => {
   console.error('[worldpuz] No se pudo arrancar:', err);
   process.exit(1);

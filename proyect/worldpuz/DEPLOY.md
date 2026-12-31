@@ -29,7 +29,6 @@ Variables de entorno:
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | La primera vez | Cuenta del panel, con una contraseña de 10 caracteres o más. Se usan al crearla, o si la cuenta aún tiene la contraseña inicial pública. Sin contraseña válida se genera una y sale en los registros |
 | `UPLOADS_DIR` | Si hay disco | Carpeta de imágenes subidas |
 | `GOOGLE_CLIENT_ID` | No | Entrar con Google |
-| `DEMO_USERNAME`, `DEMO_PASSWORD` | No | Cuenta de prueba. Sin contraseña no se crea |
 
 `PORT` lo pone la plataforma.
 

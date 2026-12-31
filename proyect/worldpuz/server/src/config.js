@@ -18,7 +18,5 @@ module.exports = {
   adminUsername: process.env.ADMIN_USERNAME || 'admin',
   adminPassword: goodAdminPassword ? envAdminPassword : '', // vacía si falta, es corta o es la pública
   publicAdminPassword: PUBLIC_ADMIN_PASSWORD,
-  demoUsername: process.env.DEMO_USERNAME || 'demo',
-  demoPassword: process.env.DEMO_PASSWORD || '', // sin contraseña no se crea la cuenta demo
   uploadMaxBytes: 3 * 1024 * 1024
 };
