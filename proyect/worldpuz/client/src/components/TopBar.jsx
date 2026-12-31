@@ -24,7 +24,7 @@ export default function TopBar() {
             </Link>
             <NotificationBell />
             <Link to="/profile" className="avatar-link" aria-label="Tu perfil">
-              <Avatar name={user.username} size={34} />
+              <Avatar name={user.username} photo={user.photo} size={34} />
             </Link>
           </div>
         ) : (

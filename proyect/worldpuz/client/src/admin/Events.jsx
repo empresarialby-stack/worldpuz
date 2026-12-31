@@ -5,16 +5,19 @@ import { useLive } from './live';
 import { get } from '../api';
 import { Button, Card, Empty, Field, Loader, Modal } from '../components/UI';
 import Icon from '../components/Icons';
-import { cpz, dateTime, duration, usdt } from '../format';
+import { battleTime, cpz, dateTime, duration, usdt } from '../format';
 
 const STATUS = { draft: 'Borrador', scheduled: 'Programado', active: 'En marcha', finished: 'Terminado', cancelled: 'Cancelado' };
 const BADGE = { scheduled: 'st-pending', active: 'ok', cancelled: 'st-rejected' };
 const PRIZES = [100, 75, 50, 40, 30, 25, 20, 15, 10, 5];
-const NEW = { kind: 'race', poolSize: 500, name: '', description: '', hours: 24, minutes: 0, prizes: PRIZES };
+const DUEL_PRIZES = [100, 50, 25];
+const KIND = { race: 'Competición', pool: 'Pool', duel: 'Batallas 1 vs 1' };
+const NEW = { kind: 'race', poolSize: 500, name: '', description: '', hours: 24, minutes: 0, prizes: PRIZES, duelPrizes: DUEL_PRIZES, battleMinutes: 3 };
 const POOL_REWARD = 1; // CPZ por puzzle, igual que en el servidor
+const prizeKey = (f) => (f.kind === 'duel' ? 'duelPrizes' : 'prizes');
 const puzzles = (n) => `${cpz(n)} ${Number(n) === 1 ? 'puzzle' : 'puzzles'}`;
 const sum = (list) => list.reduce((a, b) => a + Number(b || 0), 0);
-const toForm = (e) => ({ ...e, poolSize: e.poolSize || NEW.poolSize, prizes: e.prizes.length ? e.prizes : PRIZES, hours: Math.floor(e.durationMinutes / 60), minutes: e.durationMinutes % 60 });
+const toForm = (e) => ({ ...e, poolSize: e.poolSize || NEW.poolSize, prizes: e.kind === 'race' ? e.prizes : PRIZES, duelPrizes: e.kind === 'duel' ? e.prizes : DUEL_PRIZES, battleMinutes: e.battleSeconds ? e.battleSeconds / 60 : 3, hours: Math.floor(e.durationMinutes / 60), minutes: e.durationMinutes % 60 });
 // Valor para <input type="datetime-local">, en la hora de quien usa el panel.
 const localInput = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
@@ -45,7 +48,7 @@ export default function Events() {
   const post = (path, body, message) => run(path, { method: 'POST', body }, message);
   const save = (e) => {
     e.preventDefault();
-    const body = { kind: form.kind, poolSize: Number(form.poolSize), name: form.name, description: form.description, durationMinutes: Number(form.hours) * 60 + Number(form.minutes), prizes: form.prizes.map(Number) };
+    const body = { kind: form.kind, poolSize: Number(form.poolSize), name: form.name, description: form.description, durationMinutes: Number(form.hours) * 60 + Number(form.minutes), battleSeconds: Math.round(Number(form.battleMinutes) * 60), prizes: form[prizeKey(form)].map(Number) };
     run(form.id ? `/events/${form.id}` : '/events', { method: form.id ? 'PUT' : 'POST', body }, form.id ? 'Evento guardado' : 'Evento creado. Actívalo cuando quieras');
   };
   const activate = (e) => {
@@ -57,7 +60,7 @@ export default function Events() {
   if (error && !list) return <Empty icon="info" title="No se pudieron cargar los eventos" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!list) return <Loader />;
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
-  const setPrize = (i) => (e) => setForm(f => ({ ...f, prizes: f.prizes.map((p, j) => (j === i ? e.target.value : p)) }));
+  const setPrize = (i) => (e) => setForm(f => ({ ...f, [prizeKey(f)]: f[prizeKey(f)].map((p, j) => (j === i ? e.target.value : p)) }));
   const coins = (n) => `${cpz(n)} CPZ${value ? ` (${usdt(n * value)} USDT)` : ''}`;
   const total = (prizes) => coins(sum(prizes));
 
@@ -65,7 +68,7 @@ export default function Events() {
     <>
       <div className="page-head">
         <h2>Eventos</h2>
-        <p>Hay dos tipos. En una competición ganan CPZ los 10 que más puzzles resuelvan. En un pool pones una cantidad de puzzles para todos y cada uno resuelto paga {POOL_REWARD} CPZ al terminar.</p>
+        <p>Hay tres tipos. En una competición ganan CPZ los 10 que más puzzles resuelvan. En un pool pones una cantidad de puzzles para todos y cada uno resuelto paga {POOL_REWARD} CPZ al terminar. En las batallas 1 vs 1 el servidor empareja a dos personas conectadas, y cobran las 3 que más batallas ganen.</p>
       </div>
       <div className="filters"><Button onClick={() => setForm(NEW)}><Icon name="plus" size={16} /> Crear evento</Button></div>
 
@@ -74,7 +77,7 @@ export default function Events() {
         <Card key={e.id}>
           <div className="switch-row">
             <span className="grow">
-              <h3>{e.name} <span className="badge">{e.kind === 'pool' ? 'Pool' : 'Competición'}</span> <span className={`badge ${BADGE[e.status] || ''}`}>{STATUS[e.status]}</span></h3>
+              <h3>{e.name} <span className="badge">{KIND[e.kind]}</span> <span className={`badge ${BADGE[e.status] || ''}`}>{STATUS[e.status]}</span></h3>
               <p className="muted">
                 {e.status === 'draft' && `Dura ${duration(e.durationMinutes)}`}
                 {e.status === 'scheduled' && `Empieza el ${dateTime(e.startsAt)} y dura ${duration(e.durationMinutes)}`}
@@ -82,7 +85,7 @@ export default function Events() {
                 {e.status === 'finished' && `Terminó el ${dateTime(e.endsAt)}`}
                 {e.status === 'cancelled' && `Cancelado sin premios el ${dateTime(e.endsAt)}`}
               </p>
-              <p className="muted">{e.kind === 'pool' ? `Pool de ${puzzles(e.poolSize)}: hasta ${coins(e.poolSize * POOL_REWARD)}` : `Premios: ${total(e.prizes)}`}{e.startsAt && e.status !== 'scheduled' ? `. ${e.players} ${e.players === 1 ? 'jugador' : 'jugadores'}, ${e.solved} ${e.solved === 1 ? 'puzzle resuelto' : 'puzzles resueltos'}` : ''}</p>
+              <p className="muted">{e.kind === 'pool' ? `Pool de ${puzzles(e.poolSize)}: hasta ${coins(e.poolSize * POOL_REWARD)}` : `${e.kind === 'duel' ? `Batallas de ${battleTime(e.battleSeconds)}. ` : ''}Premios: ${total(e.prizes)}`}{e.startsAt && e.status !== 'scheduled' ? `. ${e.kind === 'duel' ? `${e.battles} ${e.battles === 1 ? 'batalla' : 'batallas'}, ` : ''}${e.players} ${e.players === 1 ? 'jugador' : 'jugadores'}, ${e.solved} ${e.solved === 1 ? 'puzzle resuelto' : 'puzzles resueltos'}` : ''}</p>
             </span>
             <div className="actions-row">
               {['draft', 'scheduled'].includes(e.status) && <Button onClick={() => setLaunch({ event: e, when: e.startsAt ? 'later' : 'now', at: localInput(e.startsAt ? Date.parse(e.startsAt) : Date.now() + 3600000) })}><Icon name="play" size={14} /> {e.startsAt ? 'Cambiar inicio' : 'Activar'}</Button>}
@@ -101,25 +104,26 @@ export default function Events() {
       <Modal open={!!form} onClose={() => setForm(null)} title={form?.id ? 'Editar evento' : 'Nuevo evento'}>
         {form && (
           <form onSubmit={save}>
-            <Field label="Tipo de evento" hint={form.kind === 'pool' ? `Cada puzzle resuelto paga ${POOL_REWARD} CPZ al terminar. Acaba cuando se resuelven todos o cuando se cumple el tiempo` : 'Puzzles sin límite, con premio para los 10 primeros puestos'}>
-              <select className="input" value={form.kind} onChange={set('kind')} disabled={form.status === 'active'}><option value="race">Competición</option><option value="pool">Pool de puzzles</option></select>
+            <Field label="Tipo de evento" hint={form.kind === 'pool' ? `Cada puzzle resuelto paga ${POOL_REWARD} CPZ al terminar. Acaba cuando se resuelven todos o cuando se cumple el tiempo` : form.kind === 'duel' ? 'Dos personas conectadas se enfrentan. Premio para las 3 que más batallas ganen; en un empate, quien más puzzles resolvió' : 'Puzzles sin límite, con premio para los 10 primeros puestos'}>
+              <select className="input" value={form.kind} onChange={set('kind')} disabled={form.status === 'active'}><option value="race">Competición</option><option value="pool">Pool de puzzles</option><option value="duel">Batallas 1 vs 1</option></select>
             </Field>
             <Field label="Nombre"><input className="input" maxLength={60} value={form.name} onChange={set('name')} placeholder="Maratón de puzzles" required /></Field>
             <Field label="Descripción" hint="Opcional. Se ve en Inicio y en Jugar"><input className="input" maxLength={300} value={form.description} onChange={set('description')} /></Field>
             <div className="form-row">
-              <Field label="Duración (horas)"><input className="input" type="number" min="0" max="720" step="1" value={form.hours} onChange={set('hours')} required /></Field>
+              <Field label={form.kind === 'duel' ? 'Duración del evento (horas)' : 'Duración (horas)'}><input className="input" type="number" min="0" max="720" step="1" value={form.hours} onChange={set('hours')} required /></Field>
               <Field label="Minutos"><input className="input" type="number" min="0" max="59" step="1" value={form.minutes} onChange={set('minutes')} required /></Field>
             </div>
+            {form.kind === 'duel' && <Field label="Duración de cada batalla (minutos)" hint="De 0,5 a 60. Tiempo que tienen los dos para resolver más puzzles que el otro"><input className="input" type="number" min="0.5" max="60" step="0.5" value={form.battleMinutes} onChange={set('battleMinutes')} required /></Field>}
             {form.kind === 'pool' ? (
               <Field label="Cantidad de puzzles" hint={`La comparten todos los participantes. Como mucho pagas ${coins(Number(form.poolSize) * POOL_REWARD)}.${form.status === 'active' ? ' En marcha solo puede subir.' : ''}`}><input className="input" type="number" min="1" max="100000" step="1" value={form.poolSize} onChange={set('poolSize')} required /></Field>
             ) : <>
             <p className="field-label">Premio de cada puesto, en CPZ</p>
             <div className="prize-grid">
-              {form.prizes.map((p, i) => (
+              {form[prizeKey(form)].map((p, i) => (
                 <label key={i}><span className="pos">{i + 1}</span><input className="input" type="number" min="0" max="1000000" step="0.01" aria-label={`Premio del puesto ${i + 1}`} value={p} onChange={setPrize(i)} required /></label>
               ))}
             </div>
-            <p className="muted small">En total repartes {total(form.prizes)}.{form.status === 'active' ? ' Con el evento en marcha los premios solo pueden subir. La duración cuenta desde que empezó.' : ''}</p>
+            <p className="muted small">En total repartes {total(form[prizeKey(form)])}.{form.status === 'active' ? ' Con el evento en marcha los premios solo pueden subir. La duración cuenta desde que empezó.' : ''}</p>
             </>}
             <Button className="btn-block" disabled={busy}>{busy ? 'Guardando…' : 'Guardar evento'}</Button>
           </form>
@@ -144,9 +148,9 @@ export default function Events() {
       <Modal open={!!stop} onClose={() => setStop(null)} title={`Desactivar ${stop?.name}`}>
         {stop && (
           <>
-            <p className="muted">El evento termina ahora mismo y no se puede reanudar. Elige qué pasa con los premios.</p>
+            <p className="muted">El evento termina ahora mismo y no se puede reanudar.{stop.kind === 'duel' ? ' Las batallas a medias no cuentan.' : ''} Elige qué pasa con los premios.</p>
             <div className="stack">
-              <Button className="btn-block" disabled={busy} onClick={() => post(`/events/${stop.id}/deactivate`, { pay: true }, 'Evento terminado y premios pagados')}>{stop.kind === 'pool' ? 'Terminar y pagar los puzzles resueltos' : 'Terminar y pagar a los 10 primeros'}</Button>
+              <Button className="btn-block" disabled={busy} onClick={() => post(`/events/${stop.id}/deactivate`, { pay: true }, 'Evento terminado y premios pagados')}>{stop.kind === 'pool' ? 'Terminar y pagar los puzzles resueltos' : stop.kind === 'duel' ? 'Terminar y pagar a los 3 primeros' : 'Terminar y pagar a los 10 primeros'}</Button>
               <Button className="btn-block" variant="danger" disabled={busy} onClick={() => post(`/events/${stop.id}/deactivate`, { pay: false }, 'Evento cancelado sin premios')}>{stop.kind === 'pool' ? 'Cancelar sin pagar a nadie' : 'Cancelar sin pagar premios'}</Button>
             </div>
           </>
@@ -154,32 +158,32 @@ export default function Events() {
       </Modal>
 
       <Modal open={!!board} onClose={() => setBoard(null)} title={board?.event.name} wide>
-        {board && (board.event.status === 'finished' ? <Winners rows={board.winners} /> : <Standings rows={board.ranking} prize={board.event.status !== 'active' ? null : board.event.kind === 'pool' ? r => r.solved * POOL_REWARD : r => board.event.prizes[r.position - 1]} />)}
+        {board && (board.event.status === 'finished' ? <Winners rows={board.winners} duel={board.event.kind === 'duel'} /> : <Standings rows={board.ranking} duel={board.event.kind === 'duel'} prize={board.event.status !== 'active' ? null : board.event.kind === 'pool' ? r => r.solved * POOL_REWARD : r => (board.event.kind === 'duel' && !r.wins ? 0 : board.event.prizes[r.position - 1])} />)}
       </Modal>
     </>
   );
 }
 
-function Winners({ rows }) {
-  if (!rows.length) return <Empty icon="trophy" title="Nadie resolvió puzzles" />;
+function Winners({ rows, duel }) {
+  if (!rows.length) return <Empty icon="trophy" title={duel ? 'Nadie ganó batallas' : 'Nadie resolvió puzzles'} />;
   return (
     <div className="table-wrap"><table>
-      <thead><tr><th>Puesto</th><th>Usuario</th><th>Puzzles</th><th>Premio</th><th>Estado</th></tr></thead>
-      <tbody>{rows.map(w => <tr key={w.position}><td>{w.position}</td><td><b>{w.username}</b></td><td>{w.solved}</td><td>{cpz(w.coins)} CPZ</td><td><span className={`badge ${w.paid ? 'ok' : 'st-pending'}`}>{w.paid ? 'Pagado' : 'Pendiente'}</span></td></tr>)}</tbody>
+      <thead><tr><th>Puesto</th><th>Usuario</th>{duel && <th>Ganadas</th>}<th>Puzzles</th><th>Premio</th><th>Estado</th></tr></thead>
+      <tbody>{rows.map(w => <tr key={w.position}><td>{w.position}</td><td><b>{w.username}</b></td>{duel && <td>{w.wins}</td>}<td>{w.solved}</td><td>{cpz(w.coins)} CPZ</td><td><span className={`badge ${w.paid ? 'ok' : 'st-pending'}`}>{w.paid ? 'Pagado' : 'Pendiente'}</span></td></tr>)}</tbody>
     </table></div>
   );
 }
 
 // prize(fila): lo que cobraría si terminara ahora, o null si ya no hay premios.
-function Standings({ rows, prize }) {
-  if (!rows.length) return <Empty icon="trophy" title="Nadie ha resuelto puzzles todavía" />;
+function Standings({ rows, prize, duel }) {
+  if (!rows.length) return <Empty icon="trophy" title={duel ? 'Todavía no ha terminado ninguna batalla' : 'Nadie ha resuelto puzzles todavía'} />;
   return (
     <>
       <div className="table-wrap"><table>
-        <thead><tr><th>Puesto</th><th>Usuario</th><th>Puzzles</th><th>Media por puzzle</th><th>Premio</th></tr></thead>
-        <tbody>{rows.map(r => <tr key={r.userId}><td>{r.position}</td><td><b>{r.username}</b></td><td>{r.solved}</td><td>{cpz(r.avgSeconds)} s</td><td>{prize?.(r) ? `${cpz(prize(r))} CPZ` : ''}</td></tr>)}</tbody>
+        <thead><tr><th>Puesto</th><th>Usuario</th>{duel && <><th>Ganadas</th><th>Batallas</th></>}<th>Puzzles</th>{!duel && <th>Media por puzzle</th>}<th>Premio</th></tr></thead>
+        <tbody>{rows.map(r => <tr key={r.userId}><td>{r.position}</td><td><b>{r.username}</b></td>{duel && <><td>{r.wins}</td><td>{r.battles}</td></>}<td>{r.solved}</td>{!duel && <td>{cpz(r.avgSeconds)} s</td>}<td>{prize?.(r) ? `${cpz(prize(r))} CPZ` : ''}</td></tr>)}</tbody>
       </table></div>
-      {prize && <p className="muted small">Una media de muy pocos segundos puede ser un programa. Si suspendes esa cuenta en Usuarios antes de que termine el evento, sale de la clasificación y no cobra.</p>}
+      {prize && !duel && <p className="muted small">Una media de muy pocos segundos puede ser un programa. Si suspendes esa cuenta en Usuarios antes de que termine el evento, sale de la clasificación y no cobra.</p>}
     </>
   );
 }

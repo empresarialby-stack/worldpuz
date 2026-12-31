@@ -47,7 +47,7 @@ function announce(req, res, next) {
       return;
     }
     // Empezar una partida o un anuncio no cambia nada que se vea.
-    if (!req.userId || ['start', 'ad'].includes(sub)) return;
+    if (!req.userId || ['start', 'ad'].includes(sub) || (sub === 'duel' && rest[1] !== 'finish')) return;
     touch(req.userId);
     if (['game', 'rewards', 'events', 'plans'].includes(section)) {
       playSoon();

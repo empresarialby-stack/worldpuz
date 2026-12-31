@@ -11,6 +11,7 @@ import Home from './pages/Home';
 import Plans from './pages/Plans';
 import Play from './pages/Play';
 import Game from './pages/Game';
+import Duel from './pages/Duel';
 import Roulette from './pages/Roulette';
 import Invite from './pages/Invite';
 import ProfileLayout from './pages/profile/ProfileLayout';
@@ -92,6 +93,7 @@ export default function App() {
               <Route path="/play" element={<Play />} />
               <Route path="/play/now" element={<Game key="day" />} />
               <Route path="/play/event" element={<Game key="event" event />} />
+              <Route path="/play/duel" element={<Duel />} />
               <Route path="/roulette" element={<Roulette />} />
               <Route path="/invite" element={<Invite />} />
               <Route path="/profile" element={<ProfileLayout />}>

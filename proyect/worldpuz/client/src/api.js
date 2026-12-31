@@ -49,4 +49,5 @@ export async function request(path, { method = 'GET', body, formData, token } = 
 const api = (path, opts) => request(path, { ...opts, token: getToken() });
 export const get = (p) => api(p);
 export const post = (p, body = {}) => api(p, { method: 'POST', body });
+export const del = (p) => api(p, { method: 'DELETE' });
 export const upload = (p, formData) => api(p, { method: 'POST', formData });

@@ -72,10 +72,11 @@ async function startSession(userId) {
 }
 
 // Abre una partida, diaria o de un evento. Solo puede haber una por usuario: cierra la anterior.
-async function openSession(userId, puzzle, eventId = null) {
+// En una batalla (`duel`) el tiempo de cada puzzle es el que le queda a la batalla.
+async function openSession(userId, puzzle, eventId = null, duel = null) {
   await db.run("UPDATE game_sessions SET status = 'expired' WHERE user_id = ? AND status = 'active'", [userId]);
 
-  const timeSeconds = await getNumber('puzzle_time_seconds');
+  const timeSeconds = duel ? Math.max(1, Math.ceil((Date.parse(duel.ends_at) - Date.now()) / 1000)) : await getNumber('puzzle_time_seconds');
   const grace = await getNumber('game_time_grace_seconds');
   const all = shuffle(Array.from({ length: GRID }, (_, i) => i));
   const tray = all.slice(0, MISSING);   // tray[i] es el hueco de la pieza i de la bandeja
@@ -83,10 +84,10 @@ async function openSession(userId, puzzle, eventId = null) {
   const now = Date.now();
   const token = mkToken(16);
   const info = await db.run(`
-    INSERT INTO game_sessions (user_id, puzzle_id, layout_json, token, started_at, expires_at, status, event_id)
-    VALUES (?, ?, ?, ?, ?, ?, 'active', ?) RETURNING id`,
+    INSERT INTO game_sessions (user_id, puzzle_id, layout_json, token, started_at, expires_at, status, event_id, duel_id)
+    VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?) RETURNING id`,
     [userId, puzzle.id, JSON.stringify({ pre, tray }), token,
-      new Date(now).toISOString(), new Date(now + (timeSeconds + grace) * 1000).toISOString(), eventId]);
+      new Date(now).toISOString(), new Date(now + (timeSeconds + grace) * 1000).toISOString(), eventId, duel?.id || null]);
 
   return {
     sessionId: info.lastInsertRowid, token,

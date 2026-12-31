@@ -151,14 +151,14 @@ function Piece({ slot, image, id }) {
 
 // Tablero y bandeja. Una pieza se coloca arrastrándola o tocándola y tocando
 // después su hueco (también con el teclado).
-function Board({ session, done, onFinish }) {
+export function Board({ session, done, onFinish }) {
   const image = assetUrl(session.image);
   const { preSlots, trayOrder } = session;
   const [placed, setPlaced] = useState([]);
   const [picked, setPicked] = useState(null);
   const [drag, setDrag] = useState(null);     // { slot, x, y, w, hot }
   const [wrong, setWrong] = useState(null);
-  const [left, setLeft] = useState(session.timeSeconds);
+  const [left, setLeft] = useState(() => Math.max(0, Math.min(session.timeSeconds, Math.ceil((session.endsAt - Date.now()) / 1000))));
   const boardRef = useRef(null);
   const grab = useRef(null);
   const justDragged = useRef(false);

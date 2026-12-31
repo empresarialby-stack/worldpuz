@@ -70,6 +70,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .balance span { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .balance i { font-size: 11px; }
 .avatar { display: inline-grid; place-items: center; flex: none; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); color: var(--accent); font-weight: 700; }
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.photo-picker { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.photo-picker > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.photo-picker .avatar { border-radius: 50%; border: 2px solid var(--accent); }
 .avatar-link { position: relative; text-decoration: none; }
 .bell { position: relative; }
 .bell-btn { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); cursor: pointer; }
@@ -102,6 +107,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
 .card > h2, .card > h3 { margin-bottom: 12px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.app-shell > .warn { margin: 0; }
 .app-shell > .card, .two-cols .card { margin: 0; }
 .note { color: var(--muted); font-size: 13px; border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; max-width: 75ch; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 10px; border: 1px solid transparent; background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 15px; line-height: 1.2; text-decoration: none; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
@@ -246,6 +252,43 @@ textarea.input { min-height: 96px; resize: vertical; }
 .ranking-prizes { margin-top: 12px; }
 .ranking-prizes .pos { background: var(--surface-2); }
 
+/* Podio */
+.podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 6px; align-items: end; padding: 8px 0 14px; }
+.podium li { min-width: 0; display: grid; justify-items: center; gap: 3px; text-align: center; }
+.podium .place-1 { order: 2; --metal: #ffc800; }
+.podium .place-2 { order: 1; --metal: #c3cad3; }
+.podium .place-3 { order: 3; --metal: #c8713a; }
+.podium b, .podium small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium b { font-size: 14px; }
+.podium .place-1 b { font-size: 16px; }
+.podium .me b { color: var(--accent); }
+.podium .free b { color: var(--muted); font-weight: 400; }
+.podium-float { position: relative; display: grid; justify-items: center; margin-bottom: 12px; animation: float 4s ease-in-out infinite; }
+.podium .place-2 .podium-float { animation-delay: -1.3s; }
+.podium .place-3 .podium-float { animation-delay: -2.6s; }
+.podium .crown { position: relative; z-index: 1; margin-bottom: -9px; filter: drop-shadow(0 3px 4px #000a); }
+.podium-ring { display: grid; padding: 3px; border-radius: 50%; background: var(--metal); box-shadow: 0 12px 22px -6px #000c, 0 0 20px -6px var(--metal); }
+.podium-ring .avatar, .podium-empty { border-radius: 50%; border: 3px solid var(--surface); }
+.podium-empty { display: grid; place-items: center; width: 70px; height: 70px; background: var(--surface-2); color: var(--muted); font-size: 24px; font-weight: 700; }
+.place-1 .podium-empty { width: 92px; height: 92px; }
+.podium .free .podium-ring { opacity: .55; }
+.podium-pos { position: absolute; bottom: -9px; min-width: 24px; height: 24px; display: grid; place-items: center; border-radius: 12px; background: var(--metal); color: #14120a; border: 2px solid var(--surface); font-size: 13px; font-weight: 800; }
+@keyframes float { 50% { transform: translateY(-7px); } }
+
+/* Batallas 1 contra 1 */
+.duel-card { width: min(100%, 460px); justify-self: center; display: grid; justify-items: center; gap: 14px; text-align: center; padding: 28px 20px; }
+.duel-count { font-size: 84px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.radar { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); animation: radar 1.6s ease-out infinite; }
+@keyframes radar { from { box-shadow: 0 0 0 0 #ffc80066; } to { box-shadow: 0 0 0 26px #ffc80000; } }
+.versus { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; width: min(100%, 560px); justify-self: center; padding: 12px 14px; }
+.versus-side { min-width: 0; display: flex; align-items: center; gap: 10px; }
+.versus-side > div { flex: 1; min-width: 0; }
+.versus-side b, .versus-side small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.versus-side .avatar { border-radius: 50%; }
+.versus-side strong { font-size: 30px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.versus-side:last-child { flex-direction: row-reverse; text-align: right; }
+.vs { font-weight: 800; color: var(--muted); }
+
 /* Planes */
 .current-plan, .linkcard, .account { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .current-plan { border-color: var(--accent); }
@@ -346,6 +389,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .bal-coin { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .bal-coin small, .bal-coin i { color: #4d3d00; }
 .account h1 { font-size: 22px; }
+.account .grow { flex: 1 1 200px; overflow-wrap: anywhere; }
 .swap { width: min(100%, 520px); }
 .swap .field { margin-bottom: 0; }
 .swap .lines { margin: 14px 0; }
@@ -439,6 +483,9 @@ textarea.input { min-height: 96px; resize: vertical; }
   .topbar .brand span { display: none; }
 }
 @media (max-width: 520px) {
+  .versus-side { flex-wrap: wrap; justify-content: center; text-align: center; }
+  .versus-side > div { flex: 1 0 60%; }
+  .versus-side:last-child { flex-direction: row; text-align: center; }
   .form-row, .plan-rows { grid-template-columns: 1fr; }
   .chart-col:nth-child(even) .chart-day { visibility: hidden; }
 }

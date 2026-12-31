@@ -2,7 +2,7 @@ const http = require('http');
 const { buildApp } = require('./app');
 const cfg = require('./config');
 const ws = require('./ws');
-const { accrueAll } = require('./lib/profit');
+const { accrueAll, applyChanges } = require('./lib/profit');
 const events = require('./lib/events');
 const ranking = require('./lib/ranking');
 const { dayTick } = require('./lib/live');
@@ -55,6 +55,9 @@ prepareDatabase().then(async () => {
 
   // Devengo de ganancias diarias de planes activos (cada 10 minutos).
   setInterval(() => { accrueAll().catch((e) => console.error(e)); }, 10 * 60 * 1000).unref();
+
+  // Cambios de plan avisados por la administración: se aplican a su hora.
+  setInterval(() => { applyChanges().catch((e) => console.error('[worldpuz] planes', e)); }, 30000).unref();
 
   // Expiración de partidas abandonadas (cada minuto).
   setInterval(() => {

@@ -392,6 +392,42 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAUL
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check;
 ALTER TABLE users ADD CONSTRAINT users_status_check CHECK (status IN ('active','suspended','deleted'));
 
+-- Cambio de plan que decide la administración: se avisa al usuario y se aplica en change_at.
+-- change: JSON { action: 'remove' | 'adjust', planId, puzzlesPerDay, rewardU, dailyU, expiresAt, refundU, reason }.
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS change        TEXT;
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS change_at     TEXT;
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS change_warned SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE user_plans DROP CONSTRAINT IF EXISTS user_plans_status_check;
+ALTER TABLE user_plans ADD CONSTRAINT user_plans_status_check CHECK (status IN ('active','expired','replaced','removed'));
+
+-- Eventos 'duel': batallas 1 contra 1. Gana la batalla quien resuelve más; en un empate, quien llegó antes.
+ALTER TABLE events        ADD COLUMN IF NOT EXISTS battle_seconds INTEGER;
+ALTER TABLE event_winners ADD COLUMN IF NOT EXISTS wins           INTEGER;
+CREATE TABLE IF NOT EXISTS duels (
+  id        SERIAL PRIMARY KEY,
+  event_id  INTEGER NOT NULL REFERENCES events(id),
+  a_id      INTEGER NOT NULL REFERENCES users(id),
+  b_id      INTEGER NOT NULL REFERENCES users(id),
+  a_solved  INTEGER NOT NULL DEFAULT 0,
+  b_solved  INTEGER NOT NULL DEFAULT 0,
+  a_last    TEXT,
+  b_last    TEXT,
+  starts_at TEXT NOT NULL,
+  ends_at   TEXT NOT NULL,
+  status    TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','finished','cancelled')),
+  winner_id INTEGER REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_duels_event ON duels(event_id, status);
+ALTER TABLE game_sessions ADD COLUMN IF NOT EXISTS duel_id INTEGER REFERENCES duels(id);
+
+-- Foto de perfil, guardada en la base para que no se pierda al publicar.
+CREATE TABLE IF NOT EXISTS user_photos (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id),
+  mime    TEXT NOT NULL,
+  data    BYTEA NOT NULL
+);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_version TEXT;
+
 CREATE TABLE IF NOT EXISTS app_secrets (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -402,7 +438,7 @@ const TABLES = ['users', 'plans', 'user_plans', 'puzzles', 'game_sessions', 'gam
   'transactions', 'deposits', 'withdrawals', 'referrals', 'referral_bonuses', 'notifications',
   'support_tickets', 'support_messages', 'announcements', 'admin_users', 'audit_logs', 'activity_log',
   'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'deposit_proofs', 'app_secrets',
-  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners'];
+  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'duels', 'user_photos'];
 
 async function ensureSchema(execFn) {
   await execFn(DDL);

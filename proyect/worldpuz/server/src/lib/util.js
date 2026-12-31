@@ -62,6 +62,9 @@ function avatarColor(seed) {
   return PALETTE[h % PALETTE.length];
 }
 
+// Dirección pública de la foto de un usuario, o null. La versión cambia con cada foto.
+const photoUrl = (id, version) => (version ? `/api/photos/${id}?v=${version}` : null);
+
 function badRequest(msg, code) {
   const e = new Error(msg);
   e.status = 400;
@@ -69,4 +72,4 @@ function badRequest(msg, code) {
   return e;
 }
 
-module.exports = { U, n2u, u2n, dayKey, nextDayStart, dayDiff, shuffle, refCode, token, isEmail, isUsername, isUrlSafeAddress, maskUsername, avatarColor, badRequest };
+module.exports = { U, n2u, u2n, dayKey, nextDayStart, dayDiff, shuffle, refCode, token, isEmail, isUsername, isUrlSafeAddress, maskUsername, avatarColor, photoUrl, badRequest };
