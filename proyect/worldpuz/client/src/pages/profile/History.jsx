@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { get } from '../../api';
+import { useChanges } from '../../live';
 import { Tabs, Empty, Loader, PageHead } from '../../components/UI';
 import Icon from '../../components/Icons';
 import { dateTime, money, signed } from '../../format';
 
 const FILTERS = [
-  { key: '', label: 'Todo' }, { key: 'puzzle_reward', label: 'Puzzles' }, { key: 'roulette', label: 'Ruleta' }, { key: 'event_prize', label: 'Eventos' },
+  { key: '', label: 'Todo' }, { key: 'puzzle_reward', label: 'Puzzles' }, { key: 'roulette', label: 'Ruleta' }, { key: 'event_prize', label: 'Eventos' }, { key: 'ranking_prize', label: 'Rankings' },
   { key: 'daily_profit', label: 'Monedas diarias' }, { key: 'referral_bonus', label: 'Referidos' }, { key: 'swap', label: 'Cambios' },
   { key: 'plan_purchase', label: 'Planes' }, { key: 'deposit', label: 'Depósitos' }, { key: 'withdrawal_hold', label: 'Retiros' }
 ];
-const ICON = { puzzle_reward: 'puzzle', roulette: 'wheel', event_prize: 'trophy', daily_profit: 'crown', plan_purchase: 'crown', referral_bonus: 'gift', swap: 'swap', deposit: 'deposit', admin_adjustment: 'edit' };
+const ICON = { puzzle_reward: 'puzzle', roulette: 'wheel', event_prize: 'trophy', ranking_prize: 'trophy', daily_profit: 'crown', plan_purchase: 'crown', referral_bonus: 'gift', swap: 'swap', deposit: 'deposit', admin_adjustment: 'edit' };
 
 export function TxList({ items }) {
   return (
@@ -25,15 +26,20 @@ export function TxList({ items }) {
   );
 }
 
+const url = (type) => `/wallet/transactions?limit=100${type ? `&type=${type}` : ''}`;
+
 export default function History() {
   const [type, setType] = useState('');
   const [txs, setTxs] = useState(null);
   useEffect(() => {
     let alive = true;
     setTxs(null);
-    get(`/wallet/transactions?limit=100${type ? `&type=${type}` : ''}`).then(d => alive && setTxs(d.transactions)).catch(() => alive && setTxs([]));
+    get(url(type)).then(d => alive && setTxs(d.transactions)).catch(() => alive && setTxs([]));
     return () => { alive = false; };
   }, [type]);
+  useChanges(['me'], () => {
+    get(url(type)).then(d => setTxs(d.transactions)).catch(() => {});
+  });
   return (
     <>
       <PageHead title="Historial">Todos los movimientos de tus dos saldos.</PageHead>

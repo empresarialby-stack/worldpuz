@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { get, post } from '../api';
+import { useChanges } from '../live';
 import { useApp } from '../context/AppContext';
 import { Button, Coins, Modal } from './UI';
 import Icon, { LogoMark } from './Icons';
@@ -9,6 +10,7 @@ export function usePending(kind) {
   const [pending, setPending] = useState([]);
   const reload = useCallback(() => get('/rewards/pending').then(list => setPending(list.filter(p => !kind || p.kind === kind))).catch(() => {}), [kind]);
   useEffect(() => { reload(); }, [reload]);
+  useChanges(['me'], reload);
   return [pending, reload];
 }
 

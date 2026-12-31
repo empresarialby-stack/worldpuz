@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { u2n } = require('../lib/util');
 const { getSetting, getNumber, isOn, getCoin } = require('../lib/settings');
-const { computeRanking } = require('../lib/ranking');
+const { rankings } = require('../lib/ranking');
 const { PUBLIC_KINDS } = require('../lib/activity');
 
 const router = express.Router();
@@ -40,7 +40,9 @@ router.get('/activity', async (req, res) => {
   })));
 });
 
-router.get('/ranking', async (req, res) => res.json(await computeRanking(10)));
+router.get('/rankings', async (req, res) => res.json(await rankings()));
+// Lo pide la web anterior en pestañas que siguen abiertas; sin él no cargarían.
+router.get('/ranking', (req, res) => res.json([]));
 
 // Comunidad: noticias, anuncios y comunicados oficiales.
 router.get('/announcements', async (req, res) => {

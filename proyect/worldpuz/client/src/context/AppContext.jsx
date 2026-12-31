@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { API_BASE, get, post, getToken, setToken, onSlowChange } from '../api';
+import { emitChange, useChanges } from '../live';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -16,6 +17,7 @@ const wsUrl = () => {
 
 // Las horas llegan como tiempo restante, para no depender del reloj del dispositivo.
 const timed = (e) => e && { ...e, startsAt: Date.now() + e.startsInMs, endsAt: Date.now() + e.endsInMs };
+const ends = (r) => r && { ...r, endsAt: Date.now() + r.endsInMs };
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -49,13 +51,14 @@ export function AppProvider({ children }) {
       setUnread(me.unread || 0);
       return true;
     } catch (e) {
-      if (e.status !== 401) return false;
+      if (e.code === 'SUSPENDED') toast(e.message, 'err');
+      else if (e.status !== 401) return false;
       setToken(null);
       setUser(null);
       setWallet(null);
       return true;
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     let timer;
@@ -73,25 +76,36 @@ export function AppProvider({ children }) {
   // Va aparte: si falla, el resto de la página carga igual.
   const loadEvent = useCallback(() => get('/events/current').then(d => setEvent(timed(d.event))).catch(() => {}), []);
 
+  const loadRanking = useCallback(() => get('/rankings').then(d => setRanking(ends(d))).catch(() => {}), []);
+
   const loadPublic = useCallback(async () => {
     loadEvent();
+    loadRanking();
     try {
-      const [c, a, r] = await Promise.all([get('/config'), get('/activity?limit=30'), get('/ranking')]);
+      const [c, a] = await Promise.all([get('/config'), get('/activity?limit=30')]);
       setConfig(c);
       setActivity(a);
-      setRanking(r);
       setOffline(false);
     } catch (e) {
       setOffline(!!e.network);
     }
-  }, [loadEvent]);
+  }, [loadEvent, loadRanking]);
 
   // Respaldo del tiempo real: refresco periódico, más rápido si no hay conexión.
   useEffect(() => { loadPublic(); }, [loadPublic]);
   useEffect(() => {
-    const t = setInterval(loadPublic, offline ? 8000 : live ? 60000 : 20000);
+    const t = setInterval(() => { loadPublic(); if (!live) emitChange('*'); }, offline ? 8000 : live ? 60000 : 20000);
     return () => clearInterval(t);
   }, [loadPublic, offline, live]);
+
+  useChanges(['me', 'day'], refreshMe);
+  useChanges(['settings', 'activity'], loadPublic);
+  // Al volver a la pestaña o desbloquear el móvil, todo se pone al día.
+  useEffect(() => {
+    const visible = () => { if (!document.hidden) emitChange('*'); };
+    document.addEventListener('visibilitychange', visible);
+    return () => document.removeEventListener('visibilitychange', visible);
+  }, []);
 
   // Tiempo real. Se vuelve a abrir al entrar o cambiar de cuenta para recibir sus avisos.
   const userId = user?.id;
@@ -99,22 +113,26 @@ export function AppProvider({ children }) {
     let closed = false;
     let retry;
     let ws;
+    let lost = false;
     const connect = () => {
       ws = new WebSocket(wsUrl());
-      ws.onopen = () => setLive(true);
+      ws.onopen = () => { setLive(true); if (lost) emitChange('*'); lost = false; }; // lo perdido sin conexión
       ws.onmessage = (ev) => {
         const { type, payload } = JSON.parse(ev.data);
         if (type === 'activity') setActivity(a => [payload, ...(a || []).filter(x => x.id !== payload.id)].slice(0, 30));
-        if (type === 'ranking') setRanking(payload);
+        if (type === 'rankings') setRanking(ends(payload));
         if (type === 'event') setEvent(timed(payload));
+        if (type === 'changed') emitChange(payload.topic);
         if (type === 'notification') {
-          refreshMe();
+          emitChange('me');
           if (TOAST_KINDS.includes(payload.kind)) toast(payload.title);
         }
       };
       ws.onclose = () => {
         if (closed) return;
         setLive(false);
+        lost = true;
+        refreshMe(); // si la sesión se cerró desde el servidor, aquí se nota
         retry = setTimeout(connect, 12000);
       };
     };
@@ -133,7 +151,7 @@ export function AppProvider({ children }) {
   return (
     <Ctx.Provider value={{
       user, wallet, unread, booting, live, slow, offline, config, coin: config?.coin || DEFAULT_COIN,
-      activity, ranking, event, loadEvent, toasts, toast, refreshMe, setUnread, setWallet,
+      activity, ranking, loadRanking, event, loadEvent, toasts, toast, refreshMe, setUnread, setWallet,
       login: (identifier, password) => enter('/auth/login', { identifier, password }),
       register: (data) => enter('/auth/register', data),
       googleLogin: (credential, ref) => enter('/auth/google', { credential, ref })

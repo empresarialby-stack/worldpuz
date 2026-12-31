@@ -16,6 +16,7 @@ import Settings from './Settings';
 import Tickets from './Tickets';
 import Roulette from './Roulette';
 import Events from './Events';
+import Rankings from './Rankings';
 import Team from './Team';
 
 // Panel de administración independiente y protegido (/admin).
@@ -25,6 +26,7 @@ const TABS = [
   { to: '/admin/plans', icon: 'card', label: 'Planes', needs: ['plans'], page: <PlansAdmin /> },
   { to: '/admin/roulette', icon: 'wheel', label: 'Ruleta', needs: ['roulette'], page: <Roulette /> },
   { to: '/admin/events', icon: 'trophy', label: 'Eventos', needs: ['events'], page: <Events /> },
+  { to: '/admin/rankings', icon: 'crown', label: 'Rankings', needs: ['events'], page: <Rankings /> },
   { to: '/admin/library', icon: 'image', label: 'Puzzles', needs: ['library'], page: <Library /> },
   { to: '/admin/finance', icon: 'cash', label: 'Finanzas', needs: ['finance', 'settings'], page: <Finance /> },
   { to: '/admin/referrals', icon: 'gift', label: 'Referidos', needs: ['referrals'], page: <Referrals /> },
@@ -37,7 +39,7 @@ const TABS = [
 // Adónde lleva cada aviso.
 const linkFor = (topic, me) => ({
   deposits: '/admin/finance?tab=deposits', withdrawals: '/admin/finance?tab=withdrawals',
-  tickets: '/admin/tickets', events: '/admin/events', referrals: '/admin/referrals',
+  tickets: '/admin/tickets', events: '/admin/events', rankings: '/admin/rankings', referrals: '/admin/referrals',
   plans: me.permissions.includes('users') ? '/admin/users' : '/admin/finance?tab=txs'
 }[topic]);
 
@@ -71,6 +73,7 @@ export default function AdminApp() {
     adminApi('/pending').then(setPending).catch(() => {});
     if (title) toast(<><b>{title}</b><br />{body}</>, 'live', linkFor(topic, me));
   });
+  useLive(['team'], () => { adminApi('/me').then(setMe).catch(() => {}); }); // permisos cambiados
   const waiting = (pending.deposits || 0) + (pending.withdrawals || 0) + (pending.tickets || 0);
   useEffect(() => {
     if (!token || !waiting) return undefined;

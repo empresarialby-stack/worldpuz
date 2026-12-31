@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, post } from '../../api';
+import { useChanges } from '../../live';
 import { useApp } from '../../context/AppContext';
 import { Button, Coins, Empty, Field, Loader, PageHead } from '../../components/UI';
 import Icon from '../../components/Icons';
@@ -14,8 +15,9 @@ export default function Swap() {
   const [error, setError] = useState(null);
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { setError(null); get('/wallet/swap').then(setInfo).catch(e => setError(e.message)); }, []);
-  useEffect(load, [load]);
+  const load = useCallback((quiet) => { setError(null); get('/wallet/swap').then(setInfo).catch(e => { if (quiet !== true) setError(e.message); }); }, []);
+  useEffect(() => load(), [load]);
+  useChanges(['me', 'settings'], load);
 
   if (error) return <Empty icon="info" title="No se pudo cargar el cambio" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!info) return <Loader />;

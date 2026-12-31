@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get } from '../../api';
+import { useChanges } from '../../live';
 import { useApp } from '../../context/AppContext';
 import { Empty, Loader } from '../../components/UI';
 import Icon, { CoinMark } from '../../components/Icons';
@@ -34,10 +35,9 @@ export function Balances() {
 export default function Wallet() {
   const { wallet, coin, refreshMe } = useApp();
   const [txs, setTxs] = useState(null);
-  useEffect(() => {
-    refreshMe();
-    get('/wallet/transactions?limit=12').then(d => setTxs(d.transactions)).catch(() => setTxs([]));
-  }, [refreshMe]);
+  const load = () => { get('/wallet/transactions?limit=12').then(d => setTxs(d.transactions)).catch(() => setTxs(t => t || [])); };
+  useEffect(() => { refreshMe(); load(); }, [refreshMe]);
+  useChanges(['me'], load);
 
   return (
     <>

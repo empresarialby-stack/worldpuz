@@ -7,9 +7,10 @@ const events = require('../../lib/events');
 // Eventos de puzzles: crear, editar, activar (ahora o a una hora) y desactivar.
 const router = express.Router();
 const MAX_MINUTES = 30 * 24 * 60;
+const MAX_POOL = 100000;
 
 const eventJson = (e) => ({
-  id: e.id, name: e.name, description: e.description, status: e.status, durationMinutes: e.duration_minutes,
+  id: e.id, kind: e.kind, poolSize: e.pool_size, name: e.name, description: e.description, status: e.status, durationMinutes: e.duration_minutes,
   prizes: events.prizesOf(e).map(u2n), startsAt: e.starts_at, endsAt: e.ends_at
 });
 
@@ -39,17 +40,22 @@ function readEvent(body = {}) {
   const prizes = Array.isArray(body.prizes) ? body.prizes.map(Number) : [];
   if (!name) throw badRequest('Escribe el nombre del evento');
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES) throw badRequest('La duración debe estar entre 1 minuto y 30 días');
+  if (body.kind === 'pool') {
+    const poolSize = Number(body.poolSize);
+    if (!Number.isInteger(poolSize) || poolSize < 1 || poolSize > MAX_POOL) throw badRequest(`Escribe cuántos puzzles tiene el pool, de 1 a ${MAX_POOL}`);
+    return { kind: 'pool', name, description, minutes, prizes: [], poolSize };
+  }
   if (prizes.length !== events.PLACES || prizes.some(p => !Number.isFinite(p) || p < 0 || p > 1e6)) throw badRequest('Escribe el premio de los 10 puestos, de 0 a 1.000.000 CPZ');
   if (prizes[0] <= 0) throw badRequest('El puesto 1 necesita un premio mayor que 0');
   const wrong = prizes.findIndex((p, i) => i > 0 && p > prizes[i - 1]);
   if (wrong > 0) throw badRequest(`El puesto ${wrong + 1} no puede ganar más que el puesto ${wrong}`);
-  return { name, description, minutes, prizes: prizes.map(n2u) };
+  return { kind: 'race', name, description, minutes, prizes: prizes.map(n2u), poolSize: null };
 }
 
 router.post('/', async (req, res) => {
   const v = readEvent(req.body);
-  const r = await db.run('INSERT INTO events (name, description, prizes, duration_minutes) VALUES (?, ?, ?, ?) RETURNING id',
-    [v.name, v.description, JSON.stringify(v.prizes), v.minutes]);
+  const r = await db.run('INSERT INTO events (kind, pool_size, name, description, prizes, duration_minutes) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
+    [v.kind, v.poolSize, v.name, v.description, JSON.stringify(v.prizes), v.minutes]);
   await audit(req.adminId, req.adminName, 'create_event', 'event', r.lastInsertRowid, v.name);
   await events.publish();
   res.json({ ok: true, id: r.lastInsertRowid });
@@ -63,12 +69,14 @@ router.put('/:id', async (req, res) => {
     if (!['draft', 'scheduled', 'active'].includes(e.status)) throw badRequest('Un evento terminado no se puede cambiar', 'EVENT_CLOSED');
     const ends = e.starts_at && events.later(e.starts_at, v.minutes);
     if (e.status === 'active') {
+      if (v.kind !== e.kind) throw badRequest('Con el evento en marcha no se puede cambiar el tipo', 'KIND_LOCKED');
+      if (v.poolSize < e.pool_size) throw badRequest('Con el pool en marcha la cantidad de puzzles solo puede subir', 'POOL_LOWERED');
       // Quien ya está jugando no puede perder lo que se le ofreció.
       if (events.prizesOf(e).some((p, i) => v.prizes[i] < p)) throw badRequest('Con el evento en marcha los premios solo pueden subir', 'PRIZE_LOWERED');
       if (ends <= new Date().toISOString()) throw badRequest('Con esa duración el evento ya habría terminado. Usa Desactivar', 'ALREADY_OVER');
     }
-    await db.run('UPDATE events SET name = ?, description = ?, prizes = ?, duration_minutes = ?, ends_at = ? WHERE id = ?',
-      [v.name, v.description, JSON.stringify(v.prizes), v.minutes, ends, e.id]);
+    await db.run('UPDATE events SET kind = ?, pool_size = ?, name = ?, description = ?, prizes = ?, duration_minutes = ?, ends_at = ? WHERE id = ?',
+      [v.kind, v.poolSize, v.name, v.description, JSON.stringify(v.prizes), v.minutes, ends, e.id]);
   });
   await audit(req.adminId, req.adminName, 'update_event', 'event', id, v.name);
   await events.publish();

@@ -5,6 +5,31 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Usuarios, pool de puzzles, rankings semanales y tiempo real (31 de diciembre)
+
+### Usuarios, en administración
+- En **Usuarios, Ver** se puede poner una contraseña nueva. Cierra las sesiones abiertas de esa persona y le deja un aviso.
+- También se puede eliminar un usuario. Hay que escribir su nombre para confirmar y no se puede deshacer. Pierde el acceso, el plan y el saldo, y se borran su nombre, correo, tickets y avisos. Su nombre y correo quedan libres.
+- Sus depósitos, retiros y movimientos ya hechos siguen como «eliminado#número», para que las cuentas cuadren. Con un depósito o retiro por resolver no se puede eliminar: antes hay que atenderlo.
+- Hay un permiso nuevo, «Cambiar contraseñas y eliminar usuarios». Lo reciben los administradores que ya veían a los usuarios; los moderadores no.
+
+### Pool de puzzles, en Eventos
+- Al crear un evento se elige entre competición (la de los 10 puestos) y pool.
+- En un pool se pone la cantidad de puzzles y la duración, y se activa, programa o desactiva como cualquier evento. La cantidad es para todos los participantes juntos.
+- Cada puzzle resuelto vale 1 CPZ. Se acreditan todos al terminar: cuando se acaban los puzzles o el tiempo, o al desactivarlo pagando.
+- Inicio y Jugar muestran cuántos quedan, la cuenta atrás y lo que lleva cada uno. En marcha la cantidad puede subir, pero no bajar.
+
+### Dos rankings semanales
+- «Más puzzles resueltos» (los del día y los de eventos) y «Más usuarios invitados» (invitados que se hacen válidos esa semana). Sustituyen al anterior y empiezan de cero.
+- Solo ganan los 3 primeros de cada uno. En un empate va delante quien llegó antes.
+- Terminan cada domingo a las 23:59, hora de La Habana, con cuenta atrás a la vista. En ese momento se acreditan los premios y empieza otra semana de cero.
+- En **Administración, Rankings** se ponen los premios, el día y la hora de cierre, y se ven los ganadores anteriores. Hasta que se pongan premios, los rankings cuentan pero no pagan.
+
+### Tiempo real
+- Todas las pantallas se actualizan solas: saldo, historial, puzzles, planes, ruleta, referidos, cambio, depósitos, retiros, soporte, comunidad y ajustes, y todas las del panel.
+- Al volver a la pestaña, recuperar la conexión o empezar otro día de juego, todo se pone al día.
+- En Ajustes, si dos administradores cambian cosas a la vez, cada uno guarda solo lo suyo.
+
 ## Eventos de puzzles con premios (31 de diciembre)
 
 ### Para los usuarios

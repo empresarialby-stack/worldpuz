@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get } from '../api';
 import { assetUrl } from '../asset';
+import { useChanges } from '../live';
 import { useApp } from '../context/AppContext';
 import AdClaim, { PendingList, usePending } from '../components/AdClaim';
 import EventCard from '../components/EventCard';
@@ -17,11 +18,12 @@ export default function Play() {
   const [pending, reloadPending] = usePending('puzzle');
   const [prize, setPrize] = useState(null);
 
-  const load = useCallback(() => {
+  const load = useCallback((quiet) => {
     setError(null);
-    get('/game/today').then(d => setData({ ...d, resetsAt: Date.now() + d.resetsInMs })).catch(e => setError(e.message));
+    get('/game/today').then(d => setData({ ...d, resetsAt: Date.now() + d.resetsInMs })).catch(e => { if (quiet !== true) setError(e.message); });
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => load(), [load]);
+  useChanges(['me', 'day', 'puzzles', 'settings'], load);
 
   const closePrize = useCallback(() => { setPrize(null); reloadPending(); load(); }, [reloadPending, load]);
 

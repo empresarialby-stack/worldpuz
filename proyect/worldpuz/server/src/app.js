@@ -19,6 +19,7 @@ const notificationsRoutes = require('./routes/notifications');
 const publicRoutes = require('./routes/public');
 const eventsRoutes = require('./routes/events');
 const rewardsRoutes = require('./routes/rewards');
+const { announce } = require('./lib/live');
 const adminRoutes = require('./routes/admin');
 
 async function buildApp() {
@@ -42,7 +43,8 @@ async function buildApp() {
     setHeaders: (res) => res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
   }));
 
-  // API
+  // API. Cada cambio avisa en vivo a las pantallas a las que les afecta.
+  app.use('/api', announce);
   app.use('/api/auth', authRoutes);
   app.use('/api/plans', plansRoutes);
   app.use('/api/game', gameRoutes);

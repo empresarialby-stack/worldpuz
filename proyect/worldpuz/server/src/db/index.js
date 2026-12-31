@@ -79,9 +79,11 @@ async function tx(fn) {
   if (current) return fn();                     // transacción anidada: se une a la actual
   const client = await pool.connect();
   try {
+    client.onCommit = [];
     await client.query('BEGIN');
     const out = await txStore.run(client, fn);
     await client.query('COMMIT');
+    for (const after of client.onCommit) { try { after(); } catch (e) { console.error('[worldpuz] tras guardar', e); } }
     return out;
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch { /* ya revertida */ }
@@ -89,6 +91,13 @@ async function tx(fn) {
   } finally {
     client.release();
   }
+}
+
+// Ejecuta fn cuando lo guardado ya se puede leer: al confirmar la transacción, o ya si no hay.
+function afterCommit(fn) {
+  const client = txStore.getStore();
+  if (client) client.onCommit.push(fn);
+  else fn();
 }
 
 async function whenReady() {
@@ -131,4 +140,4 @@ async function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { query, get, all, run, exec, tx, whenReady, close };
+module.exports = { query, get, all, run, exec, tx, afterCommit, whenReady, close };

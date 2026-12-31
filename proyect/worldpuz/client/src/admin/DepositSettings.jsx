@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Field, Loader, Modal } from '../components/UI';
 import Icon from '../components/Icons';
 
@@ -25,7 +26,10 @@ export default function DepositSettings({ onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
+  const dirty = useRef(false);
+
   const show = (cfg) => {
+    dirty.current = false;
     const saved = parse(cfg.deposit_networks);
     const missing = STANDARD.filter(([key]) => !saved.some(n => n.key === key)).map(([key, name]) => ({ key, name, address: '', feeNote: '' }));
     setNets([...saved, ...missing]);
@@ -39,6 +43,10 @@ export default function DepositSettings({ onChange }) {
     adminApi('/plans').then(ps => setOverPlans(ps.filter(p => p.active && p.returns.pct > 100))).catch(() => {});
   };
   useEffect(load, []);
+  // Si otro administrador cambia algo se ve al momento, salvo lo que se esté escribiendo.
+  useLive(['settings', 'plans'], () => {
+    adminApi('/settings').then(cfg => (dirty.current ? setOpen(cfg.deposits_enabled === '1') : show(cfg))).catch(() => {});
+  });
 
   const save = async (enabled, message) => {
     setBusy(true);
@@ -50,7 +58,7 @@ export default function DepositSettings({ onChange }) {
     } catch (e) { toast(e.message, 'err'); setConfirm(false); }
     setBusy(false);
   };
-  const setNet = (key, field, value) => setNets(list => list.map(n => (n.key === key ? { ...n, [field]: value } : n)));
+  const setNet = (key, field, value) => { dirty.current = true; setNets(list => list.map(n => (n.key === key ? { ...n, [field]: value } : n))); };
 
   if (error) return <Card><p>{error}</p><Button variant="soft" onClick={load}>Reintentar</Button></Card>;
   if (!nets) return <Loader />;
@@ -83,7 +91,7 @@ export default function DepositSettings({ onChange }) {
             </Field>
           </div>
         ))}
-        <Field label="Depósito mínimo (USDT)"><input className="input" type="number" min="0" step="any" value={min} onChange={e => setMin(e.target.value)} /></Field>
+        <Field label="Depósito mínimo (USDT)"><input className="input" type="number" min="0" step="any" value={min} onChange={e => { dirty.current = true; setMin(e.target.value); }} /></Field>
         <Button className="btn-block" disabled={busy} onClick={() => save(open, 'Cambios guardados')}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button>
         <p className="muted" style={{ marginTop: 14 }}>
           {methods.length ? `También se ofrece: ${methods.map(m => m.name).join(', ')}. ` : '¿Aceptas Binance Pay, transferencias u otra forma de pago? '}

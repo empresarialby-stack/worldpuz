@@ -5,6 +5,7 @@ const { supportUpload } = require('../../middleware/uploads');
 const { badRequest } = require('../../lib/util');
 const { notify, audit } = require('../../lib/activity');
 const { UPLOADS_DIR } = require('../../paths');
+const { touch } = require('../../lib/live');
 const { tellAfter } = require('../../lib/admin-events');
 
 const router = express.Router();
@@ -53,6 +54,7 @@ router.post('/:id/close', async (req, res) => {
   const t = await db.get('SELECT * FROM support_tickets WHERE id = ?', [req.params.id]);
   if (!t) return res.status(404).json({ error: 'Ticket no encontrado' });
   await db.run("UPDATE support_tickets SET status = 'closed', updated_at = ? WHERE id = ?", [NOW(), t.id]);
+  touch(t.user_id);
   await audit(req.adminId, req.adminName, 'close_ticket', 'ticket', t.id, '');
   res.json({ ok: true });
 });

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get, post } from '../api';
+import { useChanges } from '../live';
 import { useApp } from '../context/AppContext';
 import { Button, Modal, Loader, Empty, Coins, PageHead } from '../components/UI';
 import Icon from '../components/Icons';
@@ -14,8 +15,12 @@ export default function Plans() {
   const [selected, setSelected] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const load = () => { setError(null); get('/plans').then(setPlans).catch(e => setError(e.message)); };
-  useEffect(load, []);
+  const load = (quiet) => { setError(null); get('/plans').then(list => {
+      setPlans(list);
+      setSelected(s => s && (list.find(p => p.id === s.id) || null)); // la compra abierta enseña el precio de ahora
+    }).catch(e => { if (quiet !== true) setError(e.message); }); };
+  useEffect(() => load(), []);
+  useChanges(['plans', 'roulette', 'settings'], load);
 
   const current = user?.plan;
   const short = selected && (wallet?.available || 0) < selected.price;

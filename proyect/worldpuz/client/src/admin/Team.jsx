@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
+import { useLive } from './live';
 import { Card, Button, Empty, Field, Loader, Modal } from '../components/UI';
 import Icon from '../components/Icons';
 import { dateTime } from '../format';
@@ -8,7 +9,9 @@ import { dateTime } from '../format';
 const ROLE = { owner: 'Cuenta principal', admin: 'Administrador', moderator: 'Moderador' };
 const MODERATOR = ['users', 'tickets', 'community'];
 // Permisos con los que se puede mover dinero o cambiar adónde llega.
-const SENSITIVE = ['balances', 'finance', 'settings', 'plans', 'roulette', 'events', 'referrals'];
+const SENSITIVE = ['balances', 'accounts', 'finance', 'settings', 'plans', 'roulette', 'events', 'referrals'];
+
+const NEED_USERS = ['balances', 'accounts']; // no sirven sin poder ver a los usuarios
 
 // Cuentas de administrador y moderador, con sus permisos. La ven la cuenta principal y los administradores.
 export default function Team() {
@@ -22,6 +25,7 @@ export default function Team() {
 
   const load = () => { setError(null); adminApi('/team').then(setData).catch(e => setError(e.message)); };
   useEffect(load, []);
+  useLive(['team'], () => adminApi('/team').then(setData).catch(() => {}));
 
   const run = async (path, opts, message) => {
     setBusy(true);
@@ -39,8 +43,8 @@ export default function Team() {
 
   const toggle = (p) => setForm(f => {
     let permissions = f.permissions.includes(p) ? f.permissions.filter(x => x !== p) : [...f.permissions, p];
-    if (p === 'balances' && permissions.includes('balances') && !permissions.includes('users')) permissions = [...permissions, 'users'];
-    if (p === 'users' && !permissions.includes('users')) permissions = permissions.filter(x => x !== 'balances');
+    if (NEED_USERS.includes(p) && permissions.includes(p) && !permissions.includes('users')) permissions = [...permissions, 'users'];
+    if (p === 'users' && !permissions.includes('users')) permissions = permissions.filter(x => !NEED_USERS.includes(x));
     return { ...f, permissions };
   });
 

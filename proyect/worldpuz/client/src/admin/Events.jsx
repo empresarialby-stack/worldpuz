@@ -9,9 +9,12 @@ import { cpz, dateTime, duration, usdt } from '../format';
 
 const STATUS = { draft: 'Borrador', scheduled: 'Programado', active: 'En marcha', finished: 'Terminado', cancelled: 'Cancelado' };
 const BADGE = { scheduled: 'st-pending', active: 'ok', cancelled: 'st-rejected' };
-const NEW = { name: '', description: '', hours: 24, minutes: 0, prizes: [100, 75, 50, 40, 30, 25, 20, 15, 10, 5] };
+const PRIZES = [100, 75, 50, 40, 30, 25, 20, 15, 10, 5];
+const NEW = { kind: 'race', poolSize: 500, name: '', description: '', hours: 24, minutes: 0, prizes: PRIZES };
+const POOL_REWARD = 1; // CPZ por puzzle, igual que en el servidor
+const puzzles = (n) => `${cpz(n)} ${Number(n) === 1 ? 'puzzle' : 'puzzles'}`;
 const sum = (list) => list.reduce((a, b) => a + Number(b || 0), 0);
-const toForm = (e) => ({ ...e, hours: Math.floor(e.durationMinutes / 60), minutes: e.durationMinutes % 60 });
+const toForm = (e) => ({ ...e, poolSize: e.poolSize || NEW.poolSize, prizes: e.prizes.length ? e.prizes : PRIZES, hours: Math.floor(e.durationMinutes / 60), minutes: e.durationMinutes % 60 });
 // Valor para <input type="datetime-local">, en la hora de quien usa el panel.
 const localInput = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
@@ -30,6 +33,7 @@ export default function Events() {
   const load = () => adminApi('/events').then(d => { setList(d); setError(null); }).catch(e => setError(e.message));
   const open = (id) => adminApi(`/events/${id}`).then(setBoard).catch(e => toast(e.message, 'err'));
   useEffect(() => { load(); get('/config').then(c => setValue(c.coin.value)).catch(() => {}); }, []);
+  useLive(['settings'], () => get('/config').then(c => setValue(c.coin.value)).catch(() => {}));
   useLive(['events'], () => { load(); if (board) open(board.event.id); });
 
   const run = async (path, opts, message) => {
@@ -41,7 +45,7 @@ export default function Events() {
   const post = (path, body, message) => run(path, { method: 'POST', body }, message);
   const save = (e) => {
     e.preventDefault();
-    const body = { name: form.name, description: form.description, durationMinutes: Number(form.hours) * 60 + Number(form.minutes), prizes: form.prizes.map(Number) };
+    const body = { kind: form.kind, poolSize: Number(form.poolSize), name: form.name, description: form.description, durationMinutes: Number(form.hours) * 60 + Number(form.minutes), prizes: form.prizes.map(Number) };
     run(form.id ? `/events/${form.id}` : '/events', { method: form.id ? 'PUT' : 'POST', body }, form.id ? 'Evento guardado' : 'Evento creado. Actívalo cuando quieras');
   };
   const activate = (e) => {
@@ -54,13 +58,14 @@ export default function Events() {
   if (!list) return <Loader />;
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
   const setPrize = (i) => (e) => setForm(f => ({ ...f, prizes: f.prizes.map((p, j) => (j === i ? e.target.value : p)) }));
-  const total = (prizes) => `${cpz(sum(prizes))} CPZ${value ? ` (${usdt(sum(prizes) * value)} USDT)` : ''}`;
+  const coins = (n) => `${cpz(n)} CPZ${value ? ` (${usdt(n * value)} USDT)` : ''}`;
+  const total = (prizes) => coins(sum(prizes));
 
   return (
     <>
       <div className="page-head">
         <h2>Eventos</h2>
-        <p>Los usuarios resuelven puzzles sin límite mientras dura el evento. No cobran por cada uno: al terminar ganan CPZ los 10 que más hayan resuelto.</p>
+        <p>Hay dos tipos. En una competición ganan CPZ los 10 que más puzzles resuelvan. En un pool pones una cantidad de puzzles para todos y cada uno resuelto paga {POOL_REWARD} CPZ al terminar.</p>
       </div>
       <div className="filters"><Button onClick={() => setForm(NEW)}><Icon name="plus" size={16} /> Crear evento</Button></div>
 
@@ -69,7 +74,7 @@ export default function Events() {
         <Card key={e.id}>
           <div className="switch-row">
             <span className="grow">
-              <h3>{e.name} <span className={`badge ${BADGE[e.status] || ''}`}>{STATUS[e.status]}</span></h3>
+              <h3>{e.name} <span className="badge">{e.kind === 'pool' ? 'Pool' : 'Competición'}</span> <span className={`badge ${BADGE[e.status] || ''}`}>{STATUS[e.status]}</span></h3>
               <p className="muted">
                 {e.status === 'draft' && `Dura ${duration(e.durationMinutes)}`}
                 {e.status === 'scheduled' && `Empieza el ${dateTime(e.startsAt)} y dura ${duration(e.durationMinutes)}`}
@@ -77,7 +82,7 @@ export default function Events() {
                 {e.status === 'finished' && `Terminó el ${dateTime(e.endsAt)}`}
                 {e.status === 'cancelled' && `Cancelado sin premios el ${dateTime(e.endsAt)}`}
               </p>
-              <p className="muted">Premios: {total(e.prizes)}{e.startsAt && e.status !== 'scheduled' ? `. ${e.players} ${e.players === 1 ? 'jugador' : 'jugadores'}, ${e.solved} ${e.solved === 1 ? 'puzzle resuelto' : 'puzzles resueltos'}` : ''}</p>
+              <p className="muted">{e.kind === 'pool' ? `Pool de ${puzzles(e.poolSize)}: hasta ${coins(e.poolSize * POOL_REWARD)}` : `Premios: ${total(e.prizes)}`}{e.startsAt && e.status !== 'scheduled' ? `. ${e.players} ${e.players === 1 ? 'jugador' : 'jugadores'}, ${e.solved} ${e.solved === 1 ? 'puzzle resuelto' : 'puzzles resueltos'}` : ''}</p>
             </span>
             <div className="actions-row">
               {['draft', 'scheduled'].includes(e.status) && <Button onClick={() => setLaunch({ event: e, when: e.startsAt ? 'later' : 'now', at: localInput(e.startsAt ? Date.parse(e.startsAt) : Date.now() + 3600000) })}><Icon name="play" size={14} /> {e.startsAt ? 'Cambiar inicio' : 'Activar'}</Button>}
@@ -96,12 +101,18 @@ export default function Events() {
       <Modal open={!!form} onClose={() => setForm(null)} title={form?.id ? 'Editar evento' : 'Nuevo evento'}>
         {form && (
           <form onSubmit={save}>
+            <Field label="Tipo de evento" hint={form.kind === 'pool' ? `Cada puzzle resuelto paga ${POOL_REWARD} CPZ al terminar. Acaba cuando se resuelven todos o cuando se cumple el tiempo` : 'Puzzles sin límite, con premio para los 10 primeros puestos'}>
+              <select className="input" value={form.kind} onChange={set('kind')} disabled={form.status === 'active'}><option value="race">Competición</option><option value="pool">Pool de puzzles</option></select>
+            </Field>
             <Field label="Nombre"><input className="input" maxLength={60} value={form.name} onChange={set('name')} placeholder="Maratón de puzzles" required /></Field>
             <Field label="Descripción" hint="Opcional. Se ve en Inicio y en Jugar"><input className="input" maxLength={300} value={form.description} onChange={set('description')} /></Field>
             <div className="form-row">
               <Field label="Duración (horas)"><input className="input" type="number" min="0" max="720" step="1" value={form.hours} onChange={set('hours')} required /></Field>
               <Field label="Minutos"><input className="input" type="number" min="0" max="59" step="1" value={form.minutes} onChange={set('minutes')} required /></Field>
             </div>
+            {form.kind === 'pool' ? (
+              <Field label="Cantidad de puzzles" hint={`La comparten todos los participantes. Como mucho pagas ${coins(Number(form.poolSize) * POOL_REWARD)}.${form.status === 'active' ? ' En marcha solo puede subir.' : ''}`}><input className="input" type="number" min="1" max="100000" step="1" value={form.poolSize} onChange={set('poolSize')} required /></Field>
+            ) : <>
             <p className="field-label">Premio de cada puesto, en CPZ</p>
             <div className="prize-grid">
               {form.prizes.map((p, i) => (
@@ -109,6 +120,7 @@ export default function Events() {
               ))}
             </div>
             <p className="muted small">En total repartes {total(form.prizes)}.{form.status === 'active' ? ' Con el evento en marcha los premios solo pueden subir. La duración cuenta desde que empezó.' : ''}</p>
+            </>}
             <Button className="btn-block" disabled={busy}>{busy ? 'Guardando…' : 'Guardar evento'}</Button>
           </form>
         )}
@@ -123,7 +135,7 @@ export default function Events() {
               </select>
             </Field>
             {launch.when === 'later' && <Field label="Fecha y hora" hint="En tu hora local. Si a esa hora hay otro evento en marcha, empieza cuando termine"><input className="input" type="datetime-local" value={launch.at} onChange={e => setLaunch(l => ({ ...l, at: e.target.value }))} required /></Field>}
-            <p className="muted small">Dura {duration(launch.event.durationMinutes)} y termina solo. Al empezar, todos los usuarios reciben un aviso.</p>
+            <p className="muted small">Dura {duration(launch.event.durationMinutes)} y termina solo{launch.event.kind === 'pool' ? ', o antes si se resuelven todos los puzzles' : ''}. Al empezar, todos los usuarios reciben un aviso.</p>
             <Button className="btn-block" disabled={busy}>{launch.when === 'later' ? 'Programar' : 'Activar ahora'}</Button>
           </form>
         )}
@@ -134,15 +146,15 @@ export default function Events() {
           <>
             <p className="muted">El evento termina ahora mismo y no se puede reanudar. Elige qué pasa con los premios.</p>
             <div className="stack">
-              <Button className="btn-block" disabled={busy} onClick={() => post(`/events/${stop.id}/deactivate`, { pay: true }, 'Evento terminado y premios pagados')}>Terminar y pagar a los 10 primeros</Button>
-              <Button className="btn-block" variant="danger" disabled={busy} onClick={() => post(`/events/${stop.id}/deactivate`, { pay: false }, 'Evento cancelado sin premios')}>Cancelar sin pagar premios</Button>
+              <Button className="btn-block" disabled={busy} onClick={() => post(`/events/${stop.id}/deactivate`, { pay: true }, 'Evento terminado y premios pagados')}>{stop.kind === 'pool' ? 'Terminar y pagar los puzzles resueltos' : 'Terminar y pagar a los 10 primeros'}</Button>
+              <Button className="btn-block" variant="danger" disabled={busy} onClick={() => post(`/events/${stop.id}/deactivate`, { pay: false }, 'Evento cancelado sin premios')}>{stop.kind === 'pool' ? 'Cancelar sin pagar a nadie' : 'Cancelar sin pagar premios'}</Button>
             </div>
           </>
         )}
       </Modal>
 
       <Modal open={!!board} onClose={() => setBoard(null)} title={board?.event.name} wide>
-        {board && (board.event.status === 'finished' ? <Winners rows={board.winners} /> : <Standings rows={board.ranking} prizes={board.event.status === 'active' ? board.event.prizes : []} />)}
+        {board && (board.event.status === 'finished' ? <Winners rows={board.winners} /> : <Standings rows={board.ranking} prize={board.event.status !== 'active' ? null : board.event.kind === 'pool' ? r => r.solved * POOL_REWARD : r => board.event.prizes[r.position - 1]} />)}
       </Modal>
     </>
   );
@@ -158,15 +170,16 @@ function Winners({ rows }) {
   );
 }
 
-function Standings({ rows, prizes }) {
+// prize(fila): lo que cobraría si terminara ahora, o null si ya no hay premios.
+function Standings({ rows, prize }) {
   if (!rows.length) return <Empty icon="trophy" title="Nadie ha resuelto puzzles todavía" />;
   return (
     <>
       <div className="table-wrap"><table>
         <thead><tr><th>Puesto</th><th>Usuario</th><th>Puzzles</th><th>Media por puzzle</th><th>Premio</th></tr></thead>
-        <tbody>{rows.map(r => <tr key={r.userId}><td>{r.position}</td><td><b>{r.username}</b></td><td>{r.solved}</td><td>{cpz(r.avgSeconds)} s</td><td>{prizes[r.position - 1] ? `${cpz(prizes[r.position - 1])} CPZ` : ''}</td></tr>)}</tbody>
+        <tbody>{rows.map(r => <tr key={r.userId}><td>{r.position}</td><td><b>{r.username}</b></td><td>{r.solved}</td><td>{cpz(r.avgSeconds)} s</td><td>{prize?.(r) ? `${cpz(prize(r))} CPZ` : ''}</td></tr>)}</tbody>
       </table></div>
-      {prizes.length > 0 && <p className="muted small">Una media de muy pocos segundos puede ser un programa. Si suspendes esa cuenta en Usuarios antes de que termine el evento, sale de la clasificación.</p>}
+      {prize && <p className="muted small">Una media de muy pocos segundos puede ser un programa. Si suspendes esa cuenta en Usuarios antes de que termine el evento, sale de la clasificación y no cobra.</p>}
     </>
   );
 }

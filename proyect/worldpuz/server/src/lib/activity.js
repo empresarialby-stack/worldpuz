@@ -12,16 +12,16 @@ async function logActivity(kind, user, message, amountU = null, currency = 'CPZ'
     'INSERT INTO activity_log (user_id, kind, username, message, amount_usdt, currency) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
     [user.id, kind, username, message, amountU, currency]);
   if (!PUBLIC_KINDS.includes(kind)) return;
-  broadcast('activity', {
+  db.afterCommit(() => broadcast('activity', {
     id: info.lastInsertRowid, kind, username, message, currency,
     amount: amountU != null ? u2n(amountU) : null,
     createdAt: new Date().toISOString()
-  });
+  }));
 }
 
 async function notify(userId, title, body = '', kind = 'general') {
   const info = await db.run('INSERT INTO notifications (user_id, title, body, kind) VALUES (?, ?, ?, ?) RETURNING id', [userId, title, body, kind]);
-  sendToUser(userId, 'notification', { id: info.lastInsertRowid, title, body, kind, createdAt: new Date().toISOString() });
+  db.afterCommit(() => sendToUser(userId, 'notification', { id: info.lastInsertRowid, title, body, kind, createdAt: new Date().toISOString() }));
 }
 
 // Un mismo aviso para todos los usuarios activos.
