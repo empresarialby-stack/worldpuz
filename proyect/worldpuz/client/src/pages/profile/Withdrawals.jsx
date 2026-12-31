@@ -9,7 +9,7 @@ import { cpz, dateTime, usdt } from '../../format';
 const STATUS = { pending: 'Por revisar', reviewing: 'En revisión', approved: 'Aprobado', processing: 'Enviando', completed: 'Completado', rejected: 'Rechazado' };
 
 export default function Withdrawals() {
-  const { wallet, coin, toast, refreshMe } = useApp();
+  const { user, config, wallet, coin, toast, refreshMe } = useApp();
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
   const [history, setHistory] = useState(null);
@@ -31,6 +31,7 @@ export default function Withdrawals() {
   if (error) return <Empty icon="info" title="No se pudieron cargar los retiros" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!info) return <Loader />;
 
+  const needsGoogle = config?.google?.toWithdraw && !user.googleLinked;
   const have = wallet?.available || 0;
   const n = Number(amount) || 0;
   const fee = Math.round(n * info.feePct * 100) / 1e4;
@@ -57,6 +58,8 @@ export default function Withdrawals() {
       </dl>
       {wallet?.coins > 0 && have < info.minWithdrawal && <p className="note">Tienes {cpz(wallet.coins)} {coin.symbol}. <Link to="/profile/swap">Cámbialos por USDT</Link> para poder retirarlos.</p>}
 
+      {needsGoogle && <p className="note">Antes de retirar, <Link to="/profile">vincula tu cuenta de Google en tu perfil</Link>.</p>}
+
       <form className="card" onSubmit={e => { e.preventDefault(); setConfirm(true); }}>
         <Field label="Cantidad (USDT)" hint={n > 0 ? `Recibirás ${usdt(n - fee)} USDT` : undefined}>
           <span className="input-group">
@@ -70,7 +73,7 @@ export default function Withdrawals() {
         <Field label="Dirección de tu billetera" hint="Comprueba que sea de la misma red. Un envío a otra dirección no se puede recuperar.">
           <input className="input mono" value={address} onChange={e => setAddress(e.target.value)} placeholder={network === 'TRC20' ? 'T…' : '0x…'} autoComplete="off" spellCheck="false" required />
         </Field>
-        <Button className="btn-block" disabled={have < info.minWithdrawal}>{have < info.minWithdrawal ? 'Aún no llegas al mínimo' : 'Revisar retiro'}</Button>
+        <Button className="btn-block" disabled={needsGoogle || have < info.minWithdrawal}>{needsGoogle ? 'Vincula Google para retirar' : have < info.minWithdrawal ? 'Aún no llegas al mínimo' : 'Revisar retiro'}</Button>
       </form>
 
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Confirma el retiro">

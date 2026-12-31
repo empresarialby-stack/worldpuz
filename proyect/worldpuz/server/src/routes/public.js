@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { u2n } = require('../lib/util');
-const { getSetting, getNumber, isOn, getCoin } = require('../lib/settings');
+const { getSetting, getNumber, isOn, googleRules, getCoin } = require('../lib/settings');
 const { rankings } = require('../lib/ranking');
 const { PUBLIC_KINDS } = require('../lib/activity');
 
@@ -23,6 +23,8 @@ router.get('/config', async (req, res) => {
       validDays: await getNumber('referral_valid_days'),
       validSpins: await getNumber('referral_valid_spins')
     },
+    google: await googleRules(),
+    oneAccountPerDevice: await isOn('one_account_per_device'),
     minDeposit: await getNumber('min_deposit_usdt'),
     minWithdrawal: await getNumber('min_withdrawal_usdt'),
     withdrawalFeePct: await getNumber('withdrawal_fee_pct'),

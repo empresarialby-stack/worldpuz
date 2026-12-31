@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import PhotoPicker from '../../components/PhotoPicker';
 import PlanChange from '../../components/PlanChange';
 import Icon from '../../components/Icons';
+import GoogleButton from '../../components/GoogleButton';
 import { Balances } from './Wallet';
 import { Button, Field } from '../../components/UI';
 import { dateShort } from '../../format';
@@ -31,7 +32,42 @@ export default function Account() {
         <Icon name="gift" size={20} /><span className="grow">Tu código para invitar: <b>{user.refCode}</b></span><Icon name="chevron" size={18} />
       </Link>
 
+      <LinkGoogle />
+
       <PasswordForm />
+    </>
+  );
+}
+
+// Para las cuentas creadas con contraseña. Al vincular, el correo pasa a ser el de Google.
+function LinkGoogle() {
+  const { user, config, linkGoogle, toast } = useApp();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (user.googleLinked || !config?.google?.clientId) return null;
+  const link = async (credential) => {
+    if (busy) return;
+    if (!password) return toast('Escribe primero tu contraseña', 'err');
+    setBusy(true);
+    try {
+      await linkGoogle(credential, password);
+      toast('Google vinculado. Ya puedes entrar con esa cuenta');
+    } catch (err) { toast(err.message, 'err'); setBusy(false); }
+  };
+  return (
+    <>
+      <button type="button" className="card linkcard" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <Icon name="check" size={20} /><span className="grow">Vincular mi cuenta de Google{config.google.toWithdraw && <small style={{ display: 'block' }}>Hace falta para retirar</small>}</span><Icon name="chevron" size={18} />
+      </button>
+      {open && (
+        <div className="card">
+          <Field label="Tu contraseña de Worldpuz" hint="Después elige tu cuenta de Google. Su correo sustituirá al que tienes puesto">
+            <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+          </Field>
+          <GoogleButton onCredential={link} />
+        </div>
+      )}
     </>
   );
 }

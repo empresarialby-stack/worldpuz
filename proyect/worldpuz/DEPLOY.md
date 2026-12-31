@@ -28,7 +28,7 @@ Variables de entorno:
 | `JWT_SECRET` | Recomendada | Texto aleatorio de 32 caracteres o más que firma las sesiones. Si falta o es más corto, se genera uno y se guarda en la base |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | La primera vez | Cuenta del panel, con una contraseña de 10 caracteres o más. Se usan al crearla, o si la cuenta aún tiene la contraseña inicial pública. Sin contraseña válida se genera una y sale en los registros |
 | `UPLOADS_DIR` | Si hay disco | Carpeta de imágenes subidas |
-| `GOOGLE_CLIENT_ID` | No | Entrar con Google |
+| `GOOGLE_CLIENT_ID` | Recomendada | Cuentas nuevas solo con Google (apartado 5). Sin ella se siguen creando con usuario y contraseña |
 
 `PORT` lo pone la plataforma.
 
@@ -45,7 +45,6 @@ despertar. La web muestra un aviso mientras tanto y conecta sola.
 - Variable `VITE_API_URL` con la dirección de la API, por ejemplo `https://tu-api.onrender.com`, sin barra final.
   Hay que volver a publicar cada vez que cambie, y poner la misma dirección en `Content-Security-Policy`, dentro de `vercel.json`:
   el navegador bloquea cualquier otra.
-- `VITE_GOOGLE_CLIENT_ID`, solo si se usa Google.
 
 Vercel publica al unir cambios en `main`. Publica primero la API y después la web, porque la web nueva
 necesita la API nueva.
@@ -59,6 +58,19 @@ necesita la API nueva.
 4. Crea una cuenta, completa un puzzle, mira el anuncio y gira la ruleta.
 
 No ejecutes `npm run smoke` contra la base de producción: crea usuarios y cambia ajustes.
+
+## 5. Google
+
+1. En [Google Auth Platform](https://console.cloud.google.com/auth/overview) crea un proyecto y rellena la marca: nombre, correo de
+   soporte y público **Externo**.
+2. En **Audience / Público**, pulsa **Publicar app**. En modo de prueba solo entran las personas que añadas a mano.
+3. En **Clients / Clientes**, crea uno de tipo **Aplicación web**. En **Orígenes autorizados de JavaScript** escribe la dirección de la web,
+   `https://worldpuz.vercel.app`, sin barra final. No hacen falta URI de redirección.
+4. Copia el ID de cliente (termina en `.apps.googleusercontent.com`) en la variable `GOOGLE_CLIENT_ID` de Render y guarda. El secreto no se usa.
+5. Google puede tardar desde 5 minutos hasta unas horas en aplicar el origen. Después prueba a crear una cuenta desde un móvil.
+
+Desde ese momento las cuentas nuevas solo se crean con Google y hace falta tenerlo vinculado para retirar. Las dos reglas, y la de una
+cuenta por teléfono, se quitan en **Ajustes, Cuentas**.
 
 ## Otras opciones
 

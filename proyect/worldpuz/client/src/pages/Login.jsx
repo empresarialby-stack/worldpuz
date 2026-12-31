@@ -1,12 +1,12 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Button, Field } from '../components/UI';
 import { LogoMark } from '../components/Icons';
-import GoogleButton, { googleEnabled } from '../components/GoogleButton';
+import GoogleButton from '../components/GoogleButton';
 
 export default function Login() {
-  const { login, googleLogin, toast } = useApp();
+  const { login, googleLogin, toast, config } = useApp();
   const nav = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
@@ -14,33 +14,34 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const google = !!config?.google?.clientId;
 
   const submit = async (e) => {
     e.preventDefault();
+    setProblem('');
     setBusy(true);
     try {
       await login(identifier.trim(), password);
       toast('Sesión iniciada');
       nav(location.state?.from?.pathname || '/', { replace: true });
     } catch (err) {
-      toast(err.message, 'err');
+      setProblem(err.message);
     } finally {
       setBusy(false);
     }
   };
 
-  const onGoogleError = useCallback((m) => toast(m, 'err'), [toast]);
-  const googleRef = useRef();
-  const onGoogle = useCallback((credential) => googleRef.current(credential), []);
-  googleRef.current = async (credential) => {
+  const onGoogle = async (credential) => {
     if (googleBusy) return;
+    setProblem('');
     setGoogleBusy(true);
     try {
       await googleLogin(credential, params.get('ref') || undefined);
       toast('Sesión iniciada con Google');
       nav(location.state?.from?.pathname || '/', { replace: true });
     } catch (err) {
-      toast(err.message, 'err');
+      setProblem(err.message);
     } finally {
       setGoogleBusy(false);
     }
@@ -53,6 +54,10 @@ export default function Login() {
         <div className="auth-intro">
           <h1>Entra en Worldpuz</h1>
         </div>
+        {problem && <p className="note" role="alert">{problem}</p>}
+        <GoogleButton onCredential={onGoogle} />
+        {googleBusy && <small className="session-note">Validando con Google…</small>}
+        {google && <div className="auth-divider"><span>o con tu contraseña</span></div>}
         <form onSubmit={submit}>
           <Field label="Usuario o correo">
             <input className="input" value={identifier} onChange={e => setIdentifier(e.target.value)}
@@ -64,9 +69,6 @@ export default function Login() {
           </Field>
           <Button className="btn-lg btn-block" disabled={busy || googleBusy}>{busy ? 'Entrando…' : 'Entrar'}</Button>
         </form>
-        {googleEnabled && <div className="auth-divider"><span>o</span></div>}
-        <GoogleButton onCredential={onGoogle} onError={onGoogleError} />
-        {googleBusy && <small style={{ display: 'block', textAlign: 'center', marginTop: 8 }}>Validando con Google…</small>}
         <div className="auth-alt">
           ¿No tienes cuenta? <Link to={`/register${params.get('ref') ? `?ref=${encodeURIComponent(params.get('ref'))}` : ''}`}>Crea una gratis</Link>
         </div>

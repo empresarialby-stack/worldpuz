@@ -85,7 +85,7 @@ async function buildApp() {
     const status = err.status || (err.name === 'MulterError' ? 400 : 500);
     const message = err.code === 'LIMIT_FILE_SIZE'
       ? 'El archivo es demasiado grande (máximo 3 MB)'
-      : (status >= 500 ? 'Error interno. Inténtalo de nuevo.' : err.message);
+      : (status >= 500 && !err.expose ? 'Error interno. Inténtalo de nuevo.' : err.message);
     if (status >= 500) console.error('[worldpuz]', err);
     res.status(status).json({ error: message, code: status < 500 ? err.code : undefined });
   });

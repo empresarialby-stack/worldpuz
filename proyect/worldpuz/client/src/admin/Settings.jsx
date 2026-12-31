@@ -15,6 +15,11 @@ const TABS = [['general', 'Moneda y premios', 'settings'], ['networks', 'Billete
   ['anns', 'Comunidad', 'community'], ['security', 'Seguridad'], ['audit', 'Auditoría', 'audit']];
 // [clave, etiqueta, ayuda, opciones]
 const GROUPS = [
+  ['Cuentas', [
+    ['google_only_signup', 'Cuentas nuevas solo con Google', 'Empieza a valer al configurar Google en el servidor', YES_NO],
+    ['google_to_withdraw', 'Google obligatorio para retirar', 'Quien entró antes con contraseña lo vincula en su perfil', YES_NO],
+    ['one_account_per_device', 'Una sola cuenta por teléfono', 'Las excepciones se dan en Usuarios, Ver', YES_NO]
+  ]],
   ['Moneda de la página', [
     ['coin_value_usdt', 'Valor de 1 moneda en USDT', 'Se aplica al momento a todos los cambios nuevos'],
     ['coin_name', 'Nombre'], ['coin_symbol', 'Símbolo'],

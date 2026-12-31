@@ -1,4 +1,5 @@
 const db = require('../db');
+const cfg = require('../config');
 
 // Ajustes de la plataforma (tabla settings, clave/valor, editables desde el panel).
 // Los importes *_coins están en CoinsPuzz y los *_usdt en USDT.
@@ -44,6 +45,10 @@ const DEFAULTS = {
     { key: 'ERC20', name: 'Ethereum (ERC-20)' }
   ]),
   payment_methods: '[]',
+  // Las dos de Google solo valen si el servidor tiene GOOGLE_CLIENT_ID.
+  google_only_signup: '1',
+  google_to_withdraw: '1',
+  one_account_per_device: '1',
   support_email: 'soporte@worldpuz.com'
 };
 
@@ -70,6 +75,12 @@ async function getSetting(key, fallback = undefined) {
 const getNumber = async (key) => Number(await getSetting(key));
 const isOn = async (key) => (await getSetting(key)) === '1';
 
+// Lo que se exige de Google ahora mismo. Sin ID de cliente no se puede exigir nada.
+async function googleRules() {
+  const ready = !!cfg.googleClientId;
+  return { clientId: cfg.googleClientId || null, onlySignup: ready && await isOn('google_only_signup'), toWithdraw: ready && await isOn('google_to_withdraw') };
+}
+
 async function getSettings() {
   const rows = await db.all('SELECT key, value FROM settings');
   const map = { ...DEFAULTS };
@@ -86,4 +97,4 @@ async function getCoin() {
   return { name: await getSetting('coin_name'), symbol: await getSetting('coin_symbol'), value: await getNumber('coin_value_usdt') };
 }
 
-module.exports = { getSetting, getNumber, isOn, getSettings, setSetting, getCoin, DEFAULTS, NUMERIC };
+module.exports = { getSetting, getNumber, isOn, googleRules, getSettings, setSetting, getCoin, DEFAULTS, NUMERIC };

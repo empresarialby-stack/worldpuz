@@ -8,7 +8,7 @@ const check = (name, cond, extra = '') => { cond ? ok++ : fail++; console.log(`$
 async function raw(method, path, body, token) {
   const form = body instanceof FormData;
   const res = await fetch(`${BASE}/api${path}`, {
-    method, headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body && !form && { 'Content-Type': 'application/json' }) },
+    method, headers: { ...(path === '/auth/register' && { 'X-Device': `${crypto.randomUUID()}.prueba` }), ...(token && { Authorization: `Bearer ${token}` }), ...(body && !form && { 'Content-Type': 'application/json' }) },
     body: form ? body : body && JSON.stringify(body)
   });
   return { status: res.status, headers: res.headers, json: await res.json().catch(() => ({})) };

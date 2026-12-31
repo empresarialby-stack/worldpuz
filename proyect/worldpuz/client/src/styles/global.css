@@ -127,6 +127,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tile-icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
 .coins { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .badge { display: inline-block; flex: none; padding: 3px 9px; border-radius: 6px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge.repeated { background: #ffd2331f; color: var(--accent); }
 .badge.ok, .st-active, .st-approved, .st-completed, .st-credited, .st-open { background: #58d68d1f; color: var(--ok); }
 .st-pending, .st-reviewing, .st-processing, .st-answered { background: var(--accent-soft); color: var(--accent); }
 .st-rejected, .st-suspended { background: #ff7a6b1f; color: var(--red); }
@@ -422,7 +423,9 @@ button.linkcard { width: 100%; font: inherit; cursor: pointer; }
 .auth-alt { margin-top: 16px; text-align: center; color: var(--muted); }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted); }
 .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-.google-btn-wrap, .google-btn-host { display: flex; justify-content: center; width: 100%; }
+.google-btn-wrap, .google-btn-host { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; width: 100%; }
+.google-btn-wrap { min-height: 44px; }
+.auth-card .note { margin: 0 0 16px; }
 .session-note { display: block; margin-top: 12px; text-align: center; }
 
 /* Ventanas y avisos */
