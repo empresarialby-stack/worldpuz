@@ -76,7 +76,7 @@ export default function Roulette() {
         <section>
           <Link to="/invite" className="card linkcard bonus-spins">
             <Icon name="gift" size={22} />
-            <span className="grow"><b>{data.bonusSpins === 1 ? '1 giro gratis' : `${data.bonusSpins} giros gratis`}</b><small>Ganas más con cada invitado válido. No caducan.</small></span>
+            <span className="grow"><b>{data.bonusSpins === 1 ? '1 giro gratis' : `${data.bonusSpins} giros gratis`}</b><small>Ganas más con los invitados que juegan varios días. No caducan.</small></span>
             <Icon name="chevron" size={18} />
           </Link>
           <PendingList items={spinning ? [] : pending.filter(p => p.refId !== won?.refId)} onClaim={setPrize} />

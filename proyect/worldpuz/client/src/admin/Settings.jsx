@@ -33,11 +33,12 @@ const GROUPS = [
     ['roulette_ad_for_plans', 'Anuncio en la ruleta también con plan', null, YES_NO]
   ]],
   ['Referidos', [
-    ['bonus_registration_coins', 'Monedas por invitado registrado'],
-    ['bonus_registration_release', 'Cuándo se pagan', null, [['on_first_plan', 'Cuando compra su primer plan'], ['immediate', 'Al registrarse']]],
+    ['referral_approved_coins', 'Monedas por invitado aprobado', 'Se pagan a quien invita cuando su invitado resuelve su primer puzzle'],
+    ['bonus_registration_coins', 'Bono extra por invitado'],
+    ['bonus_registration_release', 'Cuándo se paga el bono extra', null, [['on_first_plan', 'Cuando compra su primer plan'], ['immediate', 'Al registrarse']]],
     ['bonus_first_plan_pct', 'Bono por su primer plan (% del precio)'], ['commission_puzzle_pct', 'Comisión de sus puzzles (%)'],
-    ['referral_valid_days', 'Días con puzzle para ser válido', 'Días distintos en los que el invitado resuelve al menos un puzzle'],
-    ['referral_valid_spins', 'Giros gratis por invitado válido']
+    ['referral_valid_days', 'Días con puzzle para ganar el giro', 'Días distintos en los que el invitado resuelve al menos un puzzle'],
+    ['referral_valid_spins', 'Giros gratis al cumplir esos días']
   ]],
   ['Retiros y soporte', [
     ['min_withdrawal_usdt', 'Retiro mínimo (USDT)'],

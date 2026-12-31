@@ -29,7 +29,8 @@ const DEFAULTS = {
   bonus_registration_release: 'on_first_plan', // immediate | on_first_plan
   bonus_first_plan_pct: '5',
   commission_puzzle_pct: '10',
-  referral_valid_days: '3', // días con algún puzzle resuelto para que el invitado cuente
+  referral_approved_coins: '1', // para quien invita, cuando su invitado resuelve el primer puzzle
+  referral_valid_days: '3', // días con algún puzzle resuelto para ganar el giro
   referral_valid_spins: '1',
   // Sin direcciones: los depósitos se activan cuando el administrador pone las suyas.
   deposit_networks: JSON.stringify([
@@ -56,7 +57,7 @@ const NUMERIC = {
   free_puzzle_reward_coins: [0, 1e6], puzzle_bonus_coins: [0, 1e6],
   puzzle_time_seconds: [10, 3600], min_game_seconds: [0, 60], game_time_grace_seconds: [0, 60],
   bonus_registration_coins: [0, 1e6], bonus_first_plan_pct: [0, 100], commission_puzzle_pct: [0, 100],
-  referral_valid_days: [1, 365], referral_valid_spins: [0, 100]
+  referral_approved_coins: [0, 1e6], referral_valid_days: [1, 365], referral_valid_spins: [0, 100]
 };
 
 async function getSetting(key, fallback = undefined) {

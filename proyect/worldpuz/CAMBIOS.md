@@ -5,6 +5,14 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Nuevas reglas de invitados (31 de diciembre)
+
+- Un usuario cuenta como invitado cuando se registra y resuelve su primer puzzle del día. Queda aprobado solo, y quien lo invitó recibe 1 CPZ.
+- El giro gratis se gana cuando el invitado resuelve puzzles en 3 días distintos.
+- En el ranking de invitados suma quien se registra y completa todos sus puzzles de un día. Cada invitado suma una sola vez.
+- El CPZ por invitado, los días y los giros se cambian en **Ajustes, Moneda y premios**. El bono por el primer plan y las comisiones siguen igual.
+- Los invitados que ya habían jugado quedan aprobados sin pago con efecto retroactivo, y los que ya sumaban en el ranking conservan su punto.
+
 ## Usuarios, pool de puzzles, rankings semanales y tiempo real (31 de diciembre)
 
 ### Usuarios, en administración

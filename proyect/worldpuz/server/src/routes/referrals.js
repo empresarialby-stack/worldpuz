@@ -10,8 +10,7 @@ router.get('/', auth, async (req, res) => {
   const userId = req.userId;
 
   const totals = await db.get(`
-    SELECT COUNT(*) AS total, COUNT(re.validated_at) AS valid,
-           SUM(CASE WHEN EXISTS (SELECT 1 FROM game_results r WHERE r.user_id = re.referee_id) THEN 1 ELSE 0 END) AS active,
+    SELECT COUNT(*) AS total, COUNT(re.approved_at) AS approved, COUNT(re.ranked_at) AS ranked, COUNT(re.validated_at) AS valid,
            SUM(CASE WHEN EXISTS (SELECT 1 FROM user_plans up WHERE up.user_id = re.referee_id AND up.status = 'active') THEN 1 ELSE 0 END) AS withPlan
     FROM referrals re WHERE re.referrer_id = ?`, [userId]);
 
@@ -28,7 +27,7 @@ router.get('/', auth, async (req, res) => {
   const guests = await db.all(`
     SELECT u.id, u.username, u.created_at, u.status,
            (SELECT COUNT(*) FROM game_results r WHERE r.user_id = u.id) AS puzzles,
-           (SELECT COUNT(DISTINCT day_key) FROM game_results r WHERE r.user_id = u.id) AS days, re.validated_at,
+           (SELECT COUNT(DISTINCT day_key) FROM game_results r WHERE r.user_id = u.id) AS days, re.approved_at, re.ranked_at, re.validated_at,
            EXISTS (SELECT 1 FROM user_plans up WHERE up.user_id = u.id AND up.status = 'active') AS hasPlan
     FROM referrals re JOIN users u ON u.id = re.referee_id
     WHERE re.referrer_id = ? ORDER BY re.id DESC LIMIT 100`, [userId]);
@@ -39,7 +38,8 @@ router.get('/', auth, async (req, res) => {
     code: user.ref_code,
     stats: {
       total: Number(totals.total) || 0,
-      active: Number(totals.active) || 0,
+      approved: Number(totals.approved) || 0,
+      ranked: Number(totals.ranked) || 0,
       valid: Number(totals.valid) || 0,
       withPlan: Number(totals.withplan) || 0,
       bonusesCredited: u2n(Number(bonusAgg.credited)),
@@ -50,6 +50,7 @@ router.get('/', auth, async (req, res) => {
       registrationRelease: await getSetting('bonus_registration_release'),
       firstPlanPct: await getNumber('bonus_first_plan_pct'),
       commissionPct: await getNumber('commission_puzzle_pct'),
+      approvedCoins: await getNumber('referral_approved_coins'),
       validDays: await getNumber('referral_valid_days'),
       validSpins: await getNumber('referral_valid_spins')
     },
@@ -65,7 +66,7 @@ router.get('/', auth, async (req, res) => {
     })),
     guests: guests.map(g => ({
       id: g.id, username: g.username, joinedAt: g.created_at, status: g.status,
-      puzzles: Number(g.puzzles), days: Number(g.days), valid: !!g.validated_at, hasPlan: !!g.hasplan
+      puzzles: Number(g.puzzles), days: Number(g.days), approved: !!g.approved_at, ranked: !!g.ranked_at, valid: !!g.validated_at, hasPlan: !!g.hasplan
     }))
   });
 });

@@ -19,6 +19,7 @@ router.get('/config', async (req, res) => {
       registrationRelease: await getSetting('bonus_registration_release'),
       firstPlanPct: await getNumber('bonus_first_plan_pct'),
       commissionPct: await getNumber('commission_puzzle_pct'),
+      approvedCoins: await getNumber('referral_approved_coins'),
       validDays: await getNumber('referral_valid_days'),
       validSpins: await getNumber('referral_valid_spins')
     },

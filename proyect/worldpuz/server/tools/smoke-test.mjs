@@ -61,7 +61,7 @@ await settings({
   coin_value_usdt: 0.01, ad_seconds: 1, min_game_seconds: 1, free_daily_puzzles: 2, free_puzzle_reward_coins: 1, puzzle_bonus_coins: 0,
   roulette_free_spins: 1, roulette_plan_spins: 2, roulette_ad_for_plans: 1, swap_min_coins: 100, swap_fee_pct: 0,
   min_withdrawal_usdt: 10, withdrawal_fee_pct: 2, bonus_registration_coins: 50, bonus_registration_release: 'on_first_plan',
-  bonus_first_plan_pct: 5, commission_puzzle_pct: 10
+  bonus_first_plan_pct: 5, commission_puzzle_pct: 10, referral_approved_coins: 1, referral_valid_days: 3
 });
 
 // Público
@@ -81,11 +81,13 @@ await refuses('usuario repetido', null, 'POST', '/auth/register', { username: A.
 await refuses('Google sin configurar se rechaza', null, 'POST', '/auth/google', { credential: 'a.b.c' });
 check('acceso con contraseña', !!(await call('POST', '/auth/login', { identifier: A.name, password: 'Password123' })).token);
 let refs = await call('GET', '/referrals', undefined, A.token);
-check('el invitado aparece en la lista', JSON.stringify(refs).includes(B.name), refs);
+check('el invitado aparece en la lista, aún sin aprobar', refs.guests.some(g => g.username === B.name && !g.approved) && refs.stats.approved === 0, refs);
 check('el registro sale en el banner', (await call('GET', '/activity')).some(a => a.kind === 'register' && a.username === masked(B)));
 
 // Puzzle gratis: exige anuncio
 let r = await play(B);
+refs = await call('GET', '/referrals', undefined, A.token);
+check('el primer puzzle aprueba al invitado y paga 1 CPZ a quien invitó', refs.stats.approved === 1 && refs.guests[0].approved && !refs.guests[0].ranked && !refs.guests[0].valid && near((await wallet(A)).coins, 1), refs);
 check('puzzle gratis queda pendiente de anuncio', r.result?.needsAd === true && r.wallet.coins === 0, r);
 const ref1 = { kind: 'puzzle', refId: r.result.resultId };
 await refuses('canjear sin anuncio', 'AD_REQUIRED', 'POST', '/rewards/claim', ref1, B.token);
@@ -95,7 +97,7 @@ await refuses('otro usuario no puede canjearlo', 'NOT_PENDING', 'POST', '/reward
 await sleep(1100);
 const twice = await Promise.all([1, 2, 3].map(() => raw('POST', '/rewards/claim', { ...ref1, ...ad }, B.token)));
 check('tres canjes a la vez pagan uno solo', twice.filter(x => x.status === 200).length === 1 && (await wallet(B)).coins === 1, twice);
-check('quien invitó cobra su comisión', near((await wallet(A)).coins, 0.1), await wallet(A));
+check('quien invitó cobra su comisión', near((await wallet(A)).coins, 1.1), await wallet(A));
 check('el puzzle gratis no sale en el banner', !(await call('GET', '/activity')).some(a => a.kind === 'puzzle' && a.username === masked(B)));
 
 // Validaciones de la partida
@@ -113,6 +115,8 @@ r = await play(B);
 const t3 = await day();
 check('al terminar: resumen de hoy y cuenta atrás', t3.puzzle === null && t3.remaining === 0 && t3.done.length === 2 && t3.resetsInMs > 0 && t3.resetsInMs <= 86400000, t3);
 await refuses('límite diario', 'DAILY_LIMIT', 'POST', '/game/start', {}, B.token);
+refs = await call('GET', '/referrals', undefined, A.token);
+check('completar los puzzles del día suma en el ranking, sin repetir el CPZ ni dar giro', refs.stats.ranked === 1 && refs.stats.valid === 0 && refs.history.filter(b => b.kind === 'first_puzzle').length === 1, refs);
 const pendingFree = { kind: 'puzzle', refId: r.result.resultId };
 
 // Planes: uno solo
@@ -129,7 +133,7 @@ check('el plan nuevo sustituye al anterior', me.user.plan?.level === p2.level, m
 await refuses('no se puede bajar de plan', 'PLAN_DOWNGRADE', 'POST', `/plans/${p1.id}/purchase`, {}, B.token);
 check('el plan de otro usuario no cambia', (await call('GET', '/auth/me', undefined, A.token)).user.plan?.level === p1.level);
 const bonus = 50 + p1.price * 0.05 / 0.01;
-check('bono de registro y de primer plan', near((await wallet(A)).coins, 0.1 + bonus), { got: (await wallet(A)).coins, want: 0.1 + bonus });
+check('bono de registro y de primer plan', near((await wallet(A)).coins, 1.1 + bonus), { got: (await wallet(A)).coins, want: 1.1 + bonus });
 
 // Con plan: sin anuncio, y el servidor sigue vivo tras mejorar de plan
 let before = (await wallet(B)).coins;
@@ -162,17 +166,17 @@ check('el admin edita premios', (await call('GET', '/admin/roulette', undefined,
 await call('DELETE', `/admin/roulette/${prize.id}`, undefined, admin);
 check('el admin quita premios', (await call('GET', '/admin/roulette', undefined, admin)).prizes.length === old.length);
 
-// Invitado válido: un giro extra, una sola vez, que se gasta después de los del día
+// Días distintos jugando: un giro extra, una sola vez, que se gasta después de los del día
 const D = await newUser(A.ref);
 const spinsOf = async (u) => call('GET', '/rewards/roulette', undefined, u.token);
 await settings({ referral_valid_days: 2 });
 const s0 = await spinsOf(A);
 await play(D);
-check('un día no basta para ser válido', (await spinsOf(A)).bonusSpins === s0.bonusSpins && (await call('GET', '/referrals', undefined, A.token)).guests.some(g => g.id === D.id && g.days === 1 && !g.valid));
+check('un día no basta para ganar el giro', (await spinsOf(A)).bonusSpins === s0.bonusSpins && (await call('GET', '/referrals', undefined, A.token)).guests.some(g => g.id === D.id && g.days === 1 && !g.valid));
 await settings({ referral_valid_days: 1 });
 await play(D);
 const s1 = await spinsOf(A);
-check('un invitado válido da un giro gratis', s1.bonusSpins === s0.bonusSpins + 1 && (await call('GET', '/notifications', undefined, A.token)).notifications.some(x => x.kind === 'spin'), { s0, s1 });
+check('cumplir los días da un giro gratis', s1.bonusSpins === s0.bonusSpins + 1 && (await call('GET', '/notifications', undefined, A.token)).notifications.some(x => x.kind === 'spin'), { s0, s1 });
 const extra = await Promise.all(Array.from({ length: s1.spinsLeft + 2 }, () => raw('POST', '/rewards/roulette/spin', {}, A.token)));
 const s2 = await spinsOf(A);
 check('los giros gratis se gastan una vez', extra.filter(x => x.status === 200).length === s1.spinsLeft && s2.bonusSpins === 0 && s2.spinsLeft === 0, { s1, s2 });
@@ -364,7 +368,7 @@ await call('PUT', '/admin/ranking', rkBody, admin);
 let rks = await call('GET', '/rankings');
 check('el ranking enseña premios y cuenta atrás', rks.puzzles.prizes.join() === '30,20,10' && rks.endsInMs > 0 && rks.endsInMs <= 7 * 86400000, rks);
 const seenRk = await call('GET', '/admin/ranking', undefined, admin);
-check('suma puzzles del día y de eventos; los invitados, solo los válidos', rks.puzzles.rows.find(x => x.userId === B.id).score === 9 && rks.invites.rows.find(x => x.userId === A.id)?.score >= 1 && seenRk.invites.find(x => x.userId === A.id).score < (await call('GET', '/referrals', undefined, A.token)).stats.total, { rks });
+check('suma puzzles del día y de eventos; los invitados, solo con un día completo', rks.puzzles.rows.find(x => x.userId === B.id).score === 9 && rks.invites.rows.find(x => x.userId === A.id)?.score >= 1 && seenRk.invites.find(x => x.userId === A.id).score < (await call('GET', '/referrals', undefined, A.token)).stats.total, { rks });
 const rankCoins = async () => Object.fromEntries(await Promise.all([A, B, D, E].map(async u => [u.id, (await wallet(u)).coins])));
 const r0 = await rankCoins();
 const close = new Date(Date.now() + (Date.now() % 60000 > 50000 ? 120000 : 60000));

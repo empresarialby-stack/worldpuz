@@ -145,7 +145,7 @@ async function finishSession(userId, body) {
       INSERT INTO game_results (session_id, user_id, puzzle_id, duration_ms, reward_usdt, total_usdt, reward_coins, claim_status, day_key)
       VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?) RETURNING id`,
       [s.id, userId, s.puzzle_id, elapsedMs, totalU, needsAd ? 'pending' : 'claimed', state.dayKey]);
-    await onPuzzleDay(userId);
+    await onPuzzleDay(userId, state.remaining === 1);
     if (!needsAd && totalU > 0) await payPuzzle(userId, r.lastInsertRowid, puzzle.name, totalU);
     return { user, puzzle, state, totalU, needsAd, resultId: r.lastInsertRowid, elapsedMs };
   });

@@ -58,7 +58,7 @@ export default function Home() {
           <Earn to="/plans" icon="crown" title="Planes">Mejor premio por puzzle, monedas cada día y sin anuncios</Earn>
           {config?.rouletteEnabled !== false && <Earn to="/roulette" icon="wheel" title="Ruleta">Tiradas cada día con premios en {coin.symbol}</Earn>}
           <Earn to="/invite" icon="gift" title="Referidos">
-            {config ? `+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, ${config.referral.commissionPct} % de lo que gana con puzzles${config.referral.validSpins > 0 ? ' y giros gratis de ruleta' : ''}` : 'Premios por cada persona que invites'}
+            {config ? `${config.referral.approvedCoins > 0 ? `+${cpz(config.referral.approvedCoins)} ${coin.symbol} por invitado que resuelve su primer puzzle, ` : ''}+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, ${config.referral.commissionPct} % de lo que gana con puzzles${config.referral.validSpins > 0 ? ' y giros gratis de ruleta' : ''}` : 'Premios por cada persona que invites'}
           </Earn>
         </ul>
       </section>

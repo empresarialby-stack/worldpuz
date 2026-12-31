@@ -5,15 +5,14 @@ import { Avatar, Coins, Empty, Loader } from './UI';
 
 const BOARDS = {
   puzzles: { title: 'Más puzzles resueltos', one: 'puzzle', many: 'puzzles', empty: 'Resuelve un puzzle y ocupa el puesto 1.' },
-  invites: { title: 'Más usuarios invitados', one: 'invitado válido', many: 'invitados válidos', empty: 'Invita a alguien y ocupa el puesto 1.' }
+  invites: { title: 'Más usuarios invitados', one: 'invitado', many: 'invitados', empty: 'Invita a alguien y ocupa el puesto 1.' }
 };
 const count = (n, b) => `${n} ${n === 1 ? b.one : b.many}`;
 
 // Los dos rankings de la semana, con su cuenta atrás. Solo ganan premio los tres primeros.
 export default function Ranking() {
-  const { ranking, config, loadRanking } = useApp();
+  const { ranking, loadRanking } = useApp();
   if (!ranking) return <Loader />;
-  const days = config?.referral.validDays || 3;
   const paid = ['puzzles', 'invites'].some(k => ranking[k].prizes[0] > 0);
   return (
     <>
@@ -26,7 +25,7 @@ export default function Ranking() {
       </div>
       <div className="two-cols">
         <Board board="puzzles" data={ranking.puzzles} />
-        <Board board="invites" data={ranking.invites} note={`Un invitado cuenta cuando resuelve puzzles ${days === 1 ? 'un día' : `en ${days} días distintos`}.`} />
+        <Board board="invites" data={ranking.invites} note="Un invitado suma cuando se registra y completa todos sus puzzles de un día." />
       </div>
     </>
   );
