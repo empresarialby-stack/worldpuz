@@ -1,3 +1,5 @@
+import { deviceHeader } from './device';
+
 // Cliente de la API. Si el frontend y la API están en dominios distintos
 // (Vercel + Render), define VITE_API_URL al compilar.
 export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
@@ -26,6 +28,7 @@ export async function request(path, { method = 'GET', body, formData, token } = 
       method,
       signal: ctrl.signal,
       headers: {
+        ...(path.startsWith('/auth/') && { 'X-Device': deviceHeader() }),
         ...(token && { Authorization: `Bearer ${token}` }),
         ...(!formData && body !== undefined && { 'Content-Type': 'application/json' })
       },

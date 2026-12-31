@@ -8,6 +8,8 @@ import PlanChange from '../components/PlanChange';
 import Icon from '../components/Icons';
 import { cpz, dateShort, dateTime, money, signed, usdt } from '../format';
 
+const names = (u, same) => u.sharedWith.filter(o => o.same === same).map(o => o.username).join(', ') || 'Ninguna';
+
 // Gestión de usuarios: búsqueda, saldos, planes, suspensión, ajustes y referidos.
 export default function Users() {
   const { toast, can } = useAdmin();
@@ -102,6 +104,7 @@ export default function Users() {
                   <tr key={u.id}>
                     <td>#{u.id}</td>
                     <td>{u.photo && <Avatar name={u.username} photo={u.photo} size={30} />} <b>{u.username}</b><br /><small>{u.email}</small>
+                      {u.sharedWith.some(o => o.same) && !u.deviceFree && <><br /><span className="badge repeated">Teléfono repetido</span></>}
                       {(u.plan ? can('plans') : canAssign) && <div style={{ marginTop: 6, whiteSpace: 'nowrap' }}><Button variant="soft" onClick={() => openPlan(u.id)}><Icon name="crown" size={14} /> {u.plan ? 'Ajustar plan' : 'Poner plan'}</Button></div>}
                     </td>
                     <td>{u.plan || 'Ninguno'}</td>
@@ -139,8 +142,13 @@ export default function Users() {
               <div className="plan-row"><span>Código</span><b>{detail.refCode}</b></div>
               <div className="plan-row"><span>Invitado por</span><b>{detail.referredBy || 'Ninguno'}</b></div>
               <div className="plan-row"><span>Plan</span><b>{detail.plan || 'Ninguno'}</b></div>
+              <div className="plan-row"><span>Google</span><b>{detail.googleLinked ? 'Comprobado' : 'Sin vincular'}</b></div>
+              <div className="plan-row"><span>En el mismo teléfono</span><b>{names(detail, true)}</b></div>
+              <div className="plan-row"><span>Posible mismo teléfono</span><b>{names(detail, false)}</b></div>
               <div className="plan-row"><span>IP de registro</span><b>{detail.registerIp || 'Ninguno'}</b></div>
             </div>
+
+            <p className="muted" style={{ marginTop: 10 }}>«Posible» son cuentas con la misma conexión y un aparato igual. Pueden ser dos teléfonos del mismo modelo, así que compruébalo antes de suspender a nadie.</p>
 
             {detail.currentPlan?.change && <div style={{ marginTop: 14 }}><p className="muted">Aviso que ve el usuario:</p><PlanChange plan={detail.currentPlan} /></div>}
 
@@ -180,6 +188,7 @@ export default function Users() {
               {can('balances') && <Button variant="orange" onClick={() => setAdjust({ id: detail.id, username: detail.username, currency: 'CPZ', amount: '', reason: '' })}>
                 <Icon name="edit" size={14} /> Ajustar saldo
               </Button>}
+              <Button variant="soft" disabled={busy} onClick={() => run(`/users/${detail.id}/device`, { method: 'POST', body: { free: !detail.deviceFree } }, detail.deviceFree ? 'Vuelve a la regla de una cuenta por teléfono' : `${detail.username} ya puede compartir teléfono`)}><Icon name="users" size={14} /> {detail.deviceFree ? 'No dejar compartir teléfono' : 'Dejar compartir teléfono'}</Button>
               {detail.photo && <Button variant="soft" disabled={busy} onClick={() => window.confirm(`¿Quitar la foto de ${detail.username}?`) && run(`/users/${detail.id}/photo`, { method: 'DELETE' }, 'Foto quitada')}><Icon name="image" size={14} /> Quitar foto</Button>}
               {can('accounts') && <Button variant="soft" onClick={() => setReset({ id: detail.id, username: detail.username, password: '' })}><Icon name="lock" size={14} /> Contraseña nueva</Button>}
               {can('accounts') && <Button variant="danger" onClick={() => setRemove({ id: detail.id, username: detail.username, coins: detail.coins, available: detail.available, confirm: '' })}><Icon name="trash" size={14} /> Eliminar</Button>}

@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 async function raw(method, path, body, token) {
   const res = await fetch(BASE + '/api' + path, {
     method,
-    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+    headers: { ...(path === '/auth/register' && { 'X-Device': `${crypto.randomUUID()}.prueba` }), ...(token && { Authorization: `Bearer ${token}` }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
     body: body !== undefined ? JSON.stringify(body) : undefined
   });
   return { status: res.status, json: await res.json().catch(() => ({})) };

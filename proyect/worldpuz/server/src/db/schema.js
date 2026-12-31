@@ -430,6 +430,21 @@ CREATE TABLE IF NOT EXISTS user_photos (
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_version TEXT;
 
+-- Teléfonos y navegadores en los que entra cada cuenta (lib/devices.js).
+CREATE TABLE IF NOT EXISTS user_devices (
+  user_id   INTEGER NOT NULL REFERENCES users(id),
+  device_id TEXT NOT NULL,
+  traits    TEXT NOT NULL DEFAULT '',
+  ip        TEXT NOT NULL DEFAULT '',
+  first_at  TEXT NOT NULL,
+  last_at   TEXT NOT NULL,
+  PRIMARY KEY (user_id, device_id)
+);
+CREATE INDEX IF NOT EXISTS idx_devices_id     ON user_devices(device_id);
+CREATE INDEX IF NOT EXISTS idx_devices_traits ON user_devices(traits, ip);
+-- device_free: administración le deja compartir teléfono con otras cuentas.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS device_free BOOLEAN NOT NULL DEFAULT FALSE;
+
 CREATE TABLE IF NOT EXISTS app_secrets (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -440,7 +455,7 @@ const TABLES = ['users', 'plans', 'user_plans', 'puzzles', 'game_sessions', 'gam
   'transactions', 'deposits', 'withdrawals', 'referrals', 'referral_bonuses', 'notifications',
   'support_tickets', 'support_messages', 'announcements', 'admin_users', 'audit_logs', 'activity_log',
   'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'deposit_proofs', 'app_secrets',
-  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'duels', 'user_photos'];
+  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'duels', 'user_photos', 'user_devices'];
 
 async function ensureSchema(execFn) {
   await execFn(DDL);

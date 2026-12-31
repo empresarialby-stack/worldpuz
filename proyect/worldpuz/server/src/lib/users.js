@@ -56,6 +56,7 @@ async function deleteUser(userId) {
     await db.run("DELETE FROM referral_bonuses WHERE status = 'pending' AND (referrer_id = ? OR referee_id = ?)", [u.id, u.id]);
     await db.run('DELETE FROM referrals WHERE referrer_id = ? OR referee_id = ?', [u.id, u.id]);
     await db.run('UPDATE users SET referred_by = NULL WHERE referred_by = ?', [u.id]);
+    await db.run('DELETE FROM user_devices WHERE user_id = ?', [u.id]); // su teléfono queda libre
     await db.run('DELETE FROM user_photos WHERE user_id = ?', [u.id]);
     await db.run('DELETE FROM notifications WHERE user_id = ?', [u.id]);
     await db.run('DELETE FROM activity_log WHERE user_id = ?', [u.id]);

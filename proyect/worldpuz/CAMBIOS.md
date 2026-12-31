@@ -5,6 +5,20 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Cuentas verificadas con Google y una por teléfono (31 de diciembre)
+
+### Google
+- Las cuentas nuevas solo se crean con «Continuar con Google», así que nadie puede registrarse con un correo inventado. Empieza a valer cuando Render tiene `GOOGLE_CLIENT_ID`; los pasos están en [DEPLOY.md](DEPLOY.md).
+- Al registrarse se puede elegir el nombre de usuario. Si se deja vacío, sale del correo.
+- Quien ya tenía cuenta sigue entrando con su contraseña. En su perfil puede vincular Google, y le hace falta para retirar.
+
+### Una cuenta por teléfono
+- El teléfono queda para la primera cuenta que entra en él. Otra cuenta no se puede crear ni abrir ahí. Una misma cuenta sí puede usarse en varios aparatos. En ordenadores vale la misma regla.
+- Las cuentas anteriores a esta versión siguen entrando donde entraban, pero desde esos teléfonos no se crean más.
+- En **Usuarios, Ver** salen las cuentas del mismo teléfono y las posibles (misma conexión y aparato igual). El botón **Dejar compartir teléfono** hace una excepción, por ejemplo para dos hermanos.
+- Límite: una web no puede leer el número de serie de un teléfono. Quien borre los datos del navegador, use otro navegador o el modo incógnito puede pasar con otra cuenta de Google. Esos casos pueden aparecer como posibles en el panel, pero no se bloquean.
+- Las tres reglas se quitan y se ponen en **Ajustes, Cuentas**.
+
 ## Seguridad (31 de diciembre)
 
 ### Cuentas y sesiones

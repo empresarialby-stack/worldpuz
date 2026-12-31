@@ -156,7 +156,8 @@ export function AppProvider({ children }) {
       login: (identifier, password) => enter('/auth/login', { identifier, password }),
       register: (data) => enter('/auth/register', data),
       changePassword: (current, next) => enter('/auth/password', { current, next }),
-      googleLogin: (credential, ref) => enter('/auth/google', { credential, ref })
+      googleLogin: (credential, ref, username) => enter('/auth/google', { credential, ref, username }),
+      linkGoogle: async (credential, password) => setUser((await post('/auth/google/link', { credential, password })).user)
     }}>
       {children}
     </Ctx.Provider>

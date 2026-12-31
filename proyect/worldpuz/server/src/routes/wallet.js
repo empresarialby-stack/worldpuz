@@ -3,7 +3,7 @@ const db = require('../db');
 const { auth, rateLimit } = require('../middleware');
 const { proofUpload } = require('../middleware/uploads');
 const { n2u, u2n, badRequest, isUrlSafeAddress } = require('../lib/util');
-const { getSetting, getNumber, isOn, getCoin } = require('../lib/settings');
+const { getSetting, getNumber, isOn, googleRules, getCoin } = require('../lib/settings');
 const { credit, debit, lockUser } = require('../lib/ledger');
 const { notify } = require('../lib/activity');
 const { getWallet } = require('../lib/users');
@@ -127,6 +127,9 @@ router.get('/withdraw-info', auth, async (req, res) => {
 });
 
 router.post('/withdrawals', auth, moneyLimit, async (req, res) => {
+  if ((await googleRules()).toWithdraw && !(await db.get('SELECT google_sub FROM users WHERE id = ?', [req.userId])).google_sub) {
+    throw badRequest('Vincula tu cuenta de Google en tu perfil para poder retirar', 'GOOGLE_NEEDED');
+  }
   const min = Number(await getSetting('min_withdrawal_usdt', '10'));
   const feePct = Number(await getSetting('withdrawal_fee_pct', '0'));
   const networks = await readList('withdraw_networks');

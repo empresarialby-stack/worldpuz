@@ -8,6 +8,7 @@ const { getNumber } = require('../../lib/settings');
 const { notify, audit } = require('../../lib/activity');
 const { changeView } = require('../../lib/plans');
 const { accrueUser, describe, date } = require('../../lib/profit');
+const { sharedWith } = require('../../lib/devices');
 const { deleteUser, setPhoto } = require('../../lib/users');
 const { touch } = require('../../lib/live');
 const { disconnectUser } = require('../../ws');
@@ -33,6 +34,8 @@ async function userRow(u) {
     createdAt: u.created_at,
     registerIp: u.register_ip,
     googleLinked: !!u.google_sub,
+    deviceFree: u.device_free,
+    sharedWith: await sharedWith(u.id),
     referredBy: referrer ? referrer.username : null,
     level: plan ? plan.level : 0,
     plan: plan ? `${plan.name} (N${plan.level})` : null,
@@ -197,6 +200,14 @@ router.delete('/:id/plan', allow('plans'), async (req, res) => {
   await notify(u.id, 'Tu plan sigue como estaba', 'Se canceló el cambio que te habíamos avisado.', 'payment');
   touch(u.id);
   await audit(req.adminId, req.adminName, 'cancel_plan_change', 'user', u.id, '');
+  res.json({ ok: true });
+});
+
+// Excepción a «una cuenta por teléfono», para quienes comparten uno.
+router.post('/:id/device', async (req, res) => {
+  const free = req.body?.free === true;
+  await db.run('UPDATE users SET device_free = ? WHERE id = ?', [free, req.target.id]);
+  await audit(req.adminId, req.adminName, free ? 'allow_shared_device' : 'forbid_shared_device', 'user', req.target.id, '');
   res.json({ ok: true });
 });
 
