@@ -3,7 +3,6 @@ import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-do
 import { useApp } from '../context/AppContext';
 import { Button, Field } from '../components/UI';
 import { LogoMark } from '../components/Icons';
-import { LegalAccept } from './Legal';
 import GoogleButton from '../components/GoogleButton';
 import CodeForm, { usePendingCode } from '../components/CodeForm';
 
@@ -81,7 +80,6 @@ export default function Login() {
           ¿No tienes cuenta? <Link to={`/register${params.get('ref') ? `?ref=${encodeURIComponent(params.get('ref'))}` : ''}`}>Crea una gratis</Link>
         </div>
         </>}
-        <LegalAccept />
         <small className="session-note">Tu sesión se mantiene abierta en este dispositivo.</small>
       </div>
     </div>

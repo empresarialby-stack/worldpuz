@@ -7,6 +7,7 @@ import Icon from '../../components/Icons';
 import GoogleButton from '../../components/GoogleButton';
 import CodeForm, { usePendingCode } from '../../components/CodeForm';
 import { Balances } from './Wallet';
+import { LegalLinks } from '../Legal';
 import { Button, Field } from '../../components/UI';
 import { dateShort } from '../../format';
 
@@ -36,6 +37,8 @@ export default function Account() {
       <LinkGoogle />
 
       <PasswordForm />
+
+      <LegalLinks />
     </>
   );
 }

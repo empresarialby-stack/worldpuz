@@ -105,4 +105,3 @@ export function Terms() {
 }
 
 export const LegalLinks = () => <small className="legal-links"><Link to="/privacy">Privacidad</Link><Link to="/terms">Términos de uso</Link></small>;
-export const LegalAccept = () => <small className="session-note">Al crear una cuenta aceptas los <Link to="/terms">términos de uso</Link> y la <Link to="/privacy">política de privacidad</Link>.</small>;
