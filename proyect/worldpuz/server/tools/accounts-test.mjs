@@ -1,5 +1,5 @@
 // Google obligatorio y una cuenta por teléfono, contra una API con una base DE PRUEBAS arrancada así:
-//   GOOGLE_CLIENT_ID=prueba BREVO_API_KEY=prueba MAIL_FROM=prueba@example.com RATE_LIMIT_SCALE=100 node -r ./server/tools/fake-google.cjs server/src/index.js
+//   GOOGLE_CLIENT_ID=prueba MAIL_SCRIPT_URL=https://script.google.com/macros/s/prueba/exec RATE_LIMIT_SCALE=100 node -r ./server/tools/fake-google.cjs server/src/index.js
 // Uso: ADMIN_PASSWORD=... npm run accounts -- http://localhost:4000
 import crypto from 'node:crypto';
 import fs from 'node:fs';
