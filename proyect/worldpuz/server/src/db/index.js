@@ -108,11 +108,19 @@ async function whenReady() {
   // Supabase, Neon y Render cifran con certificados propios: se cifra sin validar la CA.
   // sslmode se quita de la URL porque pg le daría prioridad sobre la opción ssl.
   const needsSsl = /sslmode=(require|prefer|no-verify)/i.test(url) || /\.supabase\.(co|com)[:/]/i.test(url) || process.env.PGSSL === 'require';
+  if (pool) await pool.end().catch(() => {}); // intento anterior
   pool = new pg.Pool({
     connectionString: url.replace(/([?&])sslmode=[^&]*(&|$)/i, (_, a, b) => (b ? a : '')),
-    max: 10,
+    max: 7, // Supabase admite 15 por proyecto: al publicar conviven dos servidores
+    connectionTimeoutMillis: 15000,
+    idleTimeoutMillis: 30000,
+    keepAlive: true,
     ssl: needsSsl ? { rejectUnauthorized: false } : undefined
   });
+  // Supabase corta conexiones cuando quiere. Sin estos manejadores, Node cierra el proceso
+  // con status 1; con ellos la conexión rota se descarta y la siguiente consulta abre otra.
+  pool.on('error', (e) => console.error('[worldpuz] conexión en reposo perdida:', e.message));
+  pool.on('connect', (c) => c.on('error', (e) => console.error('[worldpuz] conexión perdida:', e.message)));
   const client = await pool.connect();
   try {
     const v = await client.query('SELECT version()');

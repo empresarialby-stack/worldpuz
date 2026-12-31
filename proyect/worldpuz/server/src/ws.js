@@ -8,7 +8,8 @@ const clients = new Map(); // ws -> userId | null (invitados reciben eventos pú
 const admins = new Map();  // ws -> token de su sesión de administración
 
 function init(server) {
-  wss = new WebSocketServer({ server, path: '/ws' });
+  wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+  wss.on('error', (e) => console.error('[worldpuz] websocket', e.message));
 
   wss.on('connection', async (ws, req) => {
     let uid = null;
@@ -82,4 +83,8 @@ async function sendToAdmins(type, build) {
   }));
 }
 
-module.exports = { init, broadcast, sendToUser, sendToUsers, sendToAdmins, disconnectUser };
+function close() {
+  for (const ws of clients.keys()) ws.close(1001);
+}
+
+module.exports = { init, close, broadcast, sendToUser, sendToUsers, sendToAdmins, disconnectUser };
