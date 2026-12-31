@@ -463,6 +463,22 @@ CREATE TABLE IF NOT EXISTS email_sends (
 CREATE INDEX IF NOT EXISTS idx_email_sends ON email_sends(email, at);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TEXT;
 
+-- Tareas de Lootably confirmadas (lib/lootably.js). Cada una desbloquea un premio: used_kind y used_ref.
+CREATE TABLE IF NOT EXISTS ad_tasks (
+  id             SERIAL PRIMARY KEY,
+  user_id        INTEGER NOT NULL REFERENCES users(id),
+  transaction_id TEXT NOT NULL UNIQUE,
+  offer          TEXT NOT NULL DEFAULT '',
+  coins          BIGINT NOT NULL,
+  revenue_usd    NUMERIC NOT NULL,
+  used_kind      TEXT,
+  used_ref       INTEGER,
+  created_at     TEXT NOT NULL DEFAULT ${NOW_ISO}
+);
+CREATE INDEX IF NOT EXISTS idx_ad_tasks_user ON ad_tasks(user_id) WHERE used_kind IS NULL;
+-- provider: 'own' es el anuncio de la web; 'lootably', la visita a su muro.
+ALTER TABLE ad_views ADD COLUMN IF NOT EXISTS provider TEXT NOT NULL DEFAULT 'own';
+
 CREATE TABLE IF NOT EXISTS app_secrets (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -473,7 +489,7 @@ const TABLES = ['users', 'plans', 'user_plans', 'puzzles', 'game_sessions', 'gam
   'transactions', 'deposits', 'withdrawals', 'referrals', 'referral_bonuses', 'notifications',
   'support_tickets', 'support_messages', 'announcements', 'admin_users', 'audit_logs', 'activity_log',
   'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'deposit_proofs', 'app_secrets',
-  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'duels', 'user_photos', 'user_devices', 'email_codes', 'email_sends'];
+  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'duels', 'user_photos', 'user_devices', 'email_codes', 'email_sends', 'ad_tasks'];
 
 async function ensureSchema(execFn) {
   await execFn(DDL);

@@ -63,7 +63,7 @@ async function ensureJwtSecret() {
 const RESET_BACKUP = 'respaldo_lanzamiento';
 const RESET_TABLES = [
   'users', 'user_photos', 'user_devices', 'duels', 'user_plans', 'wallets', 'transactions', 'deposits', 'deposit_proofs', 'withdrawals', 'swaps',
-  'game_sessions', 'game_results', 'event_results', 'event_winners', 'ranking_winners', 'roulette_spins', 'ad_views', 'referrals', 'referral_bonuses',
+  'game_sessions', 'game_results', 'event_results', 'event_winners', 'ranking_winners', 'roulette_spins', 'ad_views', 'ad_tasks', 'referrals', 'referral_bonuses',
   'notifications', 'support_tickets', 'support_messages', 'activity_log', 'audit_logs'
 ];
 

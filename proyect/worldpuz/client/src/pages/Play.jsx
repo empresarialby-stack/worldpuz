@@ -12,7 +12,7 @@ import Icon from '../components/Icons';
 
 // Los puzzles salen al azar. Al terminar los del día se ven los hechos y la cuenta atrás.
 export default function Play() {
-  const { user } = useApp();
+  const { user, config } = useApp();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [pending, reloadPending] = usePending('puzzle');
@@ -46,7 +46,9 @@ export default function Play() {
             <div><dt>Tiempo</dt><dd>{data.timeSeconds} <i>s</i></dd></div>
           </dl>
           <Link className="btn btn-primary btn-lg" to="/play/now"><Icon name="puzzle" size={18} /> {data.completedToday ? 'Siguiente puzzle' : 'Jugar'}</Link>
-          {!user.plan && <p className="muted small">Sin plan, verás un anuncio breve para canjear cada premio. <Link to="/plans">Con un plan no hay anuncios</Link>.</p>}
+          {config?.ads?.puzzleForPlans
+            ? <p className="muted small">Para canjear cada premio completas un anuncio o una tarea.</p>
+            : !user.plan && <p className="muted small">Sin plan, completas un anuncio o una tarea para canjear cada premio. <Link to="/plans">Con un plan no hace falta</Link>.</p>}
         </section>
       ) : (
         <section className="card day-done">

@@ -6,11 +6,12 @@ const { credit, lockUser } = require('./ledger');
 const { activePlan } = require('./plans');
 const { logActivity } = require('./activity');
 const { payPuzzle, afterPayout } = require('./game');
+const lootably = require('./lootably');
 
 // Premios pendientes de canjear y anuncios.
-// El anuncio es simulado: el servidor solo comprueba que pasó el tiempo mínimo.
-// Para usar una red real basta con cambiar la comprobación de claim() por la
-// confirmación que envíe esa red.
+// Con Lootably conectado, cada premio gasta una tarea que Lootably haya confirmado. Si a alguien no
+// le salen anuncios, pasados unos minutos (lootably_fallback_minutes) puede ver el de la web.
+// Sin Lootably solo está el de la web, simulado: se comprueba que pasó el tiempo mínimo.
 const KINDS = ['puzzle', 'spin'];
 
 const FIND = {
@@ -23,15 +24,16 @@ const FIND = {
 async function needsAd(kind, userId) {
   const plan = await activePlan(userId);
   if (!plan) return true;
-  return kind === 'spin' && await isOn('roulette_ad_for_plans');
+  return isOn(kind === 'spin' ? 'roulette_ad_for_plans' : 'puzzle_ad_for_plans');
 }
 
 async function listPending(userId) {
   const out = [];
+  let tasks = await lootably.active() ? await lootably.unusedTasks(userId) : 0; // cada tarea desbloquea un premio
   for (const kind of KINDS) {
     const rows = await db.all(`${FIND[kind]} ORDER BY id DESC LIMIT 20`, [userId]);
     const ad = rows.length > 0 && await needsAd(kind, userId);
-    for (const r of rows) out.push({ kind, refId: r.id, label: r.label, coins: u2n(r.coins), needsAd: ad, createdAt: r.created_at });
+    for (const r of rows) out.push({ kind, refId: r.id, label: r.label, coins: u2n(r.coins), needsAd: ad && tasks-- <= 0, createdAt: r.created_at });
   }
   return out;
 }
@@ -44,20 +46,39 @@ async function findPending(kind, userId, refId) {
   return row;
 }
 
-async function startAd(userId, kind, refId) {
-  const row = await findPending(kind, userId, refId);
+async function openAd(userId, kind, refId, provider) {
   const token = mkToken(16);
-  const ad = await db.run('INSERT INTO ad_views (user_id, kind, ref_id, token, started_ms) VALUES (?, ?, ?, ?, ?) RETURNING id',
-    [userId, kind, row.id, token, Date.now()]);
-  return { adId: ad.lastInsertRowid, token, seconds: await getNumber('ad_seconds') };
+  const ad = await db.run('INSERT INTO ad_views (user_id, kind, ref_id, token, started_ms, provider) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
+    [userId, kind, refId, token, Date.now(), provider]);
+  return { adId: ad.lastInsertRowid, token };
+}
+
+// Primer paso del canje. Devuelve { ready }, el muro de Lootably o el anuncio de la web.
+// `own` pide el de la web cuando en Lootably no hay nada para ese usuario.
+async function startAd(userId, kind, refId, own = false) {
+  const row = await findPending(kind, userId, refId);
+  if (await lootably.active()) {
+    if (await lootably.unusedTasks(userId) > 0) return { provider: 'lootably', ready: true };
+    const minutes = await getNumber('lootably_fallback_minutes');
+    // La espera cuenta desde la primera vez que abrió el muro para este premio.
+    let first = await db.get("SELECT started_ms FROM ad_views WHERE user_id = ? AND kind = ? AND ref_id = ? AND provider = 'lootably' ORDER BY id LIMIT 1", [userId, kind, row.id]);
+    if (!first) {
+      await openAd(userId, kind, row.id, 'lootably');
+      first = { started_ms: Date.now() };
+    }
+    const waitMs = Math.max(0, Number(first.started_ms) + minutes * 60000 - Date.now());
+    if (!own) return { provider: 'lootably', url: lootably.wallUrl(userId), ownInMs: minutes > 0 ? waitMs : null };
+    if (minutes <= 0 || waitMs > 0) throw badRequest('Completa un anuncio o una tarea para canjear el premio', 'AD_REQUIRED');
+  }
+  return { provider: 'own', ...await openAd(userId, kind, row.id, 'own'), seconds: await getNumber('ad_seconds') };
 }
 
 async function claim(userId, { kind, refId, adId, token }) {
   const { row, user } = await db.tx(async () => {
     const user = await lockUser(userId);
     const row = await findPending(kind, userId, refId);
-    if (await needsAd(kind, userId)) {
-      const ad = await db.get('SELECT * FROM ad_views WHERE id = ? AND user_id = ? AND kind = ? AND ref_id = ? AND token = ? AND completed_at IS NULL',
+    if (await needsAd(kind, userId) && !(await lootably.active() && await lootably.useTask(userId, kind, row.id))) {
+      const ad = await db.get("SELECT * FROM ad_views WHERE id = ? AND user_id = ? AND kind = ? AND ref_id = ? AND token = ? AND provider = 'own' AND completed_at IS NULL",
         [Number(adId) || 0, userId, kind, row.id, String(token || '')]);
       if (!ad) throw badRequest('Mira el anuncio para canjear el premio', 'AD_REQUIRED');
       if (Date.now() - ad.started_ms < await getNumber('ad_seconds') * 1000) throw badRequest('El anuncio todavía no ha terminado', 'AD_NOT_FINISHED');

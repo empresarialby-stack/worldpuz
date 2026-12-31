@@ -44,7 +44,7 @@ export default function Home() {
         <ol className="steps">
           <li><b>Crea tu cuenta</b><p>Es gratis. Recibes un código propio para invitar a otras personas.</p></li>
           <li><b>Completa un puzzle</b><p>Verás la imagen casi terminada. Arrastra las tres piezas que faltan a su lugar antes de que acabe el tiempo.</p></li>
-          <li><b>Canjea el premio</b><p>Sin plan, miras un anuncio breve para recibir tus {coin.symbol}. Con un plan se suman al instante.</p></li>
+          <li><b>Canjea el premio</b><p>{config?.ads?.puzzleForPlans ? `Completas un anuncio o una tarea y recibes tus ${coin.symbol}.` : `Sin plan, completas un anuncio o una tarea para recibir tus ${coin.symbol}. Con un plan se suman al instante.`}</p></li>
           <li><b>Cámbialo por USDT</b><p>Desde tu perfil conviertes {coin.symbol} en USDT y pides el retiro a tu billetera.</p></li>
         </ol>
       </section>
@@ -55,7 +55,7 @@ export default function Home() {
           <Earn to="/play" icon="puzzle" title="Puzzles gratis">
             {config ? `${config.freePuzzles} al día, +${cpz(config.freeReward)} ${coin.symbol} cada uno` : 'Todos los días'}
           </Earn>
-          <Earn to="/plans" icon="crown" title="Planes">Mejor premio por puzzle, monedas cada día y sin anuncios</Earn>
+          <Earn to="/plans" icon="crown" title="Planes">Mejor premio por puzzle, monedas cada día{config?.ads?.puzzleForPlans ? '' : ' y sin anuncios en los puzzles'}</Earn>
           {config?.rouletteEnabled !== false && <Earn to="/roulette" icon="wheel" title="Ruleta">Tiradas cada día con premios en {coin.symbol}</Earn>}
           <Earn to="/invite" icon="gift" title="Referidos">
             {config ? `${config.referral.approvedCoins > 0 ? `+${cpz(config.referral.approvedCoins)} ${coin.symbol} por invitado que resuelve su primer puzzle, ` : ''}+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, ${config.referral.commissionPct} % de lo que gana con puzzles${config.referral.validSpins > 0 ? ' y giros gratis de ruleta' : ''}` : 'Premios por cada persona que invites'}

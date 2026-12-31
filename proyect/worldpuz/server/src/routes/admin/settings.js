@@ -3,6 +3,7 @@ const db = require('../../db');
 const { getSettings, setSetting, DEFAULTS, NUMERIC } = require('../../lib/settings');
 const { badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
+const lootably = require('../../lib/lootably');
 const { networkError, depositOptions } = require('../../lib/deposits');
 
 const router = express.Router();
@@ -12,6 +13,8 @@ const LISTS = ['deposit_networks', 'withdraw_networks', 'payment_methods'];
 router.get('/', async (req, res) => {
   res.json(await getSettings());
 });
+
+router.get('/lootably', async (req, res) => res.json(await lootably.summary()));
 
 router.put('/', async (req, res) => {
   const current = await getSettings();
