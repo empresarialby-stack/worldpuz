@@ -24,6 +24,10 @@
 - Los 3 primeros de cada ranking semanal salen en círculos flotantes con corona de oro, plata y cobre.
 - En el perfil se pone, cambia o quita la foto. Se guarda en la base de datos, así que no se pierde al publicar. El panel puede quitar una foto inapropiada.
 
+## Ajustar plan a la vista en Usuarios (31 de diciembre)
+
+- En **Administración, Usuarios** cada usuario con plan tiene el botón **Ajustar plan** en la lista. Antes solo estaba al final de su ficha.
+
 ## El servidor ya no se cierra con status 1 (31 de diciembre)
 
 - Causa vista en los Logs de Render: al eliminar la cuenta demo desde el panel, el siguiente arranque intentaba crearla otra vez con el mismo código de invitado, chocaba y la API se cerraba. La cuenta demo ya no existe en el código: no se crea nunca, aunque Render tenga `DEMO_USERNAME` y `DEMO_PASSWORD` (se pueden borrar).

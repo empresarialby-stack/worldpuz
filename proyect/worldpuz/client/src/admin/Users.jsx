@@ -37,6 +37,14 @@ export default function Users() {
     try { setDetail(await adminApi(`/users/${id}`)); } catch (e) { toast(e.message, 'err'); }
   };
 
+  // Desde la lista: abre el ajuste del plan. Si ya hay un cambio avisado, enseña antes la ficha con el aviso.
+  const openPlan = async (id) => {
+    try {
+      const d = await adminApi(`/users/${id}`);
+      if (d.currentPlan && !d.currentPlan.change) setPlanOf(d); else setDetail(d);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
   const setStatus = async (id, action) => {
     try {
       await adminApi(`/users/${id}/${action}`, { method: 'POST' });
@@ -74,7 +82,7 @@ export default function Users() {
     <>
       <div className="page-head">
         <h2>Usuarios</h2>
-        <p>Pulsa Ver para suspender una cuenta, ajustar su saldo o su plan, cambiar su contraseña o eliminarla. Busca por nombre, correo o ID.</p>
+        <p>{can('plans') && 'Pulsa Ajustar plan, debajo del plan de cada usuario, para cambiarlo o quitarlo. '}Pulsa Ver para suspender una cuenta, ajustar su saldo, cambiar su contraseña o eliminarla. Busca por nombre, correo o ID.</p>
       </div>
       <div className="filters">
         <input className="input" placeholder="Buscar usuario, correo o ID…" value={q}
@@ -93,7 +101,10 @@ export default function Users() {
                   <tr key={u.id}>
                     <td>#{u.id}</td>
                     <td>{u.photo && <Avatar name={u.username} photo={u.photo} size={30} />} <b>{u.username}</b><br /><small>{u.email}</small></td>
-                    <td>{u.plan || 'Ninguno'}</td>
+                    <td>
+                      {u.plan || 'Ninguno'}
+                      {can('plans') && u.plan && <div style={{ marginTop: 6, whiteSpace: 'nowrap' }}><Button variant="soft" onClick={() => openPlan(u.id)}><Icon name="crown" size={14} /> Ajustar plan</Button></div>}
+                    </td>
                     <td>{cpz(u.coins)}</td>
                     <td><b>{usdt(u.available)}</b></td>
                     <td><span className={`badge st-${u.status}`}>{u.status === 'active' ? 'Activo' : 'Suspendido'}</span></td>
@@ -134,6 +145,12 @@ export default function Users() {
             {detail.currentPlan?.change && <div style={{ marginTop: 14 }}><p className="muted">Aviso que ve el usuario:</p><PlanChange plan={detail.currentPlan} /></div>}
 
             <h4 style={{ marginTop: 14, fontSize: 14 }}>Planes del usuario</h4>
+            {can('plans') && detail.currentPlan && (
+              <div className="actions-row" style={{ margin: '8px 0' }}>
+                <Button variant="soft" onClick={() => setPlanOf(detail)}><Icon name="crown" size={14} /> {detail.currentPlan.change ? 'Cambiar el aviso del plan' : 'Ajustar o quitar plan'}</Button>
+                {detail.currentPlan.change && <Button variant="soft" disabled={busy} onClick={() => run(`/users/${detail.id}/plan`, { method: 'DELETE' }, 'Cambio cancelado. El usuario ya lo sabe')}>Cancelar el cambio</Button>}
+              </div>
+            )}
             {detail.plans.length === 0 ? <small>Ningún plan adquirido.</small> : (
               <div className="table-wrap">
                 <table className="mini-table">
@@ -162,8 +179,6 @@ export default function Users() {
               {can('balances') && <Button variant="orange" onClick={() => setAdjust({ id: detail.id, username: detail.username, currency: 'CPZ', amount: '', reason: '' })}>
                 <Icon name="edit" size={14} /> Ajustar saldo
               </Button>}
-              {can('plans') && detail.currentPlan && <Button variant="soft" onClick={() => setPlanOf(detail)}><Icon name="crown" size={14} /> {detail.currentPlan.change ? 'Cambiar el aviso del plan' : 'Ajustar o quitar plan'}</Button>}
-              {can('plans') && detail.currentPlan?.change && <Button variant="soft" disabled={busy} onClick={() => run(`/users/${detail.id}/plan`, { method: 'DELETE' }, 'Cambio cancelado. El usuario ya lo sabe')}>Cancelar el cambio</Button>}
               {detail.photo && <Button variant="soft" disabled={busy} onClick={() => window.confirm(`¿Quitar la foto de ${detail.username}?`) && run(`/users/${detail.id}/photo`, { method: 'DELETE' }, 'Foto quitada')}><Icon name="image" size={14} /> Quitar foto</Button>}
               {can('accounts') && <Button variant="soft" onClick={() => setReset({ id: detail.id, username: detail.username, password: '' })}><Icon name="lock" size={14} /> Contraseña nueva</Button>}
               {can('accounts') && <Button variant="danger" onClick={() => setRemove({ id: detail.id, username: detail.username, coins: detail.coins, available: detail.available, confirm: '' })}><Icon name="trash" size={14} /> Eliminar</Button>}
