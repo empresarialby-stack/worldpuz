@@ -2,8 +2,9 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../../db');
 const { allow } = require('../../middleware');
-const { n2u, u2n, photoUrl, badRequest } = require('../../lib/util');
-const { credit, debit } = require('../../lib/ledger');
+const { n2u, u2n, photoUrl, badRequest, dayKey } = require('../../lib/util');
+const { credit, debit, lockUser } = require('../../lib/ledger');
+const { getNumber } = require('../../lib/settings');
 const { notify, audit } = require('../../lib/activity');
 const { changeView } = require('../../lib/plans');
 const { accrueUser, describe, date } = require('../../lib/profit');
@@ -77,7 +78,7 @@ router.get('/:id', async (req, res) => {
   const active = await db.get(`SELECT up.*, p.name, p.price_usdt FROM user_plans up JOIN plans p ON p.id = up.plan_id WHERE up.user_id = ? AND up.status = 'active'`, [u.id]);
   base.currentPlan = active ? {
     planId: active.plan_id, name: active.name, price: u2n(active.price_usdt), startedAt: active.started_at, expiresAt: active.expires_at,
-    puzzlesPerDay: active.puzzles_per_day, rewardCoins: u2n(active.reward_coins), dailyCoins: u2n(active.daily_coins), change: changeView(active)
+    puzzlesPerDay: active.puzzles_per_day, rewardCoins: u2n(active.reward_coins), dailyCoins: u2n(active.daily_coins), assigned: !!active.assigned, change: changeView(active)
   } : null;
   const refs = await db.get('SELECT COUNT(*) AS c FROM referrals WHERE referrer_id = ?', [u.id]);
   const pzs = await db.get('SELECT COUNT(*) AS c FROM game_results WHERE user_id = ?', [u.id]);
@@ -120,6 +121,39 @@ router.post('/:id/adjust', allow('balances'), async (req, res) => {
   res.json({ ok: true, balanceAfter: u2n(balanceAfter) });
 });
 
+// Condiciones de un plan para un usuario concreto. `from` es cuándo empiezan a valer.
+function readTerms(b, from) {
+  const puzzlesPerDay = Number(b.puzzlesPerDay), reward = Number(b.rewardCoins), daily = Number(b.dailyCoins), expires = Date.parse(b.expiresAt);
+  if (!Number.isInteger(puzzlesPerDay) || puzzlesPerDay < 0 || puzzlesPerDay > 1000) throw badRequest('Puzzles diarios inválidos');
+  if (![reward, daily].every(n => Number.isFinite(n) && n >= 0 && n <= 1e6)) throw badRequest('Escribe los CPZ por puzzle y al día');
+  if (!(expires > from) || expires > Date.now() + 5 * 365 * 86400000) throw badRequest('El plan debe terminar después de empezar a aplicarse', 'BAD_END');
+  return { puzzlesPerDay, rewardU: n2u(reward), dailyU: n2u(daily), expiresAt: new Date(expires).toISOString() };
+}
+
+// Poner un plan a quien no tiene. Empieza ya y no se cobra; por eso pide también permiso de saldos.
+router.post('/:id/plan/assign', allow('plans'), allow('balances'), async (req, res) => {
+  const u = req.target;
+  const b = req.body || {};
+  const reason = String(b.reason || '').trim().slice(0, 200);
+  if (!reason) throw badRequest('Escribe el motivo: el usuario lo verá en el aviso');
+  await accrueUser(u.id); // si su plan ya venció, aquí se cierra
+  const { plan, terms } = await db.tx(async () => {
+    await lockUser(u.id);
+    if (await db.get("SELECT 1 AS x FROM user_plans WHERE user_id = ? AND status = 'active'", [u.id])) throw badRequest('Este usuario ya tiene un plan. Ajústalo', 'HAS_PLAN');
+    const plan = await db.get('SELECT id, name FROM plans WHERE id = ? AND archived = 0', [Number(b.planId) || 0]);
+    if (!plan) throw badRequest('Ese plan no existe');
+    const terms = readTerms(b, Date.now());
+    await db.run(`INSERT INTO user_plans (user_id, plan_id, started_at, expires_at, last_accrual_day, status, puzzles_per_day, reward_coins, daily_coins, assigned)
+                  VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, 1)`,
+      [u.id, plan.id, new Date().toISOString(), terms.expiresAt, dayKey(await getNumber('daily_reset_hour_utc')), terms.puzzlesPerDay, terms.rewardU, terms.dailyU]);
+    return { plan, terms };
+  });
+  await notify(u.id, `Ya tienes el plan ${plan.name}`, `${describe(terms)}. Motivo: ${reason}`, 'payment');
+  touch(u.id);
+  await audit(req.adminId, req.adminName, 'assign_plan', 'user', u.id, { plan: plan.name, ...terms, reason });
+  res.json({ ok: true });
+});
+
 // Quitar o ajustar el plan de un usuario. Nunca de golpe: se le avisa y se aplica pasados los días.
 const MAX_NOTICE = 60;
 router.post('/:id/plan', allow('plans'), async (req, res) => {
@@ -144,11 +178,7 @@ router.post('/:id/plan', allow('plans'), async (req, res) => {
     if (b.action === 'adjust') {
       const plan = await db.get('SELECT id, name FROM plans WHERE id = ? AND (archived = 0 OR id = ?)', [Number(b.planId) || 0, up.plan_id]);
       if (!plan) throw badRequest('Ese plan no existe');
-      const puzzlesPerDay = Number(b.puzzlesPerDay), reward = Number(b.rewardCoins), daily = Number(b.dailyCoins), expires = Date.parse(b.expiresAt);
-      if (!Number.isInteger(puzzlesPerDay) || puzzlesPerDay < 0 || puzzlesPerDay > 1000) throw badRequest('Puzzles diarios inválidos');
-      if (![reward, daily].every(n => Number.isFinite(n) && n >= 0 && n <= 1e6)) throw badRequest('Escribe los CPZ por puzzle y al día');
-      if (!(expires > Date.parse(at)) || expires > Date.now() + 5 * 365 * 86400000) throw badRequest('El plan debe terminar después de aplicar el cambio', 'BAD_END');
-      change = { action: 'adjust', planId: plan.id, planName: plan.name, puzzlesPerDay, rewardU: n2u(reward), dailyU: n2u(daily), expiresAt: new Date(expires).toISOString(), refundU: 0, reason };
+      change = { action: 'adjust', planId: plan.id, planName: plan.name, ...readTerms(b, Date.parse(at)), refundU: 0, reason };
     }
     await db.run('UPDATE user_plans SET change = ?, change_at = ?, change_warned = ? WHERE id = ?', [JSON.stringify(change), at, days === 1 ? 1 : 0, up.id]);
     return { up, change };

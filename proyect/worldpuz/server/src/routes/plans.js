@@ -36,7 +36,7 @@ router.post('/:id/purchase', auth, async (req, res) => {
     if (current && current.level >= plan.level) {
       throw badRequest(`Ya tienes el plan ${current.name} (nivel ${current.level}). Solo puedes cambiar a un nivel superior.`, 'PLAN_DOWNGRADE');
     }
-    const isFirst = !(await db.get('SELECT 1 AS x FROM user_plans WHERE user_id = ? LIMIT 1', [req.userId]));
+    const isFirst = !(await db.get('SELECT 1 AS x FROM user_plans WHERE user_id = ? AND assigned = 0 LIMIT 1', [req.userId]));
 
     await db.run("UPDATE user_plans SET status = 'replaced' WHERE user_id = ? AND status = 'active'", [req.userId]);
     await debit(req.userId, 'plan_purchase', Number(plan.price_usdt), { refType: 'plan', refId: plan.id, description: `Plan ${plan.name} (nivel ${plan.level})` });

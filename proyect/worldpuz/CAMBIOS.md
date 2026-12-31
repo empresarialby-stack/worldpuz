@@ -45,6 +45,11 @@
 - Los 3 primeros de cada ranking semanal salen en círculos flotantes con corona de oro, plata y cobre.
 - En el perfil se pone, cambia o quita la foto. Se guarda en la base de datos, así que no se pierde al publicar. El panel puede quitar una foto inapropiada.
 
+## Poner un plan a cualquier usuario (31 de diciembre)
+
+- En **Administración, Usuarios** todos los usuarios tienen un botón debajo de su nombre, visible en el móvil sin desplazar la tabla: **Ajustar plan** si ya tienen uno y **Poner plan** si no.
+- Un plan puesto a mano empieza al momento, no se cobra y se avisa al usuario. Hace falta permiso de planes y de saldos.
+
 ## Ranking solo con puzzles del día y pool en vivo (31 de diciembre)
 
 - El ranking de puzzles cuenta solo los puzzles del día. Los de eventos y batallas dejan de sumar, también los ya jugados en la semana en curso.

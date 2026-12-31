@@ -3,7 +3,7 @@ import { adminApi } from './adminApi';
 import { useAdmin } from './AdminApp';
 import { useLive } from './live';
 import { Avatar, Card, Button, Modal, Field, Empty, Loader } from '../components/UI';
-import UserPlan from './UserPlan';
+import UserPlan, { AssignPlan } from './UserPlan';
 import PlanChange from '../components/PlanChange';
 import Icon from '../components/Icons';
 import { cpz, dateShort, dateTime, money, signed, usdt } from '../format';
@@ -11,6 +11,7 @@ import { cpz, dateShort, dateTime, money, signed, usdt } from '../format';
 // Gestión de usuarios: búsqueda, saldos, planes, suspensión, ajustes y referidos.
 export default function Users() {
   const { toast, can } = useAdmin();
+  const canAssign = can('plans') && can('balances');
   const [q, setQ] = useState('');
   const [list, setList] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -41,7 +42,7 @@ export default function Users() {
   const openPlan = async (id) => {
     try {
       const d = await adminApi(`/users/${id}`);
-      if (d.currentPlan && !d.currentPlan.change) setPlanOf(d); else setDetail(d);
+      if (d.currentPlan?.change) setDetail(d); else setPlanOf(d);
     } catch (e) { toast(e.message, 'err'); }
   };
 
@@ -82,7 +83,7 @@ export default function Users() {
     <>
       <div className="page-head">
         <h2>Usuarios</h2>
-        <p>{can('plans') && 'Pulsa Ajustar plan, debajo del plan de cada usuario, para cambiarlo o quitarlo. '}Pulsa Ver para suspender una cuenta, ajustar su saldo, cambiar su contraseña o eliminarla. Busca por nombre, correo o ID.</p>
+        <p>{can('plans') && 'Debajo de cada nombre está el botón Ajustar plan, para cambiarlo o quitarlo, o Poner plan si no tiene ninguno. '}Pulsa Ver para suspender una cuenta, ajustar su saldo, cambiar su contraseña o eliminarla. Busca por nombre, correo o ID.</p>
       </div>
       <div className="filters">
         <input className="input" placeholder="Buscar usuario, correo o ID…" value={q}
@@ -100,11 +101,10 @@ export default function Users() {
                 {list.map(u => (
                   <tr key={u.id}>
                     <td>#{u.id}</td>
-                    <td>{u.photo && <Avatar name={u.username} photo={u.photo} size={30} />} <b>{u.username}</b><br /><small>{u.email}</small></td>
-                    <td>
-                      {u.plan || 'Ninguno'}
-                      {can('plans') && u.plan && <div style={{ marginTop: 6, whiteSpace: 'nowrap' }}><Button variant="soft" onClick={() => openPlan(u.id)}><Icon name="crown" size={14} /> Ajustar plan</Button></div>}
+                    <td>{u.photo && <Avatar name={u.username} photo={u.photo} size={30} />} <b>{u.username}</b><br /><small>{u.email}</small>
+                      {(u.plan ? can('plans') : canAssign) && <div style={{ marginTop: 6, whiteSpace: 'nowrap' }}><Button variant="soft" onClick={() => openPlan(u.id)}><Icon name="crown" size={14} /> {u.plan ? 'Ajustar plan' : 'Poner plan'}</Button></div>}
                     </td>
+                    <td>{u.plan || 'Ninguno'}</td>
                     <td>{cpz(u.coins)}</td>
                     <td><b>{usdt(u.available)}</b></td>
                     <td><span className={`badge st-${u.status}`}>{u.status === 'active' ? 'Activo' : 'Suspendido'}</span></td>
@@ -145,6 +145,7 @@ export default function Users() {
             {detail.currentPlan?.change && <div style={{ marginTop: 14 }}><p className="muted">Aviso que ve el usuario:</p><PlanChange plan={detail.currentPlan} /></div>}
 
             <h4 style={{ marginTop: 14, fontSize: 14 }}>Planes del usuario</h4>
+            {canAssign && !detail.currentPlan && <div className="actions-row" style={{ margin: '8px 0' }}><Button variant="soft" onClick={() => setPlanOf(detail)}><Icon name="crown" size={14} /> Poner plan</Button></div>}
             {can('plans') && detail.currentPlan && (
               <div className="actions-row" style={{ margin: '8px 0' }}>
                 <Button variant="soft" onClick={() => setPlanOf(detail)}><Icon name="crown" size={14} /> {detail.currentPlan.change ? 'Cambiar el aviso del plan' : 'Ajustar o quitar plan'}</Button>
@@ -187,7 +188,7 @@ export default function Users() {
         )}
       </Modal>
 
-      {planOf && <UserPlan user={planOf} onClose={() => setPlanOf(null)} onDone={() => { setPlanOf(null); setDetail(null); load(); }} />}
+      {planOf && React.createElement(planOf.currentPlan ? UserPlan : AssignPlan, { user: planOf, onClose: () => setPlanOf(null), onDone: () => { setPlanOf(null); setDetail(null); load(); } })}
 
       <Modal open={!!reset} onClose={() => setReset(null)} title={`Contraseña nueva para ${reset?.username || ''}`}>
         {reset && (
