@@ -5,7 +5,6 @@ import { useAdmin } from './AdminApp';
 import { useLive } from './live';
 import { Card, Button, Field, Empty, Modal, Loader } from '../components/UI';
 import Icon from '../components/Icons';
-import { API_BASE } from '../api';
 import { cpz, dateTime } from '../format';
 
 const ANN_KINDS = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado', payment: 'Día de pago' };
@@ -39,8 +38,8 @@ const GROUPS = [
     ['daily_reset_hour_utc', 'Hora en que empieza el día (UTC)']
   ]],
   ['Anuncios y ruleta', [
-    ['lootably_enabled', 'Usar anuncios de Lootably', 'Empieza a valer al configurar Lootably en el servidor', YES_NO],
-    ['lootably_fallback_minutes', 'Si no le salen anuncios, minutos de espera', 'Después puede ver el anuncio de la web. Con 0 el premio espera hasta que complete una tarea'],
+    ['adwall_enabled', 'Usar la red de anuncios', 'Empieza a valer al poner sus claves en el servidor', YES_NO],
+    ['adwall_fallback_minutes', 'Si no le salen anuncios, minutos de espera', 'Después puede ver el anuncio de la web. Con 0 el premio espera hasta que complete una tarea'],
     ['puzzle_ad_for_plans', 'Anuncio en los puzzles también con plan', null, YES_NO],
     ['ad_seconds', 'Duración del anuncio de la web (segundos)'], ['roulette_enabled', 'Ruleta abierta', null, YES_NO],
     ['roulette_free_spins', 'Tiradas al día sin plan'], ['roulette_plan_spins', 'Tiradas al día con plan'],
@@ -182,7 +181,7 @@ export default function Settings() {
           {GROUPS.map(([title, fields]) => (
             <fieldset key={title} style={{ border: 0, padding: 0, margin: 0 }}>
               <h3 className="sub">{title}</h3>
-              {title === 'Anuncios y ruleta' && <LootablyStatus />}
+              {title === 'Anuncios y ruleta' && <AdwallStatus />}
               <div className="form-row">
                 {fields.map(([key, label, hint, options]) => (
                   <Field key={key} label={label} hint={hint}>
@@ -332,19 +331,19 @@ export default function Settings() {
   );
 }
 
-// Si Lootably está conectado, lo que ha confirmado y la dirección que hay que pegar en su panel.
-const MACROS = ['userID', 'transactionID', 'ip', 'revenue', 'currencyReward', 'status', 'offerName', 'hash'];
-const postbackUrl = `${API_BASE || window.location.origin}/api/lootably/postback?${MACROS.map(m => `${m}={${m}}`).join('&')}`;
-function LootablyStatus() {
+// Qué red de anuncios está conectada, lo que ha confirmado y la dirección que hay que pegar en su panel.
+// Va en el dominio de la web, el único que AoyTasks acepta; render.yaml lo reenvía a la API.
+const postbackUrl = `${window.location.origin}/api/aoytasks/postback`;
+function AdwallStatus() {
   const [s, setS] = useState(null);
-  useEffect(() => { adminApi('/settings/lootably').then(setS).catch(() => {}); }, []);
+  useEffect(() => { adminApi('/settings/adwall').then(setS).catch(() => {}); }, []);
   if (!s) return null;
   return (
     <>
-      <p className="muted small">{s.configured
-        ? `Lootably está conectado. En 30 días: ${s.tasks} tareas, ${s.revenueUsd.toFixed(2)} USD para la web y ${cpz(s.coins)} CPZ para los usuarios.`
-        : 'Lootably no está conectado: se ve el anuncio de prueba. Faltan LOOTABLY_WALL_URL y LOOTABLY_SECRET en el servidor.'}</p>
-      <Field label="Dirección del postback" hint="Cópiala en tu Placement de Lootably, en Postback"><input className="input" readOnly value={postbackUrl} onFocus={e => e.target.select()} /></Field>
+      <p className="muted small">{s.network
+        ? `${s.network} está conectado. En 30 días: ${s.tasks} tareas, ${s.revenueUsd.toFixed(2)} USD para la web y ${cpz(s.coins)} CPZ para los usuarios.`
+        : 'No hay ninguna red conectada: se ve el anuncio de prueba. Para AoyTasks faltan AOYTASKS_API_KEY y AOYTASKS_SECRET en el servidor.'}</p>
+      <Field label="Postback URL para AoyTasks" hint="Cópiala en My Apps, al crear la app"><input className="input" readOnly value={postbackUrl} onFocus={e => e.target.select()} /></Field>
     </>
   );
 }

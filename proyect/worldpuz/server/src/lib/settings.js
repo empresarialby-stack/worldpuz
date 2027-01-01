@@ -12,8 +12,8 @@ const DEFAULTS = {
   swap_fee_pct: '0',
   ad_seconds: '5',
   puzzle_ad_for_plans: '0',
-  lootably_enabled: '1', // solo vale con LOOTABLY_WALL_URL y LOOTABLY_SECRET (lib/lootably.js)
-  lootably_fallback_minutes: '10', // 0: sin tarea de Lootably no se canjea
+  adwall_enabled: '1', // solo vale con las claves de una red en el servidor (lib/adwall.js)
+  adwall_fallback_minutes: '10', // 0: sin tarea de la red no se canjea
   roulette_enabled: '0', // apagada desde que la sustituyen las tareas; se abre en el panel
   roulette_free_spins: '1',
   roulette_plan_spins: '2',
@@ -66,7 +66,7 @@ const DEFAULTS = {
 // Límites de los ajustes numéricos: [mínimo, máximo].
 const NUMERIC = {
   coin_value_usdt: [0.000001, 1000],
-  swap_min_coins: [0, 1e9], swap_fee_pct: [0, 100], ad_seconds: [0, 120], lootably_fallback_minutes: [0, 1440],
+  swap_min_coins: [0, 1e9], swap_fee_pct: [0, 100], ad_seconds: [0, 120], adwall_fallback_minutes: [0, 1440],
   roulette_free_spins: [0, 100], roulette_plan_spins: [0, 100],
   streak_step_coins: [0.01, 1e5],
   min_deposit_usdt: [0, 1e6], min_withdrawal_usdt: [0, 1e6], withdrawal_fee_pct: [0, 100],

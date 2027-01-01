@@ -466,7 +466,7 @@ CREATE TABLE IF NOT EXISTS email_sends (
 CREATE INDEX IF NOT EXISTS idx_email_sends ON email_sends(email, at);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TEXT;
 
--- Tareas de Lootably confirmadas (lib/lootably.js). Cada una desbloquea un premio: used_kind y used_ref.
+-- Tareas confirmadas por la red de anuncios (lib/adwall.js). Cada una desbloquea un premio: used_kind y used_ref.
 CREATE TABLE IF NOT EXISTS ad_tasks (
   id             SERIAL PRIMARY KEY,
   user_id        INTEGER NOT NULL REFERENCES users(id),
@@ -479,7 +479,8 @@ CREATE TABLE IF NOT EXISTS ad_tasks (
   created_at     TEXT NOT NULL DEFAULT ${NOW_ISO}
 );
 CREATE INDEX IF NOT EXISTS idx_ad_tasks_user ON ad_tasks(user_id) WHERE used_kind IS NULL;
--- provider: 'own' es el anuncio de la web; 'lootably', la visita a su muro.
+ALTER TABLE ad_tasks ADD COLUMN IF NOT EXISTS reversed_at TEXT; -- la red la anuló
+-- provider: 'own' es el anuncio de la web; 'wall', la visita al muro de la red.
 ALTER TABLE ad_views ADD COLUMN IF NOT EXISTS provider TEXT NOT NULL DEFAULT 'own';
 
 -- Tareas que pone la administración y racha diaria (lib/tasks.js).

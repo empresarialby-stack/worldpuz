@@ -7,12 +7,12 @@ const { activePlan } = require('./plans');
 const { logActivity } = require('./activity');
 const { payPuzzle, afterPayout } = require('./game');
 const tasks = require('./tasks');
-const lootably = require('./lootably');
+const adwall = require('./adwall');
 
 // Premios pendientes de canjear y anuncios.
-// Con Lootably conectado, cada premio gasta una tarea que Lootably haya confirmado. Si a alguien no
-// le salen anuncios, pasados unos minutos (lootably_fallback_minutes) puede ver el de la web.
-// Sin Lootably solo está el de la web, simulado: se comprueba que pasó el tiempo mínimo.
+// Con una red de anuncios conectada, cada premio gasta una tarea que la red haya confirmado. Si a alguien no
+// le salen anuncios, pasados unos minutos (adwall_fallback_minutes) puede ver el de la web.
+// Sin red solo está el de la web, simulado: se comprueba que pasó el tiempo mínimo.
 const KINDS = ['puzzle', 'spin']; // los que salen en «Premios por canjear»
 
 const FIND = {
@@ -35,7 +35,7 @@ async function needsAd(kind, userId) {
 
 async function listPending(userId) {
   const out = [];
-  let tasks = await lootably.active() ? await lootably.unusedTasks(userId) : 0; // cada tarea desbloquea un premio
+  let tasks = await adwall.active() ? await adwall.unusedTasks(userId) : 0; // cada tarea desbloquea un premio
   for (const kind of KINDS) {
     const rows = await db.all(`${FIND[kind]} ORDER BY id DESC LIMIT 20`, [userId]);
     const ad = rows.length > 0 && await needsAd(kind, userId);
@@ -58,21 +58,21 @@ async function openAd(userId, kind, refId, provider) {
   return { adId: ad.lastInsertRowid, token };
 }
 
-// Primer paso del canje. Devuelve { ready }, el muro de Lootably o el anuncio de la web.
-// `own` pide el de la web cuando en Lootably no hay nada para ese usuario.
+// Primer paso del canje. Devuelve { ready }, el muro de la red o el anuncio de la web.
+// `own` pide el de la web cuando en el muro no hay nada para ese usuario.
 async function startAd(userId, kind, refId, own = false) {
   const row = await findPending(kind, userId, refId);
-  if (await lootably.active()) {
-    if (await lootably.unusedTasks(userId) > 0) return { provider: 'lootably', ready: true };
-    const minutes = await getNumber('lootably_fallback_minutes');
+  if (await adwall.active()) {
+    if (await adwall.unusedTasks(userId) > 0) return { provider: 'wall', ready: true };
+    const minutes = await getNumber('adwall_fallback_minutes');
     // La espera cuenta desde la primera vez que abrió el muro para este premio.
-    let first = await db.get("SELECT started_ms FROM ad_views WHERE user_id = ? AND kind = ? AND ref_id = ? AND provider = 'lootably' ORDER BY id LIMIT 1", [userId, kind, row.id]);
+    let first = await db.get("SELECT started_ms FROM ad_views WHERE user_id = ? AND kind = ? AND ref_id = ? AND provider = 'wall' ORDER BY id LIMIT 1", [userId, kind, row.id]);
     if (!first) {
-      await openAd(userId, kind, row.id, 'lootably');
+      await openAd(userId, kind, row.id, 'wall');
       first = { started_ms: Date.now() };
     }
     const waitMs = Math.max(0, Number(first.started_ms) + minutes * 60000 - Date.now());
-    if (!own) return { provider: 'lootably', url: lootably.wallUrl(userId), ownInMs: minutes > 0 ? waitMs : null };
+    if (!own) return { provider: 'wall', url: adwall.wallUrl(userId), ownInMs: minutes > 0 ? waitMs : null };
     if (minutes <= 0 || waitMs > 0) throw badRequest('Completa un anuncio o una tarea para canjear el premio', 'AD_REQUIRED');
   }
   return { provider: 'own', ...await openAd(userId, kind, row.id, 'own'), seconds: await getNumber('ad_seconds') };
@@ -82,7 +82,7 @@ async function claim(userId, { kind, refId, adId, token }) {
   const { row, user } = await db.tx(async () => {
     const user = await lockUser(userId);
     const row = await findPending(kind, userId, refId);
-    if (await needsAd(kind, userId) && !(await lootably.active() && await lootably.useTask(userId, kind, row.id))) {
+    if (await needsAd(kind, userId) && !(await adwall.active() && await adwall.useTask(userId, kind, row.id))) {
       const ad = await db.get("SELECT * FROM ad_views WHERE id = ? AND user_id = ? AND kind = ? AND ref_id = ? AND token = ? AND provider = 'own' AND completed_at IS NULL",
         [Number(adId) || 0, userId, kind, row.id, String(token || '')]);
       if (!ad) throw badRequest('Mira el anuncio para canjear el premio', 'AD_REQUIRED');

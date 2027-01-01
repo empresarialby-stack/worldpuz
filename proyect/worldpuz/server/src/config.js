@@ -16,6 +16,9 @@ module.exports = {
   jwtExpires: '7d',
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   mailScriptUrl: (process.env.MAIL_SCRIPT_URL || '').trim(),
+  // AoyTasks: clave de la app (sale en la dirección del muro) y secreto de los avisos.
+  aoytasksApiKey: (process.env.AOYTASKS_API_KEY || '').trim(),
+  aoytasksSecret: (process.env.AOYTASKS_SECRET || '').trim(),
   // Lootably: enlace de integración del placement, con su {USER_ID}, y secreto del postback.
   lootablyWallUrl: (process.env.LOOTABLY_WALL_URL || '').trim(),
   lootablySecret: (process.env.LOOTABLY_SECRET || '').trim(),

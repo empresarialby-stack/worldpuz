@@ -199,7 +199,15 @@ async function renameSite() {
   await db.run("UPDATE announcements SET title = regexp_replace(title, '\\mWorldpuz\\M', 'Worldpuzz', 'g'), body = regexp_replace(body, '\\mWorldpuz\\M', 'Worldpuzz', 'g')");
 }
 
+// Los ajustes de Lootably pasan a valer para cualquier red de anuncios, con lo que hubiera guardado.
+async function renameAdSettings() {
+  for (const k of ['enabled', 'fallback_minutes']) {
+    await db.run('UPDATE settings SET key = ? WHERE key = ? AND NOT EXISTS (SELECT 1 FROM settings WHERE key = ?)', [`adwall_${k}`, `lootably_${k}`, `adwall_${k}`]);
+  }
+}
+
 async function migrate() {
+  await renameAdSettings();
   await migrateCoins();
   await snapshotPlans();
   await enforceSinglePlan();

@@ -3,7 +3,7 @@ const db = require('../../db');
 const { getSettings, setSetting, DEFAULTS, NUMERIC } = require('../../lib/settings');
 const { badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
-const lootably = require('../../lib/lootably');
+const adwall = require('../../lib/adwall');
 const { readLink, TELEGRAM, WHATSAPP } = require('../../lib/links');
 const { networkError, depositOptions } = require('../../lib/deposits');
 
@@ -15,7 +15,7 @@ router.get('/', async (req, res) => {
   res.json(await getSettings());
 });
 
-router.get('/lootably', async (req, res) => res.json(await lootably.summary()));
+router.get('/adwall', async (req, res) => res.json(await adwall.summary()));
 
 router.put('/', async (req, res) => {
   const current = await getSettings();

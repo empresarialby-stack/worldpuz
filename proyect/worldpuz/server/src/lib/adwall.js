@@ -1,0 +1,127 @@
+const crypto = require('crypto');
+const db = require('../db');
+const cfg = require('../config');
+const { n2u, u2n } = require('./util');
+const { isOn } = require('./settings');
+const { credit, debit, lockUser } = require('./ledger');
+const { notify } = require('./activity');
+
+// Muro de anuncios y tareas de una red externa: AoyTasks o Lootably. El usuario lo abre en otra
+// pestaña y es la red, de servidor a servidor, quien confirma cada tarea (postback). Cada una paga
+// los CPZ que la red le enseñó al usuario y además desbloquea un premio de puzzle, tarea o ruleta.
+// Se usa la primera red que tenga sus claves en el servidor.
+const same = (given, good) => {
+  const a = Buffer.from(String(given || ''), 'hex');
+  return a.length === good.length && crypto.timingSafeEqual(a, good);
+};
+const number = (v) => (v.trim() === '' ? NaN : Number(v));
+const pick = (src, keys) => Object.fromEntries(keys.map(k => [k, typeof src?.[k] === 'string' ? src[k] : '']));
+
+// https://aoytasks.com/docs/
+// La firma es HMAC-SHA256 de transId, subId y reward, tal como llegan. status 2 es una devolución.
+const aoytasks = {
+  name: 'AoyTasks',
+  configured: () => cfg.aoytasksSecret !== '' && /^[\w-]+$/.test(cfg.aoytasksApiKey),
+  wallUrl: (userId) => `https://aoytasks.com/offerwall/${cfg.aoytasksApiKey}/${userId}`,
+  read(src) {
+    const q = pick(src, ['subId', 'transId', 'reward', 'payout', 'status', 'debug', 'offer_name', 'signature']);
+    return {
+      signed: same(q.signature, crypto.createHmac('sha256', cfg.aoytasksSecret).update(q.transId + q.subId + q.reward).digest()),
+      test: q.debug === '1',
+      userId: q.subId, transactionId: q.transId, offer: q.offer_name,
+      reward: Math.abs(number(q.reward)), // en una devolución puede llegar en negativo
+      revenue: q.payout.trim() === '' ? 0 : Math.abs(number(q.payout)),
+      status: q.status === '2' ? 'reversed' : q.status === '1' && number(q.reward) >= 0 ? 'done' : 'unknown'
+    };
+  }
+};
+
+// https://documentation.lootably.com/docs/postbacks
+const USER_MARK = /(?:\{|%7B)(?:USER_ID|user_id|userID|userId)(?:\}|%7D)|USER_ID/;
+const lootably = {
+  name: 'Lootably',
+  configured: () => cfg.lootablySecret !== '' && /^https:\/\//.test(cfg.lootablyWallUrl) && USER_MARK.test(cfg.lootablyWallUrl),
+  wallUrl: (userId) => cfg.lootablyWallUrl.replace(USER_MARK, String(userId)),
+  read(src) {
+    const q = pick(src, ['userID', 'transactionID', 'ip', 'revenue', 'currencyReward', 'status', 'offerName', 'hash']);
+    return {
+      signed: same(q.hash, crypto.createHash('sha256').update(`${q.userID}${q.ip}${q.revenue}${q.currencyReward}${cfg.lootablySecret}`).digest()),
+      userId: q.userID, transactionId: q.transactionID, offer: q.offerName,
+      reward: number(q.currencyReward), revenue: number(q.revenue),
+      status: { 1: 'done', 0: 'reversed' }[q.status] || 'unknown'
+    };
+  }
+};
+
+const NETWORKS = { aoytasks, lootably };
+const current = () => Object.values(NETWORKS).find(n => n.configured());
+// Nombre de la red en marcha, o null.
+const active = async () => (current() && await isOn('adwall_enabled') ? current().name : null);
+const wallUrl = (userId) => current().wallUrl(userId);
+
+// Tareas confirmadas que todavía no han desbloqueado ningún premio.
+async function unusedTasks(userId) {
+  return Number((await db.get('SELECT COUNT(*) AS c FROM ad_tasks WHERE user_id = ? AND used_kind IS NULL', [userId])).c);
+}
+
+// Gasta una para ese premio. Devuelve false si no hay. Usar dentro de db.tx() con el usuario bloqueado.
+async function useTask(userId, kind, refId) {
+  const r = await db.run(`UPDATE ad_tasks SET used_kind = ?, used_ref = ?
+    WHERE id = (SELECT id FROM ad_tasks WHERE user_id = ? AND used_kind IS NULL ORDER BY id LIMIT 1)`, [kind, refId, userId]);
+  return r.changes > 0;
+}
+
+// Procesa un aviso y devuelve el código HTTP. 200 le dice a la red que no lo repita.
+async function postback(network, src) {
+  const net = NETWORKS[network];
+  if (!net.configured()) return 503;
+  const p = net.read(src);
+  if (!p.signed) {
+    console.warn(`[worldpuz] ${net.name}: aviso con firma no válida`);
+    return 403;
+  }
+  if (p.test) return 200;
+  if (!p.transactionId || p.transactionId.length > 200 || !/^\d{1,9}$/.test(p.userId) || !(p.reward >= 0 && p.reward <= 1e9) || !(p.revenue >= 0 && p.revenue <= 1e6)) return 400;
+  if (p.status === 'unknown') {
+    console.warn(`[worldpuz] ${net.name}: estado desconocido en la transacción ${p.transactionId}`);
+    return 400;
+  }
+  const userId = Number(p.userId);
+  const transactionId = net === lootably ? p.transactionId : `${network}:${p.transactionId}`; // no chocan entre redes
+  const offer = p.offer.slice(0, 120);
+  return db.tx(async () => {
+    const user = await lockUser(userId);
+    if (!user || user.status === 'deleted') return 404;
+    if (p.status === 'reversed') return reverse(userId, transactionId, net);
+    const coinsU = n2u(p.reward);
+    const t = await db.run(`INSERT INTO ad_tasks (user_id, transaction_id, offer, coins, revenue_usd) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (transaction_id) DO NOTHING RETURNING id`, [userId, transactionId, offer, coinsU, p.revenue]);
+    if (!t.changes) return 200; // repetido
+    if (coinsU > 0) await credit(userId, 'ad_task', coinsU, { currency: 'CPZ', refType: 'ad_task', refId: t.lastInsertRowid, description: offer ? `Tarea: ${offer}` : 'Tarea completada' });
+    await notify(userId, 'Tarea confirmada', `${coinsU > 0 ? `+${u2n(coinsU)} CPZ. ` : ''}Ya puedes canjear un premio.`, 'prize');
+    return 200;
+  });
+}
+
+// La red anula una tarea: se descuentan sus CPZ, sin dejar el saldo en negativo, y si no había
+// desbloqueado nada ya no lo hará.
+async function reverse(userId, transactionId, net) {
+  const t = await db.get('SELECT * FROM ad_tasks WHERE transaction_id = ? AND user_id = ?', [transactionId, userId]);
+  if (!t) console.warn(`[worldpuz] ${net.name}: devolución de una tarea que no está (${transactionId})`);
+  if (!t || t.reversed_at) return 200;
+  await db.run("UPDATE ad_tasks SET reversed_at = ?, used_kind = COALESCE(used_kind, 'reversed') WHERE id = ?", [new Date().toISOString(), t.id]);
+  const w = await db.get('SELECT available_coins FROM wallets WHERE user_id = ?', [userId]);
+  const take = Math.min(Number(t.coins), Number(w?.available_coins || 0));
+  if (take > 0) await debit(userId, 'ad_reversal', take, { currency: 'CPZ', refType: 'ad_task', refId: t.id, description: t.offer ? `Tarea anulada: ${t.offer}` : 'Tarea anulada' });
+  await notify(userId, 'Tarea anulada', `${net.name} anuló una tarea tuya.${take > 0 ? ` −${u2n(take)} CPZ.` : ''}`, 'prize');
+  return 200;
+}
+
+// Lo que ve el panel: qué red está conectada y lo confirmado en 30 días.
+async function summary() {
+  const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  const s = await db.get('SELECT COUNT(*) AS c, COALESCE(SUM(revenue_usd), 0) AS usd, COALESCE(SUM(coins), 0) AS coins FROM ad_tasks WHERE created_at >= ? AND reversed_at IS NULL', [since]);
+  return { network: current()?.name || null, tasks: Number(s.c), revenueUsd: Number(s.usd), coins: u2n(s.coins) };
+}
+
+module.exports = { active, wallUrl, unusedTasks, useTask, postback, summary };
