@@ -100,6 +100,7 @@ export default function Register() {
         <div className="auth-alt">
           ¿Ya tienes cuenta? <Link to={`/login${refParam ? `?ref=${encodeURIComponent(refParam)}` : ''}`}>Inicia sesión</Link>
         </div>
+        <small className="session-note">Al crear una cuenta aceptas los <Link to="/terms" target="_blank">términos de uso</Link> y la <Link to="/privacy" target="_blank">política de privacidad</Link>.</small>
         <small className="session-note">Tu sesión se mantiene abierta en este dispositivo.</small>
       </div>
     </div>
