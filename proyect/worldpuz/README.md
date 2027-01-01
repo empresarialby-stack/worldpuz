@@ -18,14 +18,15 @@ La lista de novedades de esta versión está en [CAMBIOS.md](CAMBIOS.md) y las g
 
 | Sección | Contenido |
 |---|---|
-| Inicio | Cómo funciona, banner en vivo (nuevos usuarios, puzzles con plan, resultados de la ruleta), cómo ganar CPZ y ranking |
+| Inicio | Cómo funciona, banner en vivo (nuevos usuarios, puzzles con plan, tareas), cómo ganar CPZ y ranking |
 | Planes | 15 planes editables. Un solo plan activo: al comprar uno superior se pierde el anterior |
 | Jugar | 26 puzzles ilustrados de 9 posiciones con 3 piezas por colocar, contra el reloj |
 | Eventos | Puzzles sin límite durante un tiempo, con premios en CPZ para los puestos del 1 al 10 |
-| Ruleta | Premios y probabilidades editables, sorteo en el servidor |
+| Tareas | Racha diaria y tareas que pone la administración, con su premio en CPZ |
+| Ruleta | Apagada de salida; se abre en el panel. Premios y probabilidades editables, sorteo en el servidor |
 | Referidos | Código y enlace propios para cada cuenta, con bonos y comisiones |
 | Perfil | Billetera, cambio de CPZ a USDT, depósitos, retiros, historial, soporte y comunidad |
-| `/admin` | Panel, usuarios, planes, biblioteca, ruleta, eventos, finanzas, referidos, estadísticas, tickets y ajustes |
+| `/admin` | Panel, usuarios, planes, tareas, ruleta, puzzles, eventos, finanzas, referidos, estadísticas, tickets y ajustes |
 
 ## Requisitos
 
@@ -101,6 +102,8 @@ usuarios y cambia ajustes. Necesita la contraseña de administrador en `ADMIN_PA
 `npm run security` comprueba las sesiones, los archivos, los retiros y los límites contra una API recién arrancada, sin `RATE_LIMIT_SCALE`.
 
 ## Ilustraciones
+
+`npm run tasks` comprueba las tareas, la racha y la ruleta apagada con una base recién creada; necesita también `DATABASE_URL`.
 
 `npm run art` vuelve a generar los 26 SVG. Los logotipos de las monedas vienen de
 [cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons) (CC0). Las marcas pertenecen a sus dueños.

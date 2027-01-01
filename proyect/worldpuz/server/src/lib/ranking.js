@@ -11,7 +11,7 @@ const { broadcast } = require('../ws');
 //  · Al cerrar cobran los tres primeros, con los premios que ponga la administración.
 //  · En un empate va delante quien llegó antes a esa cantidad.
 const PLACES = 3;
-const SHOWN = 10;
+const SHOWN = PLACES; // en la web solo salen los que ganan; el panel ve más
 const TIME_ZONE = 'America/Havana'; // la de Robert: manda en el día y la hora de cierre
 const GRACE_MS = 3000;              // deja terminar las partidas que se guardan justo al cerrar
 const DEFAULTS = { puzzles: [0, 0, 0], invites: [0, 0, 0], day: 0, time: '23:59' }; // día 0: domingo

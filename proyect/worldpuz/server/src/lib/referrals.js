@@ -1,6 +1,6 @@
 const db = require('../db');
 const { n2u, u2n } = require('./util');
-const { getSetting, getNumber } = require('./settings');
+const { getSetting, getNumber, isOn } = require('./settings');
 const { credit } = require('./ledger');
 const { notify } = require('./activity');
 
@@ -63,6 +63,8 @@ async function onPuzzleDay(refereeId, dayDone) {
   }
   if (dayDone) await reach('ranked_at');
 
+  // Con la ruleta cerrada el giro espera: lo gana con el primer puzzle que resuelva al reabrirla.
+  if (!await isOn('roulette_enabled')) return;
   const { c } = await db.get('SELECT COUNT(DISTINCT day_key) AS c FROM game_results WHERE user_id = ?', [refereeId]);
   if (Number(c) < await getNumber('referral_valid_days') || !await reach('validated_at')) return;
   const spins = Math.floor(await getNumber('referral_valid_spins'));

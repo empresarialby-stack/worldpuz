@@ -5,7 +5,7 @@ const { tellAdmins } = require('./admin-events');
 const { broadcast, sendToUser } = require('../ws');
 
 // Tiempo real de toda la web. Aquí solo se dice QUÉ cambió ({ topic }); cada pantalla abierta
-// vuelve a pedir sus datos. Temas: me (lo propio), settings, plans, puzzles, roulette,
+// vuelve a pedir sus datos. Temas: me (lo propio), settings, plans, puzzles, roulette, tasks,
 // community, activity y day (empieza otro día de juego).
 const changed = (topic) => db.afterCommit(() => broadcast('changed', { topic }));
 const touch = (userId) => db.afterCommit(() => sendToUser(userId, 'changed', { topic: 'me' }));
@@ -21,7 +21,8 @@ const ADMIN = {
   settings: { web: ['settings'], panel: ['settings'] },
   announcements: { web: ['community'], panel: ['community'] },
   plans: { web: ['plans'], panel: ['plans'] },
-  roulette: { web: ['roulette'], panel: ['roulette'] },
+  roulette: { web: ['roulette', 'settings'], panel: ['roulette'] },
+  tasks: { web: ['tasks', 'settings'], panel: ['tasks'] },
   library: { web: ['puzzles'], panel: ['library'] },
   team: { web: [], panel: ['team'] },
   users: { web: ['activity'], panel: ['referrals', 'deposits', 'withdrawals', 'tickets'] }
@@ -47,9 +48,9 @@ function announce(req, res, next) {
       return;
     }
     // Empezar una partida o un anuncio no cambia nada que se vea.
-    if (!req.userId || ['start', 'ad'].includes(sub) || (sub === 'duel' && rest[1] !== 'finish')) return;
+    if (!req.userId || ['start', 'ad'].includes(sub) || rest[1] === 'start' || (sub === 'duel' && rest[1] !== 'finish')) return;
     touch(req.userId);
-    if (['game', 'rewards', 'events', 'plans'].includes(section)) {
+    if (['game', 'rewards', 'events', 'plans', 'tasks'].includes(section)) {
       playSoon();
       touchReferrer(req.userId).catch((e) => console.error('[worldpuz] aviso', e.message));
     }

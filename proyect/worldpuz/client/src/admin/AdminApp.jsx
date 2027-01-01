@@ -14,6 +14,7 @@ import Referrals from './Referrals';
 import Stats from './Stats';
 import Settings from './Settings';
 import Tickets from './Tickets';
+import Tasks from './Tasks';
 import Roulette from './Roulette';
 import Events from './Events';
 import Rankings from './Rankings';
@@ -24,6 +25,7 @@ const TABS = [
   { to: '/admin', icon: 'chart', label: 'Panel', end: true, needs: ['stats'], page: <Dashboard /> },
   { to: '/admin/users', icon: 'users', label: 'Usuarios', needs: ['users'], page: <Users /> },
   { to: '/admin/plans', icon: 'card', label: 'Planes', needs: ['plans'], page: <PlansAdmin /> },
+  { to: '/admin/tasks', icon: 'tasks', label: 'Tareas', needs: ['tasks'], page: <Tasks /> },
   { to: '/admin/roulette', icon: 'wheel', label: 'Ruleta', needs: ['roulette'], page: <Roulette /> },
   { to: '/admin/events', icon: 'trophy', label: 'Eventos', needs: ['events'], page: <Events /> },
   { to: '/admin/rankings', icon: 'crown', label: 'Rankings', needs: ['events'], page: <Rankings /> },
@@ -39,7 +41,7 @@ const TABS = [
 // Adónde lleva cada aviso.
 const linkFor = (topic, me) => ({
   deposits: '/admin/finance?tab=deposits', withdrawals: '/admin/finance?tab=withdrawals',
-  tickets: '/admin/tickets', events: '/admin/events', rankings: '/admin/rankings', referrals: '/admin/referrals',
+  tasks: '/admin/tasks', tickets: '/admin/tickets', events: '/admin/events', rankings: '/admin/rankings', referrals: '/admin/referrals',
   plans: me.permissions.includes('users') ? '/admin/users' : '/admin/finance?tab=txs'
 }[topic]);
 
@@ -74,7 +76,7 @@ export default function AdminApp() {
     if (title) toast(<><b>{title}</b><br />{body}</>, 'live', linkFor(topic, me));
   });
   useLive(['team'], () => { adminApi('/me').then(setMe).catch(() => {}); }); // permisos cambiados
-  const waiting = (pending.deposits || 0) + (pending.withdrawals || 0) + (pending.tickets || 0);
+  const waiting = (pending.deposits || 0) + (pending.withdrawals || 0) + (pending.tickets || 0) + (pending.tasks || 0);
   useEffect(() => {
     if (!token || !waiting) return undefined;
     const before = document.title;
@@ -92,7 +94,7 @@ export default function AdminApp() {
   const can = (...permissions) => permissions.some(p => me.permissions.includes(p));
   const tabs = TABS.filter(t => (t.team ? me.role !== 'moderator' : !t.needs || can(...t.needs)));
 
-  const count = (t) => ({ Finanzas: (pending.deposits || 0) + (pending.withdrawals || 0), Tickets: pending.tickets || 0 }[t.label] || 0);
+  const count = (t) => ({ Finanzas: (pending.deposits || 0) + (pending.withdrawals || 0), Tickets: pending.tickets || 0, Tareas: pending.tasks || 0 }[t.label] || 0);
 
   return (
     <div className="admin-shell">

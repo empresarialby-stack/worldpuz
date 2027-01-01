@@ -57,7 +57,7 @@ necesita la API nueva.
 2. En `/admin`, cambia la contraseña en **Ajustes, Seguridad**.
 3. En **Ajustes**, revisa el valor de CoinsPuzz. En **Finanzas, Configurar depósitos**, escribe tus direcciones y
    abre los depósitos cuando quieras recibirlos.
-4. Crea una cuenta, completa un puzzle, mira el anuncio y gira la ruleta.
+4. Crea una cuenta, completa un puzzle, mira el anuncio y recibe la racha en Tareas.
 
 No ejecutes `npm run smoke` contra la base de producción: crea usuarios y cambia ajustes.
 

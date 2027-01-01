@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { auth } = require('../middleware');
 const { u2n } = require('../lib/util');
-const { getSetting, getNumber } = require('../lib/settings');
+const { getSetting, getNumber, isOn } = require('../lib/settings');
 
 const router = express.Router();
 
@@ -52,7 +52,7 @@ router.get('/', auth, async (req, res) => {
       commissionPct: await getNumber('commission_puzzle_pct'),
       approvedCoins: await getNumber('referral_approved_coins'),
       validDays: await getNumber('referral_valid_days'),
-      validSpins: await getNumber('referral_valid_spins')
+      validSpins: await isOn('roulette_enabled') ? await getNumber('referral_valid_spins') : 0
     },
     history: history.map(b => ({
       id: b.id,

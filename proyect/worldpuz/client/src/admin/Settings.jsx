@@ -10,12 +10,16 @@ import { cpz, dateTime } from '../format';
 
 const ANN_KINDS = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado', payment: 'Día de pago' };
 const YES_NO = [['1', 'Sí'], ['0', 'No']];
-const TEXT = ['coin_name', 'coin_symbol', 'support_email', 'legal_name', 'legal_email'];
+const TEXT = ['coin_name', 'coin_symbol', 'support_email', 'legal_name', 'legal_email', 'telegram_url', 'whatsapp_url'];
 // [clave, etiqueta, permiso]
 const TABS = [['general', 'Moneda y premios', 'settings'], ['networks', 'Billeteras y redes', 'settings'], ['payments', 'Métodos de pago', 'settings'],
   ['anns', 'Comunidad', 'community'], ['security', 'Seguridad'], ['audit', 'Auditoría', 'audit']];
 // [clave, etiqueta, ayuda, opciones]
 const GROUPS = [
+  ['Grupos de Telegram y WhatsApp', [
+    ['telegram_url', 'Enlace de Telegram', 'Por ejemplo https://t.me/tugrupo. Su botón sale en el perfil. Vacío: no sale'],
+    ['whatsapp_url', 'Enlace de WhatsApp', 'Por ejemplo https://chat.whatsapp.com/… Su botón sale en el perfil. Vacío: no sale']
+  ]],
   ['Cuentas', [
     ['google_only_signup', 'Cuentas nuevas solo con Google', 'Empieza a valer al configurar Google en el servidor', YES_NO],
     ['google_to_withdraw', 'Google obligatorio para retirar', 'Quien entró antes con contraseña lo vincula en su perfil', YES_NO],

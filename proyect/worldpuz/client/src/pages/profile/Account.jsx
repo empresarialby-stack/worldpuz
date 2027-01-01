@@ -34,12 +34,30 @@ export default function Account() {
         <Icon name="gift" size={20} /><span className="grow">Tu código para invitar: <b>{user.refCode}</b></span><Icon name="chevron" size={18} />
       </Link>
 
+      <Groups />
+
       <LinkGoogle />
 
       <PasswordForm />
 
       <LegalLinks />
     </>
+  );
+}
+
+// Grupos de la comunidad. Cada botón sale cuando administración pone su enlace.
+function Groups() {
+  const { config } = useApp();
+  const { telegram, whatsapp } = config?.groups || {};
+  if (!telegram && !whatsapp) return null;
+  return (
+    <section className="card">
+      <h2>Únete a la comunidad</h2>
+      <div className="actions">
+        {telegram && <a className="btn btn-primary" href={telegram} target="_blank" rel="noopener noreferrer"><Icon name="send" size={18} /> Telegram</a>}
+        {whatsapp && <a className="btn btn-primary" href={whatsapp} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={18} filled /> WhatsApp</a>}
+      </div>
+    </section>
   );
 }
 

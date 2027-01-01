@@ -56,6 +56,7 @@ router.get('/pending', adminAuth, async (req, res) => {
   res.json({
     deposits: can('finance') ? await count("SELECT COUNT(*) AS c FROM deposits WHERE status = 'pending'") : 0,
     withdrawals: can('finance') ? await count("SELECT COUNT(*) AS c FROM withdrawals WHERE status IN ('pending','reviewing','processing')") : 0,
+    tasks: can('tasks') ? await count("SELECT COUNT(*) AS c FROM task_claims WHERE status = 'review'") : 0,
     tickets: can('tickets') ? await count("SELECT COUNT(*) AS c FROM support_tickets WHERE status = 'open'") : 0
   });
 });
@@ -68,6 +69,7 @@ router.use('/library', adminAuth, allow('library'), require('./library'));
 router.use('/finance', adminAuth, allow('finance'), require('./finance'));
 router.use('/referrals', adminAuth, allow('referrals'), require('./referrals'));
 router.use('/roulette', adminAuth, allow('roulette'), require('./roulette'));
+router.use('/tasks', adminAuth, allow('tasks'), require('./tasks'));
 router.use('/events', adminAuth, allow('events'), require('./events'));
 router.use('/ranking', adminAuth, allow('events'), require('./ranking'));
 router.use('/stats', adminAuth, allow('stats'), require('./stats'));

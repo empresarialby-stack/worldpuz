@@ -4,10 +4,10 @@ import { timeAgo } from '../format';
 import { Coins } from './UI';
 import Icon from './Icons';
 
-const ICON = { register: 'user', puzzle: 'puzzle', roulette: 'wheel', event: 'trophy' };
+const ICON = { register: 'user', puzzle: 'puzzle', roulette: 'wheel', task: 'tasks', event: 'trophy' };
 
-// Banner de la comunidad: quién se une, quién completa puzzles con plan y qué
-// sale en la ruleta. Con pocos movimientos no se desplaza, para no repetirlos.
+// Banner de la comunidad: quién se une, quién completa puzzles con plan o tareas
+// y qué sale en la ruleta. Con pocos movimientos no se desplaza, para no repetirlos.
 export default function LiveBanner() {
   const { activity, live } = useApp();
   const items = (activity || []).slice(0, 16);
@@ -29,7 +29,7 @@ export default function LiveBanner() {
       <span className={`live-tag ${live ? 'on' : ''}`}>{live ? 'En vivo' : 'Comunidad'}</span>
       <div className="live-window">
         {items.length === 0
-          ? <p className="live-empty">Aquí aparecerán los nuevos usuarios, los puzzles completados y los premios de la ruleta.</p>
+          ? <p className="live-empty">Aquí aparecerán los nuevos usuarios, los puzzles completados y las tareas hechas.</p>
           : <div className={`live-track ${moving ? 'moving' : ''}`} style={{ '--dur': `${items.length * 5}s` }}>{row(false)}{moving && row(true)}</div>}
       </div>
     </section>

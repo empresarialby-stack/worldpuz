@@ -13,6 +13,7 @@ import { Privacy, Terms } from './pages/Legal';
 import Play from './pages/Play';
 import Game from './pages/Game';
 import Duel from './pages/Duel';
+import Tasks from './pages/Tasks';
 import Roulette from './pages/Roulette';
 import Invite from './pages/Invite';
 import ProfileLayout from './pages/profile/ProfileLayout';
@@ -97,6 +98,7 @@ export default function App() {
               <Route path="/play/now" element={<Game key="day" />} />
               <Route path="/play/event" element={<Game key="event" event />} />
               <Route path="/play/duel" element={<Duel />} />
+              <Route path="/tasks" element={<Tasks />} />
               <Route path="/roulette" element={<Roulette />} />
               <Route path="/invite" element={<Invite />} />
               <Route path="/profile" element={<ProfileLayout />}>

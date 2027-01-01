@@ -4,6 +4,7 @@ const { getSettings, setSetting, DEFAULTS, NUMERIC } = require('../../lib/settin
 const { badRequest } = require('../../lib/util');
 const { audit } = require('../../lib/activity');
 const lootably = require('../../lib/lootably');
+const { readLink, TELEGRAM, WHATSAPP } = require('../../lib/links');
 const { networkError, depositOptions } = require('../../lib/deposits');
 
 const router = express.Router();
@@ -43,6 +44,8 @@ router.put('/', async (req, res) => {
     if (new Set(list.map(n => n.key)).size !== list.length) throw badRequest('Hay dos redes con la misma clave');
     changes.deposit_networks = JSON.stringify(list);
   }
+  if (changes.telegram_url) changes.telegram_url = readLink(changes.telegram_url, 'Telegram', TELEGRAM);
+  if (changes.whatsapp_url) changes.whatsapp_url = readLink(changes.whatsapp_url, 'WhatsApp', WHATSAPP);
   const next = { ...current, ...changes };
   if ('deposits_enabled' in changes && !['0', '1'].includes(next.deposits_enabled)) throw badRequest('Valor no válido en deposits_enabled');
   if (next.deposits_enabled === '1' && ['deposits_enabled', 'deposit_networks', 'payment_methods'].some(k => k in changes)) {

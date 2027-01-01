@@ -60,7 +60,7 @@ const give = (u, amount, currency) => call('POST', `/admin/users/${u.id}/adjust`
 const original = await call('GET', '/admin/settings', undefined, admin);
 await settings({
   coin_value_usdt: 0.01, ad_seconds: 1, min_game_seconds: 1, free_daily_puzzles: 2, free_puzzle_reward_coins: 1, puzzle_bonus_coins: 0,
-  roulette_free_spins: 1, roulette_plan_spins: 2, roulette_ad_for_plans: 1, swap_min_coins: 100, swap_fee_pct: 0,
+  roulette_enabled: 1, roulette_free_spins: 1, roulette_plan_spins: 2, roulette_ad_for_plans: 1, swap_min_coins: 100, swap_fee_pct: 0,
   min_withdrawal_usdt: 10, withdrawal_fee_pct: 2, bonus_registration_coins: 50, bonus_registration_release: 'on_first_plan',
   bonus_first_plan_pct: 5, commission_puzzle_pct: 10, referral_approved_coins: 1, referral_valid_days: 3
 });
