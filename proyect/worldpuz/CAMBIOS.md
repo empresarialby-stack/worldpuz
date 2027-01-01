@@ -14,6 +14,8 @@
 - La ruleta se apaga una sola vez al actualizar y se vuelve a abrir en **Administración, Ruleta**. Conserva sus premios y los giros gratis. Lo ganado antes y sin canjear se cobra en Tareas. Con ella apagada no se dan giros por invitados: el invitado que ya cumplió los días lo da al resolver su siguiente puzzle cuando se abra.
 - Botones de **Telegram** y **WhatsApp** en el perfil. Los enlaces se escriben en **Ajustes, Grupos de Telegram y WhatsApp**; sin enlace, el botón no sale.
 - Los dos rankings semanales enseñan solo los 3 primeros. El panel sigue viendo hasta 20.
+- **Invitados**: uno es válido cuando tiene la cuenta verificada con Google y completa todos sus puzzles de un día, en cualquier orden. Entonces paga 1 CPZ a quien lo invitó y suma en el ranking. Los que ya contaban siguen contando.
+- **Comisión de puzzles**: pasa del 10 % de todos al 1 % de los que el invitado resuelve con plan. La paga la web, no se le descuenta al invitado. Se cambia en **Ajustes, Referidos**.
 - Permiso nuevo para el equipo: tareas. Lo reciben los administradores que ya podían cambiar la ruleta.
 - Prueba nueva: `npm run tasks`, contra una base de pruebas.
 

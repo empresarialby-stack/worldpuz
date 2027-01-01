@@ -169,6 +169,17 @@ async function closeRoulette() {
   if (first.changes) await setSetting('roulette_enabled', '0');
 }
 
+// Reglas de invitados del 1 de enero de 2027. Quien ya contaba sigue contando, y la comisión pasa al
+// 1 % de los puzzles con plan. Una sola vez; después manda el panel.
+async function migrateGuestRules() {
+  await db.tx(async () => {
+    const first = await db.run("INSERT INTO settings (key, value) VALUES ('guest_rules_v2', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+    if (!first.changes) return;
+    await db.run('UPDATE referrals SET day_done_at = ranked_at');
+    await setSetting('commission_puzzle_pct', '1');
+  });
+}
+
 async function migrate() {
   await migrateCoins();
   await snapshotPlans();
@@ -176,6 +187,7 @@ async function migrate() {
   await ensureJwtSecret();
   await resetForLaunch();
   await migrateReferralSteps();
+  await migrateGuestRules();
   await clearExampleAddresses();
   await ensureOwner();
   await retirePublicPassword();

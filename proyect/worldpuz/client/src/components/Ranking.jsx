@@ -26,7 +26,7 @@ export default function Ranking() {
       </div>
       <div className="two-cols">
         <Board board="puzzles" data={ranking.puzzles} note="Cuentan solo los puzzles del día, no los de los eventos." />
-        <Board board="invites" data={ranking.invites} note="Un invitado suma cuando se registra y completa todos sus puzzles de un día." />
+        <Board board="invites" data={ranking.invites} note="Un invitado suma cuando verifica su cuenta con Google y completa todos sus puzzles de un día." />
       </div>
     </>
   );

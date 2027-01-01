@@ -47,10 +47,10 @@ const GROUPS = [
     ['roulette_ad_for_plans', 'Anuncio en la ruleta también con plan', null, YES_NO]
   ]],
   ['Referidos', [
-    ['referral_approved_coins', 'Monedas por invitado aprobado', 'Se pagan a quien invita cuando su invitado resuelve su primer puzzle'],
+    ['referral_approved_coins', 'Monedas por invitado válido', 'Se pagan a quien invita cuando su invitado verifica su cuenta con Google y completa todos sus puzzles de un día'],
     ['bonus_registration_coins', 'Bono extra por invitado'],
     ['bonus_registration_release', 'Cuándo se paga el bono extra', null, [['on_first_plan', 'Cuando compra su primer plan'], ['immediate', 'Al registrarse']]],
-    ['bonus_first_plan_pct', 'Bono por su primer plan (% del precio)'], ['commission_puzzle_pct', 'Comisión de sus puzzles (%)'],
+    ['bonus_first_plan_pct', 'Bono por su primer plan (% del precio)'], ['commission_puzzle_pct', 'Comisión de sus puzzles con plan (%)', 'De lo que el invitado cobra por cada puzzle. No se le descuenta'],
     ['referral_valid_days', 'Días con puzzle para ganar el giro', 'Días distintos en los que el invitado resuelve al menos un puzzle'],
     ['referral_valid_spins', 'Giros gratis al cumplir esos días']
   ]],

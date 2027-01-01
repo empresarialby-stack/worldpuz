@@ -308,9 +308,12 @@ ALTER TABLE announcements DROP CONSTRAINT IF EXISTS announcements_kind_check;
 ALTER TABLE users          ADD COLUMN IF NOT EXISTS bonus_spins INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE roulette_spins ADD COLUMN IF NOT EXISTS bonus       SMALLINT NOT NULL DEFAULT 0;
 ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS validated_at TEXT;
--- approved_at: resolvió su primer puzzle. ranked_at: completó todos los de un día y suma en el ranking.
+-- day_done_at: completó todos sus puzzles de un día. Con eso y Google es un invitado válido:
+-- approved_at (cobra quien lo invitó) y ranked_at (suma en el ranking).
 ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS approved_at TEXT;
 ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS ranked_at TEXT;
+ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS day_done_at TEXT;
+ALTER TABLE game_results   ADD COLUMN IF NOT EXISTS with_plan SMALLINT NOT NULL DEFAULT 0;
 ALTER TABLE referral_bonuses DROP CONSTRAINT IF EXISTS referral_bonuses_kind_check;
 
 -- Equipo de administración: role es owner, admin o moderator.
