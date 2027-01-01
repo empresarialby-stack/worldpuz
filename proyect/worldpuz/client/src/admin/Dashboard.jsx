@@ -35,7 +35,7 @@ export default function Dashboard() {
     <>
       <div className="page-head">
         <h2>Panel general</h2>
-        <p>Estado actual de Worldpuz: usuarios, actividad, finanzas y pendientes de revisión.</p>
+        <p>Estado actual de Worldpuzz: usuarios, actividad, finanzas y pendientes de revisión.</p>
       </div>
       {!data.users && data.users !== undefined ? (
         <Empty icon="chart" title="Sin datos todavía" hint="Cuando la plataforma tenga actividad aparecerán las métricas." />

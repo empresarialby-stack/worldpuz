@@ -2,7 +2,7 @@
   "name": "worldpuz-server",
   "version": "1.0.0",
   "private": true,
-  "description": "API de Worldpuz (Express y PostgreSQL)",
+  "description": "API de Worldpuzz (Express y PostgreSQL)",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",

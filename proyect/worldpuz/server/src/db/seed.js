@@ -60,8 +60,8 @@ const PUZZLES = [
 ];
 
 const ANNOUNCEMENTS = [
-  ['official', 'Bienvenida a Worldpuz', 'Resuelve puzzles de criptomonedas, gana CoinsPuzz, invita a tus amigos y sube en el ranking. Las recompensas pueden cambiar y no son rendimientos garantizados.'],
-  ['update', 'Llega CoinsPuzz', 'CoinsPuzz (CPZ) es la moneda de Worldpuz. La ganas con puzzles, tareas y con tus invitados, y puedes cambiarla por USDT desde tu perfil.']
+  ['official', 'Bienvenida a Worldpuzz', 'Resuelve puzzles de criptomonedas, gana CoinsPuzz, invita a tus amigos y sube en el ranking. Las recompensas pueden cambiar y no son rendimientos garantizados.'],
+  ['update', 'Llega CoinsPuzz', 'CoinsPuzz (CPZ) es la moneda de Worldpuzz. La ganas con puzzles, tareas y con tus invitados, y puedes cambiarla por USDT desde tu perfil.']
 ];
 
 // Se guardan solo en tablas vacías: lo que el administrador borre o renombre no reaparece.

@@ -89,7 +89,7 @@ function LinkGoogle() {
       {open && pending && <div className="card"><CodeForm pending={pending} setPending={setPending} onDone={done} /></div>}
       {open && !pending && (
         <div className="card">
-          <Field label="Tu contraseña de Worldpuz" hint="Después elige tu cuenta de Google. Su correo sustituirá al que tienes puesto">
+          <Field label="Tu contraseña de Worldpuzz" hint="Después elige tu cuenta de Google. Su correo sustituirá al que tienes puesto">
             <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
           </Field>
           <GoogleButton onGoogle={link} busy={busy} />

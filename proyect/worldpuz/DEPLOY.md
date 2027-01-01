@@ -1,4 +1,4 @@
-# Publicar Worldpuz
+# Publicar Worldpuzz
 
 La web tiene tres partes: el **frontend** (Render o Vercel), la **API** (Render u otro servidor Node que esté
 siempre encendido) y la **base de datos** (Supabase). La API usa WebSocket, así que no puede ir en las

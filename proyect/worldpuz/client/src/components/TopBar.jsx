@@ -12,7 +12,7 @@ export default function TopBar() {
   return (
     <header className="topbar">
       <div className="topbar-in">
-        <Link to="/" className="brand"><LogoMark size={30} /><span>Worldpuz</span></Link>
+        <Link to="/" className="brand"><LogoMark size={30} /><span>Worldpuzz</span></Link>
         <nav className="top-nav" aria-label="Secciones">
           {NAV.slice(0, 5).map(t => <NavLink key={t.to} to={t.to} end={t.to === '/'}>{t.label}</NavLink>)}
         </nav>

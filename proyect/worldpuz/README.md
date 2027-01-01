@@ -1,4 +1,4 @@
-# Worldpuz
+# Worldpuzz
 
 Plataforma de puzzles de criptomonedas con su propia moneda, **CoinsPuzz (CPZ)**: planes, ruleta,
 referidos, ranking en tiempo real, cambio de CPZ a USDT y panel de administración.

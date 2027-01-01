@@ -17,7 +17,7 @@ export default function Community() {
   const shown = (items || []).filter(a => !tab || a.kind === tab);
   return (
     <>
-      <PageHead title="Comunidad">Noticias y comunicados de Worldpuz.</PageHead>
+      <PageHead title="Comunidad">Noticias y comunicados de Worldpuzz.</PageHead>
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
       {tab === 'ranking' ? <Ranking />
         : !items ? <Loader /> : shown.length === 0 ? <Empty icon="globe" title="No hay publicaciones de este tipo" />

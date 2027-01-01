@@ -59,7 +59,7 @@ export default function Login() {
       <div className="auth-card">
         <Link to="/" className="auth-logo" aria-label="Volver a Inicio"><LogoMark size={56} /></Link>
         <div className="auth-intro">
-          <h1>{pending ? 'Verifica tu cuenta' : 'Entra en Worldpuz'}</h1>
+          <h1>{pending ? 'Verifica tu cuenta' : 'Entra en Worldpuzz'}</h1>
         </div>
         {pending ? <CodeForm pending={pending} setPending={setPending} onDone={enterApp} /> : <>
         {problem && <p className="note" role="alert">{problem}</p>}
