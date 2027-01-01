@@ -57,7 +57,7 @@ const DEFAULTS = {
   google_to_withdraw: '1',
   email_code: '1', // solo vale con el envío de correos configurado (lib/mailer.js)
   one_account_per_device: '1',
-  support_email: 'soporte@worldpuz.com',
+  support_email: 'soporte@worldpuzz.com',
   // Salen en las páginas de privacidad y términos. Sin correo propio se usa el de soporte.
   legal_name: '',
   legal_email: ''

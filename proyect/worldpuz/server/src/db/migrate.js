@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('./index');
 const cfg = require('../config');
-const { getSetting, setSetting } = require('../lib/settings');
+const { getSetting, setSetting, DEFAULTS } = require('../lib/settings');
 const { returnContext, amountsFor } = require('../lib/plans');
 const { permissionsOf } = require('../lib/team');
 const { isPlaceholder, parseList } = require('../lib/deposits');
@@ -56,29 +56,38 @@ async function ensureJwtSecret() {
   cfg.jwtSecret = (await db.get("SELECT value FROM app_secrets WHERE key = 'jwt'")).value;
 }
 
-// Reinicio pedido para el lanzamiento: borra usuarios y actividad una sola vez.
-// Conserva administradores, planes, puzzles, ruleta, anuncios y ajustes. Antes guarda
-// una copia de cada tabla en el esquema RESET_BACKUP. Los ids no se reinician, para que
-// una sesión antigua nunca coincida con una cuenta nueva.
-const RESET_BACKUP = 'respaldo_lanzamiento';
+// Reinicios pedidos por Robert: borran usuarios y actividad, cada uno una sola vez. Conservan
+// administradores, planes, puzzles, tareas, ruleta, avisos públicos, ajustes y los eventos sin terminar.
+// Antes guardan una copia de cada tabla en el esquema indicado. Los ids no se reinician, para que una
+// sesión antigua nunca coincida con una cuenta nueva.
 const RESET_TABLES = [
   'users', 'user_photos', 'user_devices', 'duels', 'user_plans', 'wallets', 'transactions', 'deposits', 'deposit_proofs', 'withdrawals', 'swaps',
-  'game_sessions', 'game_results', 'event_results', 'event_winners', 'ranking_winners', 'roulette_spins', 'ad_views', 'ad_tasks', 'task_claims', 'streak_days', 'referrals', 'referral_bonuses',
-  'notifications', 'support_tickets', 'support_messages', 'activity_log', 'audit_logs'
+  'game_sessions', 'game_results', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'roulette_spins', 'ad_views', 'ad_tasks',
+  'task_claims', 'streak_days', 'referrals', 'referral_bonuses', 'notifications', 'support_tickets', 'support_messages', 'email_codes', 'email_sends',
+  'activity_log', 'audit_logs'
 ];
+const ENDED_EVENTS = "status IN ('finished','cancelled')";
 
-async function resetForLaunch() {
+async function resetOnce(key, backup) {
   await db.tx(async () => {
-    const first = await db.run("INSERT INTO settings (key, value) VALUES ('launch_reset_v1', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+    const first = await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', [key, new Date().toISOString()]);
     if (!first.changes) return;
     if (!(await db.get('SELECT 1 AS x FROM users LIMIT 1'))) return;
-    await db.run(`LOCK TABLE ${RESET_TABLES.join(', ')} IN ACCESS EXCLUSIVE MODE`);
-    await db.run(`CREATE SCHEMA ${RESET_BACKUP}`);
-    for (const t of RESET_TABLES) await db.run(`CREATE TABLE ${RESET_BACKUP}.${t} AS TABLE public.${t}`);
+    await db.run(`LOCK TABLE ${RESET_TABLES.join(', ')}, events IN ACCESS EXCLUSIVE MODE`);
+    // Con dinero de alguien por resolver no se borra nada: el arranque falla y Render conserva la versión anterior.
+    const { d, w } = await db.get(`SELECT (SELECT COUNT(*) FROM deposits WHERE status = 'pending') AS d,
+      (SELECT COUNT(*) FROM withdrawals WHERE status NOT IN ('completed','rejected')) AS w`);
+    if (d || w) throw new Error(`Reinicio detenido, no se ha borrado nada: hay ${d} depósitos y ${w} retiros sin resolver en Finanzas`);
+    await db.run(`CREATE SCHEMA ${backup}`);
+    for (const t of [...RESET_TABLES, 'events']) await db.run(`CREATE TABLE ${backup}.${t} AS TABLE public.${t}`);
     await db.run(`TRUNCATE ${RESET_TABLES.join(', ')}`); // sin CASCADE: falla si algo quedara fuera
-    console.log(`[worldpuz] Lanzamiento: usuarios y actividad a cero (copia en ${RESET_BACKUP})`);
+    await db.run(`DELETE FROM events WHERE ${ENDED_EVENTS}`);
+    console.log(`[worldpuz] Usuarios y actividad a cero (copia en ${backup})`);
   });
 }
+
+// El correo de soporte de ejemplo usaba un dominio que no es de la web. Solo cambia si nadie lo tocó.
+const fixSupportEmail = () => db.run("UPDATE settings SET value = ? WHERE key = 'support_email' AND value = 'soporte@worldpuz.com'", [DEFAULTS.support_email]);
 
 // Vacía las direcciones de depósito de ejemplo para que nadie envíe dinero ahí.
 async function clearExampleAddresses() {
@@ -192,7 +201,9 @@ async function migrate() {
   await snapshotPlans();
   await enforceSinglePlan();
   await ensureJwtSecret();
-  await resetForLaunch();
+  await resetOnce('launch_reset_v1', 'respaldo_lanzamiento');
+  await resetOnce('domain_reset_v1', 'respaldo_dominio');
+  await fixSupportEmail();
   await migrateReferralSteps();
   await migrateGuestRules();
   await clearExampleAddresses();
