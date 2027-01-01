@@ -5,6 +5,10 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Web en Render con dominio propio (1 de enero de 2027)
+
+- El archivo `render.yaml` prepara la web en Render para `worldpuzz.com`. No cambia nada hasta que se aplica desde Render. Los pasos están en [DEPLOY.md](DEPLOY.md), apartado 3.
+
 ## Tareas en lugar de la ruleta (1 de enero de 2027)
 
 - La sección **Ruleta** pasa a ser **Tareas**. Sale sin tareas: se crean en **Administración, Tareas**, con su premio en CPZ y una sola vez o varias al día.

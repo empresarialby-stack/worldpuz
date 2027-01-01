@@ -1,6 +1,6 @@
 # Publicar Worldpuz
 
-La web tiene tres partes: el **frontend** (Vercel), la **API** (Render u otro servidor Node que esté
+La web tiene tres partes: el **frontend** (Render o Vercel), la **API** (Render u otro servidor Node que esté
 siempre encendido) y la **base de datos** (Supabase). La API usa WebSocket, así que no puede ir en las
 funciones de Vercel.
 
@@ -41,15 +41,30 @@ disco (requiere un plan de pago) y apunta `UPLOADS_DIR` a su ruta. Las 26 ilustr
 **Arranque lento.** En el plan gratuito la API se duerme sin visitas y tarda cerca de un minuto en
 despertar. La web muestra un aviso mientras tanto y conecta sola.
 
-## 3. Frontend en Vercel
+## 3. Frontend
+
+### En Render, con el dominio worldpuzz.com
+
+El archivo [render.yaml](../../render.yaml) crea la web con sus cabeceras, sus rutas y el dominio. La API no está en él y no cambia.
+
+1. Abre <https://dashboard.render.com/blueprint/new?repo=https://github.com/empresarialby-stack/worldpuz> y aplica el *Blueprint*. Crea `worldpuzz-web`, un sitio estático gratuito.
+2. En Porkbun, **DNS** del dominio: borra los registros de tipo ALIAS, CNAME, A y AAAA de la raíz, `www` y `*`. Añade un **ALIAS** con el host vacío y un
+   **CNAME** con el host `www`, los dos hacia la dirección `.onrender.com` de `worldpuzz-web`. No toques los MX ni los TXT: son del correo.
+3. En Render, `worldpuzz-web`, **Settings, Custom Domains**, pulsa **Verify**. El certificado se crea solo.
+4. Añade `https://worldpuzz.com` a los orígenes de Google (apartado 5). Sin eso nadie puede entrar con Google en el dominio.
+
+Si cambia la dirección de la API, cámbiala en `VITE_API_URL` y en `Content-Security-Policy`, las dos en `render.yaml`.
+Las cabeceras de `render.yaml` y `vercel.json` tienen que ser iguales.
+
+### En Vercel
 
 - Root Directory: `proyect/worldpuz`. El resto está en `vercel.json`.
 - Variable `VITE_API_URL` con la dirección de la API, por ejemplo `https://tu-api.onrender.com`, sin barra final.
   Hay que volver a publicar cada vez que cambie, y poner la misma dirección en `Content-Security-Policy`, dentro de `vercel.json`:
   el navegador bloquea cualquier otra.
+- Para usar aquí el dominio, añádelo en **Settings, Domains** y copia en Porkbun los registros que enseñe Vercel.
 
-Vercel publica al unir cambios en `main`. Publica primero la API y después la web, porque la web nueva
-necesita la API nueva.
+Las dos publican al unir cambios en `main`. La web nueva necesita la API nueva, así que puede fallar unos minutos mientras termina la API.
 
 ## 4. Comprobación
 
@@ -67,7 +82,7 @@ No ejecutes `npm run smoke` contra la base de producción: crea usuarios y cambi
    soporte y público **Externo**.
 2. En **Audience / Público**, pulsa **Publicar app**. En modo de prueba solo entran las personas que añadas a mano.
 3. En **Clients / Clientes**, crea uno de tipo **Aplicación web**. En **Orígenes autorizados de JavaScript** escribe la dirección de la web,
-   `https://worldpuz.vercel.app`, sin barra final. No hacen falta URI de redirección.
+   `https://worldpuzz.com`, sin barra final, y deja también `https://worldpuz.vercel.app` mientras se use. No hacen falta URI de redirección.
 4. Copia el ID de cliente (termina en `.apps.googleusercontent.com`) en la variable `GOOGLE_CLIENT_ID` de Render y guarda. El secreto no se usa.
 5. Google puede tardar desde 5 minutos hasta unas horas en aplicar el origen. Después prueba a crear una cuenta desde un móvil.
 
