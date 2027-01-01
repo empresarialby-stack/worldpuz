@@ -47,7 +47,7 @@ despertar. La web muestra un aviso mientras tanto y conecta sola.
 
 El archivo [render.yaml](../../render.yaml) crea la web con sus cabeceras, sus rutas y el dominio. La API no está en él y no cambia.
 
-1. Abre <https://dashboard.render.com/blueprint/new?repo=https://github.com/empresarialby-stack/worldpuz> y aplica el *Blueprint*. Crea `worldpuzz-web`, un sitio estático gratuito.
+1. Abre <https://render.com/deploy?repo=https://github.com/empresarialby-stack/worldpuz> y pulsa **Deploy Blueprint**. Crea `worldpuzz-web`, un sitio estático gratuito.
 2. En Porkbun, **DNS** del dominio: borra los registros de tipo ALIAS, CNAME, A y AAAA de la raíz, `www` y `*`. Añade un **ALIAS** con el host vacío y un
    **CNAME** con el host `www`, los dos hacia la dirección `.onrender.com` de `worldpuzz-web`. No toques los MX ni los TXT: son del correo.
 3. En Render, `worldpuzz-web`, **Settings, Custom Domains**, pulsa **Verify**. El certificado se crea solo.
