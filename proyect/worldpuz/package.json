@@ -21,6 +21,6 @@
     "security": "node server/tools/security-test.mjs",
     "accounts": "node server/tools/accounts-test.mjs",
     "tasks": "node server/tools/tasks-test.mjs",
-    "lootably": "node server/tools/lootably-test.mjs"
+    "adwall": "node server/tools/adwall-test.mjs"
   }
 }

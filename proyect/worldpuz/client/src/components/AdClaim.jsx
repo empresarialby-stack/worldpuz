@@ -34,7 +34,7 @@ export function PendingList({ items, onClaim }) {
 }
 
 // Canje de un premio: anuncio o tarea (si hace falta) y abono. Quien da por visto el anuncio es el
-// servidor: por el tiempo en el de la web, o porque Lootably confirma la tarea.
+// servidor: por el tiempo en el de la web, o porque la red de anuncios confirma la tarea.
 export default function AdClaim({ prize, onClose, onDone }) {
   const { toast, setWallet } = useApp();
   const [ad, setAd] = useState(null);
@@ -42,7 +42,7 @@ export default function AdClaim({ prize, onClose, onDone }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [own, setOwn] = useState(false); // en Lootably no había nada: anuncio de la web
+  const [own, setOwn] = useState(false); // en el muro no había nada: anuncio de la web
   const [canOwn, setCanOwn] = useState(false);
 
   useEffect(() => { setOwn(false); }, [prize]);
@@ -55,7 +55,7 @@ export default function AdClaim({ prize, onClose, onDone }) {
     let timer;
     post('/rewards/ad', { kind: prize.kind, refId: prize.refId, own }).then(a => {
       if (stop) return;
-      if (a.provider === 'lootably') {
+      if (a.provider === 'wall') {
         setAd(a);
         if (a.ready) setLeft(0);
         else if (a.ownInMs !== null) timer = setTimeout(() => setCanOwn(true), a.ownInMs);
@@ -95,7 +95,7 @@ export default function AdClaim({ prize, onClose, onDone }) {
   };
 
   const ready = left === 0;
-  const wall = ad?.provider === 'lootably';
+  const wall = ad?.provider === 'wall';
   return (
     <Modal open title={!prize.needsAd ? 'Canjear premio' : wall ? 'Completa un anuncio o una tarea' : 'Mira el anuncio para canjear'} onClose={onClose}>
       {prize.needsAd && wall && (

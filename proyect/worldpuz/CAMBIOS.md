@@ -5,6 +5,11 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Anuncios de AoyTasks (1 de enero de 2027)
+
+- La web queda preparada para los anuncios y tareas de AoyTasks, en lugar de Lootably, que no aceptó la web. Empiezan al poner sus claves en Render (apartado 7 de [DEPLOY.md](DEPLOY.md)). Hasta entonces sigue el anuncio de prueba.
+- Funciona igual: cada tarea que AoyTasks confirma desbloquea un premio. Si AoyTasks la anula después, se descuentan los CPZ que dio.
+
 ## Nuevo nombre: Worldpuzz (1 de enero de 2027)
 
 - La web, el panel, las páginas legales y las noticias ya publicadas dicen «Worldpuzz», con dos zetas, como el dominio.

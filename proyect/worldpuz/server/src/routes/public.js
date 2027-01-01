@@ -3,7 +3,8 @@ const db = require('../db');
 const { u2n } = require('../lib/util');
 const { getSetting, getNumber, isOn, googleRules, getCoin } = require('../lib/settings');
 const { rankings } = require('../lib/ranking');
-const lootably = require('../lib/lootably');
+const multer = require('multer');
+const adwall = require('../lib/adwall');
 const { codeNeeded } = require('../lib/codes');
 const { PUBLIC_KINDS } = require('../lib/activity');
 
@@ -18,7 +19,7 @@ router.get('/config', async (req, res) => {
     rouletteEnabled: await isOn('roulette_enabled'),
     streak: { enabled: await isOn('streak_enabled'), step: await getNumber('streak_step_coins') },
     groups: { telegram: await getSetting('telegram_url'), whatsapp: await getSetting('whatsapp_url') },
-    ads: { puzzleForPlans: await isOn('puzzle_ad_for_plans'), lootably: await lootably.active() },
+    ads: { puzzleForPlans: await isOn('puzzle_ad_for_plans'), wall: await adwall.active() },
     referral: {
       registrationBonus: await getNumber('bonus_registration_coins'),
       registrationRelease: await getSetting('bonus_registration_release'),
@@ -41,8 +42,14 @@ router.get('/config', async (req, res) => {
 
 // Aviso de Lootably cuando un usuario completa una tarea. Espera un «1» si todo fue bien.
 router.get('/lootably/postback', async (req, res) => {
-  const status = await lootably.postback(req.query);
+  const status = await adwall.postback('lootably', req.query);
   res.status(status).type('text/plain').send(status === 200 ? '1' : '0');
+});
+
+// Lo mismo con AoyTasks, que manda un formulario y espera exactamente «ok».
+router.all('/aoytasks/postback', express.urlencoded({ extended: false, limit: '20kb' }), multer({ limits: { fieldSize: 20000, fields: 40 } }).none(), async (req, res) => {
+  const status = await adwall.postback('aoytasks', { ...req.query, ...req.body });
+  res.status(status).type('text/plain').send(status === 200 ? 'ok' : 'error');
 });
 
 // Banner de Inicio: registros, puzzles completados con plan, tareas y premios de la ruleta.
