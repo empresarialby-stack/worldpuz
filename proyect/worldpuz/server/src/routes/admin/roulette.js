@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../../db');
 const { n2u, u2n, badRequest } = require('../../lib/util');
+const { isOn, setSetting } = require('../../lib/settings');
 const { audit } = require('../../lib/activity');
 
 // Premios de la ruleta. La probabilidad de cada uno es su peso entre la suma de
@@ -11,6 +12,7 @@ router.get('/', async (req, res) => {
   const prizes = await db.all('SELECT * FROM roulette_prizes ORDER BY id');
   const stats = await db.get(`SELECT COUNT(*) AS spins, COALESCE(SUM(CASE WHEN status = 'claimed' THEN coins ELSE 0 END), 0) AS paid FROM roulette_spins`);
   res.json({
+    enabled: await isOn('roulette_enabled'),
     prizes: prizes.map(p => ({ id: p.id, label: p.label, coins: u2n(p.coins), weight: p.weight, active: !!p.active })),
     spins: Number(stats.spins), paid: u2n(Number(stats.paid))
   });
@@ -33,6 +35,14 @@ router.post('/', async (req, res) => {
   const r = await db.run('INSERT INTO roulette_prizes (label, coins, weight, active) VALUES (?, ?, ?, ?) RETURNING id', prize);
   await audit(req.adminId, req.adminName, 'create_prize', 'roulette', r.lastInsertRowid, prize[0]);
   res.json({ ok: true, id: r.lastInsertRowid });
+});
+
+// Abre o cierra la ruleta en la web. Cerrada conserva sus premios y los giros guardados.
+router.put('/enabled', async (req, res) => {
+  if (typeof req.body?.enabled !== 'boolean') throw badRequest('Di si la abres o la cierras');
+  await setSetting('roulette_enabled', req.body.enabled ? '1' : '0');
+  await audit(req.adminId, req.adminName, req.body.enabled ? 'open_roulette' : 'close_roulette', 'roulette', null, '');
+  res.json({ ok: true });
 });
 
 router.put('/:id', async (req, res) => {

@@ -11,10 +11,11 @@ const TOPICS = {
   tickets: { refresh: ['tickets', 'stats'], alert: ['tickets'] },
   events: { refresh: ['events'], alert: ['events'] },
   rankings: { refresh: ['events'], alert: ['events'] },
-  play: { refresh: ['stats', 'library', 'roulette', 'referrals', 'users', 'finance'], alert: [] },
+  play: { refresh: ['stats', 'library', 'roulette', 'tasks', 'referrals', 'users', 'finance'], alert: [] },
   settings: { refresh: ['settings', 'finance', 'plans', 'events', 'referrals'], alert: [] },
   community: { refresh: ['community'], alert: [] },
   roulette: { refresh: ['roulette', 'plans', 'stats'], alert: [] },
+  tasks: { refresh: ['tasks', 'stats'], alert: ['tasks'] },
   library: { refresh: ['library', 'stats'], alert: [] },
   team: { everyone: true, refresh: [], alert: [] }, // cada uno vuelve a leer sus permisos
   users: { refresh: ['users', 'stats'], alert: [] }

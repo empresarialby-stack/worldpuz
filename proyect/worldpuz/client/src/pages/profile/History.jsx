@@ -6,11 +6,11 @@ import Icon from '../../components/Icons';
 import { dateTime, money, signed } from '../../format';
 
 const FILTERS = [
-  { key: '', label: 'Todo' }, { key: 'puzzle_reward', label: 'Puzzles' }, { key: 'roulette', label: 'Ruleta' }, { key: 'ad_task', label: 'Tareas' }, { key: 'event_prize', label: 'Eventos' }, { key: 'ranking_prize', label: 'Rankings' },
+  { key: '', label: 'Todo' }, { key: 'puzzle_reward', label: 'Puzzles' }, { key: 'task', label: 'Tareas' }, { key: 'streak', label: 'Racha' }, { key: 'roulette', label: 'Ruleta' }, { key: 'ad_task', label: 'Ofertas' }, { key: 'event_prize', label: 'Eventos' }, { key: 'ranking_prize', label: 'Rankings' },
   { key: 'daily_profit', label: 'Monedas diarias' }, { key: 'referral_bonus', label: 'Referidos' }, { key: 'swap', label: 'Cambios' },
   { key: 'plan_purchase', label: 'Planes' }, { key: 'deposit', label: 'Depósitos' }, { key: 'withdrawal_hold', label: 'Retiros' }
 ];
-const ICON = { puzzle_reward: 'puzzle', roulette: 'wheel', ad_task: 'play', event_prize: 'trophy', ranking_prize: 'trophy', daily_profit: 'crown', plan_purchase: 'crown', referral_bonus: 'gift', swap: 'swap', deposit: 'deposit', admin_adjustment: 'edit' };
+const ICON = { puzzle_reward: 'puzzle', roulette: 'wheel', task: 'tasks', streak: 'fire', ad_task: 'play', event_prize: 'trophy', ranking_prize: 'trophy', daily_profit: 'crown', plan_purchase: 'crown', referral_bonus: 'gift', swap: 'swap', deposit: 'deposit', admin_adjustment: 'edit' };
 
 export function TxList({ items }) {
   return (

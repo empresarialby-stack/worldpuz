@@ -1,8 +1,9 @@
 const express = require('express');
 const db = require('../db');
+const cfg = require('../config');
 const { auth } = require('../middleware');
 const { u2n } = require('../lib/util');
-const { getSetting, getNumber } = require('../lib/settings');
+const { getSetting, getNumber, isOn } = require('../lib/settings');
 
 const router = express.Router();
 
@@ -25,7 +26,7 @@ router.get('/', auth, async (req, res) => {
     WHERE rb.referrer_id = ? ORDER BY rb.id DESC LIMIT 50`, [userId]);
 
   const guests = await db.all(`
-    SELECT u.id, u.username, u.created_at, u.status,
+    SELECT u.id, u.username, u.created_at, u.status, u.google_sub, re.day_done_at,
            (SELECT COUNT(*) FROM game_results r WHERE r.user_id = u.id) AS puzzles,
            (SELECT COUNT(DISTINCT day_key) FROM game_results r WHERE r.user_id = u.id) AS days, re.approved_at, re.ranked_at, re.validated_at,
            EXISTS (SELECT 1 FROM user_plans up WHERE up.user_id = u.id AND up.status = 'active') AS hasPlan
@@ -52,7 +53,7 @@ router.get('/', auth, async (req, res) => {
       commissionPct: await getNumber('commission_puzzle_pct'),
       approvedCoins: await getNumber('referral_approved_coins'),
       validDays: await getNumber('referral_valid_days'),
-      validSpins: await getNumber('referral_valid_spins')
+      validSpins: await isOn('roulette_enabled') ? await getNumber('referral_valid_spins') : 0
     },
     history: history.map(b => ({
       id: b.id,
@@ -66,7 +67,7 @@ router.get('/', auth, async (req, res) => {
     })),
     guests: guests.map(g => ({
       id: g.id, username: g.username, joinedAt: g.created_at, status: g.status,
-      puzzles: Number(g.puzzles), days: Number(g.days), approved: !!g.approved_at, ranked: !!g.ranked_at, valid: !!g.validated_at, hasPlan: !!g.hasplan
+      puzzles: Number(g.puzzles), days: Number(g.days), missing: [cfg.googleClientId && !g.google_sub && 'google', !g.day_done_at && 'day'].filter(Boolean), approved: !!g.approved_at, ranked: !!g.ranked_at, valid: !!g.validated_at, hasPlan: !!g.hasplan
     }))
   });
 });

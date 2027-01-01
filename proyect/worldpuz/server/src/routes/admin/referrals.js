@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../../db');
+const cfg = require('../../config');
 const { u2n, badRequest } = require('../../lib/util');
 const { getSetting, getNumber } = require('../../lib/settings');
 const { releaseBonus } = require('../../lib/referrals');
@@ -11,7 +12,7 @@ router.use(tellAfter(() => 'referrals')); // las demás pantallas abiertas se po
 
 router.get('/', async (req, res) => {
   const relations = await db.all(`
-    SELECT re.id, re.ip_match, re.created_at, re.approved_at, re.ranked_at, re.validated_at,
+    SELECT re.id, re.ip_match, re.created_at, re.approved_at, re.ranked_at, re.validated_at, re.day_done_at, f.google_sub,
            (SELECT COUNT(DISTINCT day_key) FROM game_results g WHERE g.user_id = re.referee_id) AS days,
            r.username AS referrer, r.id AS referrerId,
            f.username AS referee, f.id AS refereeId, f.status AS refereeStatus,
@@ -37,7 +38,7 @@ router.get('/', async (req, res) => {
     },
     relations: relations.map(r => ({
       id: r.id, referrer: r.referrer, referee: r.referee,
-      hasPlan: !!r.hasplan, days: Number(r.days), approved: !!r.approved_at, ranked: !!r.ranked_at, valid: !!r.validated_at, ipMatch: !!r.ip_match, createdAt: r.created_at,
+      hasPlan: !!r.hasplan, days: Number(r.days), missing: [cfg.googleClientId && !r.google_sub && 'google', !r.day_done_at && 'day'].filter(Boolean), approved: !!r.approved_at, ranked: !!r.ranked_at, valid: !!r.validated_at, ipMatch: !!r.ip_match, createdAt: r.created_at,
       fraudFlag: !!r.ip_match
     })),
     bonuses: bonuses.map(b => ({

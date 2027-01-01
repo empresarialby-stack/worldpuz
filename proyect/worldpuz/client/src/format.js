@@ -6,7 +6,8 @@ export function usdt(n) {
   const v = Number(n || 0);
   return (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6 ? four : two).format(v);
 }
-export const cpz = (n) => free.format(Number(n || 0));
+// Monedas: dos decimales, o cuatro en importes muy pequeños (el 1 % de un puzzle).
+export const cpz = (n) => { const v = Number(n || 0); return (Math.abs(v) < 1 && Math.abs(v * 100 - Math.round(v * 100)) > 1e-6 ? num(0, 4) : free).format(v); };
 export const rate = (n) => fine.format(Number(n || 0));
 export const money = (n, currency) => `${currency === 'CPZ' ? cpz(n) : usdt(n)} ${currency}`;
 export const signed = (n, currency) => `${n >= 0 ? '+' : '−'}${money(Math.abs(n), currency)}`;

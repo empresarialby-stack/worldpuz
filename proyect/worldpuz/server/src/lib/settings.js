@@ -14,10 +14,14 @@ const DEFAULTS = {
   puzzle_ad_for_plans: '0',
   lootably_enabled: '1', // solo vale con LOOTABLY_WALL_URL y LOOTABLY_SECRET (lib/lootably.js)
   lootably_fallback_minutes: '10', // 0: sin tarea de Lootably no se canjea
-  roulette_enabled: '1',
+  roulette_enabled: '0', // apagada desde que la sustituyen las tareas; se abre en el panel
   roulette_free_spins: '1',
   roulette_plan_spins: '2',
   roulette_ad_for_plans: '1',
+  streak_enabled: '1',
+  streak_step_coins: '1', // el día 1 paga esto, el 2 el doble… hasta siete veces el día 7
+  telegram_url: '', // grupos: su botón sale en el perfil cuando hay enlace
+  whatsapp_url: '',
   deposits_enabled: '0', // los abre el administrador desde Finanzas
   min_deposit_usdt: '5',
   min_withdrawal_usdt: '10',
@@ -32,8 +36,8 @@ const DEFAULTS = {
   bonus_registration_coins: '50',
   bonus_registration_release: 'on_first_plan', // immediate | on_first_plan
   bonus_first_plan_pct: '5',
-  commission_puzzle_pct: '10',
-  referral_approved_coins: '1', // para quien invita, cuando su invitado resuelve el primer puzzle
+  commission_puzzle_pct: '1', // de cada puzzle que el invitado resuelve con plan
+  referral_approved_coins: '1', // para quien invita, cuando su invitado es válido
   referral_valid_days: '3', // días con algún puzzle resuelto para ganar el giro
   referral_valid_spins: '1',
   // Sin direcciones: los depósitos se activan cuando el administrador pone las suyas.
@@ -64,6 +68,7 @@ const NUMERIC = {
   coin_value_usdt: [0.000001, 1000],
   swap_min_coins: [0, 1e9], swap_fee_pct: [0, 100], ad_seconds: [0, 120], lootably_fallback_minutes: [0, 1440],
   roulette_free_spins: [0, 100], roulette_plan_spins: [0, 100],
+  streak_step_coins: [0.01, 1e5],
   min_deposit_usdt: [0, 1e6], min_withdrawal_usdt: [0, 1e6], withdrawal_fee_pct: [0, 100],
   daily_reset_hour_utc: [0, 23], free_daily_puzzles: [0, 1000],
   free_puzzle_reward_coins: [0, 1e6], puzzle_bonus_coins: [0, 1e6],

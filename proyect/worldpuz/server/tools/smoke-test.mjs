@@ -60,9 +60,9 @@ const give = (u, amount, currency) => call('POST', `/admin/users/${u.id}/adjust`
 const original = await call('GET', '/admin/settings', undefined, admin);
 await settings({
   coin_value_usdt: 0.01, ad_seconds: 1, min_game_seconds: 1, free_daily_puzzles: 2, free_puzzle_reward_coins: 1, puzzle_bonus_coins: 0,
-  roulette_free_spins: 1, roulette_plan_spins: 2, roulette_ad_for_plans: 1, swap_min_coins: 100, swap_fee_pct: 0,
+  roulette_enabled: 1, roulette_free_spins: 1, roulette_plan_spins: 2, roulette_ad_for_plans: 1, swap_min_coins: 100, swap_fee_pct: 0,
   min_withdrawal_usdt: 10, withdrawal_fee_pct: 2, bonus_registration_coins: 50, bonus_registration_release: 'on_first_plan',
-  bonus_first_plan_pct: 5, commission_puzzle_pct: 10, referral_approved_coins: 1, referral_valid_days: 3
+  bonus_first_plan_pct: 5, commission_puzzle_pct: 1, referral_approved_coins: 1, referral_valid_days: 3
 });
 
 // Público
@@ -88,7 +88,7 @@ check('el registro sale en el banner', (await call('GET', '/activity')).some(a =
 // Puzzle gratis: exige anuncio
 let r = await play(B);
 refs = await call('GET', '/referrals', undefined, A.token);
-check('el primer puzzle aprueba al invitado y paga 1 CPZ a quien invitó', refs.stats.approved === 1 && refs.guests[0].approved && !refs.guests[0].ranked && !refs.guests[0].valid && near((await wallet(A)).coins, 1), refs);
+check('un puzzle suelto no hace válido al invitado', refs.stats.approved === 0 && refs.guests[0].missing.join() === 'day' && (await wallet(A)).coins === 0, refs);
 check('puzzle gratis queda pendiente de anuncio', r.result?.needsAd === true && r.wallet.coins === 0, r);
 const ref1 = { kind: 'puzzle', refId: r.result.resultId };
 await refuses('canjear sin anuncio', 'AD_REQUIRED', 'POST', '/rewards/claim', ref1, B.token);
@@ -98,7 +98,7 @@ await refuses('otro usuario no puede canjearlo', 'NOT_PENDING', 'POST', '/reward
 await sleep(1100);
 const twice = await Promise.all([1, 2, 3].map(() => raw('POST', '/rewards/claim', { ...ref1, ...ad }, B.token)));
 check('tres canjes a la vez pagan uno solo', twice.filter(x => x.status === 200).length === 1 && (await wallet(B)).coins === 1, twice);
-check('quien invitó cobra su comisión', near((await wallet(A)).coins, 1.1), await wallet(A));
+check('un puzzle sin plan no da comisión', (await wallet(A)).coins === 0, await wallet(A));
 check('el puzzle gratis no sale en el banner', !(await call('GET', '/activity')).some(a => a.kind === 'puzzle' && a.username === masked(B)));
 
 // Validaciones de la partida
@@ -117,7 +117,7 @@ const t3 = await day();
 check('al terminar: resumen de hoy y cuenta atrás', t3.puzzle === null && t3.remaining === 0 && t3.done.length === 2 && t3.resetsInMs > 0 && t3.resetsInMs <= 86400000, t3);
 await refuses('límite diario', 'DAILY_LIMIT', 'POST', '/game/start', {}, B.token);
 refs = await call('GET', '/referrals', undefined, A.token);
-check('completar los puzzles del día suma en el ranking, sin repetir el CPZ ni dar giro', refs.stats.ranked === 1 && refs.stats.valid === 0 && refs.history.filter(b => b.kind === 'first_puzzle').length === 1, refs);
+check('completar los puzzles del día lo hace válido: suma en el ranking y paga 1 CPZ una vez, sin giro', refs.stats.approved === 1 && refs.stats.ranked === 1 && refs.stats.valid === 0 && refs.history.filter(b => b.kind === 'valid_guest').length === 1 && near((await wallet(A)).coins, 1), refs);
 const pendingFree = { kind: 'puzzle', refId: r.result.resultId };
 
 // Planes: uno solo
@@ -134,13 +134,16 @@ check('el plan nuevo sustituye al anterior', me.user.plan?.level === p2.level, m
 await refuses('no se puede bajar de plan', 'PLAN_DOWNGRADE', 'POST', `/plans/${p1.id}/purchase`, {}, B.token);
 check('el plan de otro usuario no cambia', (await call('GET', '/auth/me', undefined, A.token)).user.plan?.level === p1.level);
 const bonus = 50 + p1.price * 0.05 / 0.01;
-check('bono de registro y de primer plan', near((await wallet(A)).coins, 1.1 + bonus), { got: (await wallet(A)).coins, want: 1.1 + bonus });
+check('bono de registro y de primer plan', near((await wallet(A)).coins, 1 + bonus), { got: (await wallet(A)).coins, want: 1 + bonus });
 
 // Con plan: sin anuncio, y el servidor sigue vivo tras mejorar de plan
 let before = (await wallet(B)).coins;
 r = await play(B);
 check('con plan se cobra sin anuncio', r.result?.needsAd === false && near(r.wallet.coins, before + p2.rewardCoins), r);
+const aWithPlan = (await wallet(A)).coins;
+check('un puzzle con plan paga el 1 % a quien invitó', near(aWithPlan, 1 + bonus + Math.round(p2.rewardCoins * 100) / 10000), { aWithPlan, bonus, reward: p2.rewardCoins });
 await call('POST', '/rewards/claim', pendingFree, B.token);
+check('uno resuelto antes del plan no da comisión aunque se cobre después', near((await wallet(A)).coins, aWithPlan));
 check('un premio pendiente se cobra sin anuncio al tener plan', near((await wallet(B)).coins, before + p2.rewardCoins + 1));
 check('el puzzle con plan sale en el banner', (await call('GET', '/activity')).some(a => a.kind === 'puzzle' && a.username === masked(B)));
 await sleep(200);

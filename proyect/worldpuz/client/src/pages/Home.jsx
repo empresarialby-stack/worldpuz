@@ -20,7 +20,7 @@ export default function Home() {
       <section className="hero">
         <div>
           <h1>Completa puzzles y gana <em>{coin.name}</em></h1>
-          <p>Coloca las piezas, gira la ruleta e invita a tus amigos. Cada premio suma {coin.symbol}, la moneda de Worldpuz, que puedes cambiar por USDT.</p>
+          <p>Coloca las piezas, completa tareas e invita a tus amigos. Cada premio suma {coin.symbol}, la moneda de Worldpuz, que puedes cambiar por USDT.</p>
           <div className="actions">
             <Link className="btn btn-primary btn-lg" to={user ? '/play' : '/register'}>{user ? 'Jugar ahora' : 'Crear cuenta gratis'}</Link>
             <Link className="btn btn-ghost btn-lg" to="/plans">Ver planes</Link>
@@ -56,9 +56,10 @@ export default function Home() {
             {config ? `${config.freePuzzles} al día, +${cpz(config.freeReward)} ${coin.symbol} cada uno` : 'Todos los días'}
           </Earn>
           <Earn to="/plans" icon="crown" title="Planes">Mejor premio por puzzle, monedas cada día{config?.ads?.puzzleForPlans ? '' : ' y sin anuncios en los puzzles'}</Earn>
-          {config?.rouletteEnabled !== false && <Earn to="/roulette" icon="wheel" title="Ruleta">Tiradas cada día con premios en {coin.symbol}</Earn>}
+          <Earn to="/tasks" icon="tasks" title="Tareas">{config?.streak?.enabled ? `Racha diaria de hasta +${cpz(config.streak.step * 7)} ${coin.symbol} y tareas con premio` : `Tareas con premio en ${coin.symbol}`}</Earn>
+          {config?.rouletteEnabled && <Earn to="/roulette" icon="wheel" title="Ruleta">Tiradas cada día con premios en {coin.symbol}</Earn>}
           <Earn to="/invite" icon="gift" title="Referidos">
-            {config ? `${config.referral.approvedCoins > 0 ? `+${cpz(config.referral.approvedCoins)} ${coin.symbol} por invitado que resuelve su primer puzzle, ` : ''}+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, ${config.referral.commissionPct} % de lo que gana con puzzles${config.referral.validSpins > 0 ? ' y giros gratis de ruleta' : ''}` : 'Premios por cada persona que invites'}
+            {config ? `${config.referral.approvedCoins > 0 ? `+${cpz(config.referral.approvedCoins)} ${coin.symbol} por invitado válido, ` : ''}+${cpz(config.referral.registrationBonus)} ${coin.symbol} ${config.referral.registrationRelease === 'on_first_plan' ? 'cuando tu invitado compra su primer plan' : 'por invitado'}, ${config.referral.commissionPct} % de sus puzzles con plan${config.referral.validSpins > 0 ? ' y giros gratis de ruleta' : ''}` : 'Premios por cada persona que invites'}
           </Earn>
         </ul>
       </section>

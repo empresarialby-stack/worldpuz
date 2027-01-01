@@ -27,7 +27,7 @@ export function Privacy() {
       <Part title="Qué datos guardamos">
         <ul>
           <li><b>Tu cuenta:</b> nombre de usuario, correo, contraseña cifrada si la usas, tu identificador de Google si entras con Google y la foto de perfil si subes una.</li>
-          <li><b>Tu actividad:</b> puzzles, ruleta, eventos, anuncios completados, invitados, planes y movimientos de saldo.</li>
+          <li><b>Tu actividad:</b> puzzles, tareas (con el usuario de la red social que escribas en ellas), racha diaria, ruleta, eventos, anuncios completados, invitados, planes y movimientos de saldo.</li>
           <li><b>Tus pagos:</b> importes, red, dirección de tu billetera, número de transacción y los comprobantes que envíes. No pedimos nunca la clave ni la frase secreta de tu billetera.</li>
           <li><b>Tu dispositivo y conexión:</b> dirección IP, un identificador guardado en el navegador y un resumen de rasgos del aparato, como la pantalla, la gráfica y la zona horaria.</li>
           <li><b>Soporte:</b> los mensajes e imágenes que nos mandas.</li>
@@ -77,7 +77,7 @@ export function Terms() {
         <p>{coin.name} ({coin.symbol}) es una moneda interna de Worldpuz. No es una criptomoneda ni dinero, y fuera de la web no tiene valor. Ahora 1 {coin.symbol} equivale a {rate(coin.value)} USDT. Ese valor puede cambiar; se aplica el que veas al hacer el cambio.</p>
       </Part>
       <Part title="Premios y anuncios">
-        <p>Los premios de puzzles, ruleta, eventos e invitados son los que muestra la web en cada momento. Para canjear algunos hay que completar antes un anuncio o una tarea. Puede que no haya anuncios disponibles en tu país. Los importes y límites diarios pueden cambiar.</p>
+        <p>Los premios de puzzles, tareas, racha diaria, ruleta, eventos e invitados son los que muestra la web en cada momento. Para canjear algunos hay que completar antes un anuncio o una tarea. Puede que no haya anuncios disponibles en tu país. Los importes y límites diarios pueden cambiar.</p>
       </Part>
       <Part title="Planes">
         <p>Un plan es una compra que mejora tus premios durante un tiempo. <b>No es una inversión ni un ahorro, y puedes recibir menos de lo que pagaste.</b> Antes de comprarlo ves su precio, su duración y lo que devuelve en total si completas todos los puzzles.</p>

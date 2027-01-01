@@ -6,7 +6,9 @@ import { Button, CopyButton, Empty, Loader, PageHead } from '../components/UI';
 import Icon from '../components/Icons';
 import { cpz, dateShort, signed } from '../format';
 
-const KIND = { registration: 'Se registró', first_puzzle: 'Primer puzzle', first_plan: 'Primer plan', commission: 'Comisión de puzzles' };
+const KIND = { registration: 'Se registró', valid_guest: 'Invitado válido', first_puzzle: 'Primer puzzle', first_plan: 'Primer plan', commission: 'Comisión de puzzles' };
+
+const MISSING = (m) => (m.length === 2 ? 'Falta Google y un día completo' : m[0] === 'google' ? 'Falta verificar con Google' : 'Falta un día completo');
 
 export default function Invite() {
   const { coin } = useApp();
@@ -26,7 +28,7 @@ export default function Invite() {
 
   return (
     <>
-      <PageHead title="Referidos">Comparte tu enlace o tu código. Quien se registre con él y resuelva su primer puzzle cuenta como tu invitado.</PageHead>
+      <PageHead title="Referidos">Comparte tu enlace o tu código. Tu invitado es válido cuando verifica su cuenta con Google y completa todos sus puzzles de un día.</PageHead>
 
       <section className="card invite">
         <div><small>Tu código</small><strong className="code">{data.code}</strong></div>
@@ -42,12 +44,12 @@ export default function Invite() {
       <section>
         <h2 className="section-title">Qué ganas</h2>
         <dl className="figures card">
-          {c.approvedCoins > 0 && <div><dt>Cuando tu invitado resuelve su primer puzzle</dt><dd>+{cpz(c.approvedCoins)} <i>{coin.symbol}</i></dd></div>}
+          {c.approvedCoins > 0 && <div><dt>Por cada invitado válido</dt><dd>+{cpz(c.approvedCoins)} <i>{coin.symbol}</i></dd></div>}
           <div><dt>{onPlan ? 'Cuando tu invitado compra su primer plan' : 'Cuando tu invitado se registra'}</dt><dd>+{cpz(c.registrationBonus)} <i>{coin.symbol}</i></dd></div>
-          <div><dt>Cuando completa todos sus puzzles de un día</dt><dd>+1 <i>en el ranking</i></dd></div>
+          <div><dt>Por cada invitado válido</dt><dd>+1 <i>en el ranking</i></dd></div>
           <div><dt>Del precio de su primer plan</dt><dd>{c.firstPlanPct} %</dd></div>
           {c.validSpins > 0 && <div><dt>Cuando resuelve puzzles {c.validDays} {c.validDays === 1 ? 'día' : 'días distintos'}</dt><dd>+{c.validSpins} <i>{c.validSpins === 1 ? 'giro de ruleta' : 'giros de ruleta'}</i></dd></div>}
-          <div><dt>De lo que gana con puzzles</dt><dd>{c.commissionPct} %</dd></div>
+          <div><dt>De lo que gana en cada puzzle con su plan</dt><dd>{c.commissionPct} %</dd></div>
         </dl>
       </section>
 
@@ -55,7 +57,7 @@ export default function Invite() {
         <h2 className="section-title">Tus resultados</h2>
         <dl className="figures card">
           <div><dt>Registrados</dt><dd>{s.total}</dd></div>
-          <div><dt>Invitados aprobados</dt><dd>{s.approved}</dd></div>
+          <div><dt>Invitados válidos</dt><dd>{s.approved}</dd></div>
           <div><dt>Suman en el ranking</dt><dd>{s.ranked}</dd></div>
           <div><dt>Con plan</dt><dd>{s.withPlan}</dd></div>
           <div><dt>Ganado</dt><dd>{cpz(s.bonusesCredited)} <i>{coin.symbol}</i></dd></div>
@@ -71,7 +73,7 @@ export default function Invite() {
               {data.guests.map(g => (
                 <li key={g.id}>
                   <span className="grow"><b>{g.username}</b><small>Desde el {dateShort(g.joinedAt)}, {g.puzzles} {g.puzzles === 1 ? 'puzzle' : 'puzzles'}{g.ranked ? ', suma en el ranking' : ''}{g.hasPlan ? ', con plan' : ''}</small></span>
-                  <span className={`badge ${g.approved ? 'ok' : ''}`}>{!g.approved ? 'Falta su primer puzzle' : c.validSpins <= 0 ? 'Aprobado' : g.valid ? 'Giro ganado' : `Aprobado, ${Math.min(g.days, c.validDays)} de ${c.validDays} días`}</span>
+                  <span className={`badge ${g.approved ? 'ok' : ''}`}>{!g.approved ? MISSING(g.missing) : c.validSpins <= 0 ? 'Válido' : g.valid ? 'Giro ganado' : `Válido, ${Math.min(g.days, c.validDays)} de ${c.validDays} días`}</span>
                 </li>
               ))}
             </ul>

@@ -9,7 +9,7 @@ import { dateTime } from '../format';
 const ROLE = { owner: 'Cuenta principal', admin: 'Administrador', moderator: 'Moderador' };
 const MODERATOR = ['users', 'tickets', 'community'];
 // Permisos con los que se puede mover dinero o cambiar adónde llega.
-const SENSITIVE = ['balances', 'accounts', 'finance', 'settings', 'plans', 'roulette', 'events', 'referrals'];
+const SENSITIVE = ['balances', 'accounts', 'finance', 'settings', 'plans', 'roulette', 'tasks', 'events', 'referrals'];
 
 const NEED_USERS = ['balances', 'accounts']; // no sirven sin poder ver a los usuarios
 

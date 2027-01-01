@@ -16,6 +16,8 @@ router.get('/config', async (req, res) => {
     freePuzzles: await getNumber('free_daily_puzzles'),
     freeReward: await getNumber('free_puzzle_reward_coins'),
     rouletteEnabled: await isOn('roulette_enabled'),
+    streak: { enabled: await isOn('streak_enabled'), step: await getNumber('streak_step_coins') },
+    groups: { telegram: await getSetting('telegram_url'), whatsapp: await getSetting('whatsapp_url') },
     ads: { puzzleForPlans: await isOn('puzzle_ad_for_plans'), lootably: await lootably.active() },
     referral: {
       registrationBonus: await getNumber('bonus_registration_coins'),
@@ -24,7 +26,7 @@ router.get('/config', async (req, res) => {
       commissionPct: await getNumber('commission_puzzle_pct'),
       approvedCoins: await getNumber('referral_approved_coins'),
       validDays: await getNumber('referral_valid_days'),
-      validSpins: await getNumber('referral_valid_spins')
+      validSpins: await isOn('roulette_enabled') ? await getNumber('referral_valid_spins') : 0
     },
     google: await googleRules(),
     emailCode: await codeNeeded(),
@@ -43,7 +45,7 @@ router.get('/lootably/postback', async (req, res) => {
   res.status(status).type('text/plain').send(status === 200 ? '1' : '0');
 });
 
-// Banner de Inicio: registros, puzzles completados con plan y premios de la ruleta.
+// Banner de Inicio: registros, puzzles completados con plan, tareas y premios de la ruleta.
 router.get('/activity', async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 50);
   const rows = await db.all(`SELECT id, kind, username, message, amount_usdt, currency, created_at FROM activity_log

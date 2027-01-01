@@ -5,6 +5,20 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Tareas en lugar de la ruleta (1 de enero de 2027)
+
+- La sección **Ruleta** pasa a ser **Tareas**. Sale sin tareas: se crean en **Administración, Tareas**, con su premio en CPZ y una sola vez o varias al día.
+- Tipos de tarea: entrar a una página, seguir un canal de Telegram, seguir un perfil de una red social y ver un anuncio.
+- En las tareas de enlace la web comprueba que se abrió y que pasaron los segundos puestos. No puede ver si alguien siguió un perfil: para eso está **Revisarla yo antes de pagar**, en la que el usuario escribe su nombre en esa red y el panel aprueba o rechaza.
+- **Racha diaria**: 1 CPZ el día 1, 2 el día 2… y 7 el día 7. Después, o si se salta un día, vuelve al día 1. Se cambia o se apaga en **Administración, Tareas**.
+- La ruleta se apaga una sola vez al actualizar y se vuelve a abrir en **Administración, Ruleta**. Conserva sus premios y los giros gratis. Lo ganado antes y sin canjear se cobra en Tareas. Con ella apagada no se dan giros por invitados: el invitado que ya cumplió los días lo da al resolver su siguiente puzzle cuando se abra.
+- Botones de **Telegram** y **WhatsApp** en el perfil. Los enlaces se escriben en **Ajustes, Grupos de Telegram y WhatsApp**; sin enlace, el botón no sale.
+- Los dos rankings semanales enseñan solo los 3 primeros. El panel sigue viendo hasta 20.
+- **Invitados**: uno es válido cuando tiene la cuenta verificada con Google y completa todos sus puzzles de un día, en cualquier orden. Entonces paga 1 CPZ a quien lo invitó y suma en el ranking. Los que ya contaban siguen contando.
+- **Comisión de puzzles**: pasa del 10 % de todos al 1 % de los que el invitado resuelve con plan. La paga la web, no se le descuenta al invitado. Se cambia en **Ajustes, Referidos**.
+- Permiso nuevo para el equipo: tareas. Lo reciben los administradores que ya podían cambiar la ruleta.
+- Prueba nueva: `npm run tasks`, contra una base de pruebas.
+
 ## Privacidad y términos (31 de diciembre)
 
 - Páginas nuevas de **Privacidad** y **Términos de uso**, enlazadas solo en **Perfil, Mi cuenta** y en la línea de aceptación al crear la cuenta. Las direcciones `/privacy` y `/terms` se abren sin iniciar sesión.

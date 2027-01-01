@@ -144,9 +144,9 @@ async function finishSession(userId, body) {
     const needsAd = totalU > 0 && (!state.plan || await isOn('puzzle_ad_for_plans'));
     await close('completed');
     const r = await db.run(`
-      INSERT INTO game_results (session_id, user_id, puzzle_id, duration_ms, reward_usdt, total_usdt, reward_coins, claim_status, day_key)
-      VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?) RETURNING id`,
-      [s.id, userId, s.puzzle_id, elapsedMs, totalU, needsAd ? 'pending' : 'claimed', state.dayKey]);
+      INSERT INTO game_results (session_id, user_id, puzzle_id, duration_ms, reward_usdt, total_usdt, reward_coins, claim_status, day_key, with_plan)
+      VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?) RETURNING id`,
+      [s.id, userId, s.puzzle_id, elapsedMs, totalU, needsAd ? 'pending' : 'claimed', state.dayKey, state.plan ? 1 : 0]);
     await onPuzzleDay(userId, state.remaining === 1);
     if (!needsAd && totalU > 0) await payPuzzle(userId, r.lastInsertRowid, puzzle.name, totalU);
     return { user, puzzle, state, totalU, needsAd, resultId: r.lastInsertRowid, elapsedMs };
@@ -169,10 +169,11 @@ async function finishSession(userId, body) {
   };
 }
 
-// Abona un puzzle y la comisión de quien invitó. Usar dentro de db.tx().
+// Abona un puzzle y la comisión de quien invitó, si se resolvió con plan. Usar dentro de db.tx().
 async function payPuzzle(userId, resultId, puzzleName, totalU) {
   await credit(userId, 'puzzle_reward', totalU, { currency: 'CPZ', refType: 'game_result', refId: resultId, description: `Puzzle de ${puzzleName}` });
-  await onPuzzleReward(userId, totalU);
+  const { with_plan: withPlan } = await db.get('SELECT with_plan FROM game_results WHERE id = ?', [resultId]);
+  if (withPlan) await onPuzzleReward(userId, totalU);
 }
 
 async function afterPayout(userId, title, body) {

@@ -63,7 +63,7 @@ async function ensureJwtSecret() {
 const RESET_BACKUP = 'respaldo_lanzamiento';
 const RESET_TABLES = [
   'users', 'user_photos', 'user_devices', 'duels', 'user_plans', 'wallets', 'transactions', 'deposits', 'deposit_proofs', 'withdrawals', 'swaps',
-  'game_sessions', 'game_results', 'event_results', 'event_winners', 'ranking_winners', 'roulette_spins', 'ad_views', 'ad_tasks', 'referrals', 'referral_bonuses',
+  'game_sessions', 'game_results', 'event_results', 'event_winners', 'ranking_winners', 'roulette_spins', 'ad_views', 'ad_tasks', 'task_claims', 'streak_days', 'referrals', 'referral_bonuses',
   'notifications', 'support_tickets', 'support_messages', 'activity_log', 'audit_logs'
 ];
 
@@ -163,6 +163,23 @@ async function closeDataApi() {
 // Las cuentas creadas antes de este momento no quedan atadas a la regla de una por teléfono.
 const startDeviceRule = () => db.run("INSERT INTO settings (key, value) VALUES ('device_rule_since', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
 
+// Pedido por Robert: las tareas sustituyen a la ruleta. Se apaga una sola vez; después manda el panel.
+async function closeRoulette() {
+  const first = await db.run("INSERT INTO settings (key, value) VALUES ('roulette_to_tasks_v1', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+  if (first.changes) await setSetting('roulette_enabled', '0');
+}
+
+// Reglas de invitados del 1 de enero de 2027. Quien ya contaba sigue contando, y la comisión pasa al
+// 1 % de los puzzles con plan. Una sola vez; después manda el panel.
+async function migrateGuestRules() {
+  await db.tx(async () => {
+    const first = await db.run("INSERT INTO settings (key, value) VALUES ('guest_rules_v2', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+    if (!first.changes) return;
+    await db.run('UPDATE referrals SET day_done_at = ranked_at');
+    await setSetting('commission_puzzle_pct', '1');
+  });
+}
+
 async function migrate() {
   await migrateCoins();
   await snapshotPlans();
@@ -170,11 +187,14 @@ async function migrate() {
   await ensureJwtSecret();
   await resetForLaunch();
   await migrateReferralSteps();
+  await migrateGuestRules();
   await clearExampleAddresses();
   await ensureOwner();
   await retirePublicPassword();
   await grantOnce('events_permission_v1', 'events');
   await grantOnce('accounts_permission_v1', 'accounts', (has) => has.includes('users'));
+  await grantOnce('tasks_permission_v1', 'tasks', (has) => has.includes('roulette'));
+  await closeRoulette();
   await startDeviceRule();
   await closeDataApi();
 }

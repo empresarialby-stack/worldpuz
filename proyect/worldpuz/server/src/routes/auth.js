@@ -9,7 +9,8 @@ const { ensureWallet } = require('../lib/ledger');
 const { getUserFull, getWallet, setPhoto } = require('../lib/users');
 const { photoUpload } = require('../middleware/uploads');
 const { publish } = require('../lib/events');
-const { onRegister } = require('../lib/referrals');
+const { publishRankings } = require('../lib/ranking');
+const { onRegister, checkGuest } = require('../lib/referrals');
 const { logActivity, notify } = require('../lib/activity');
 const { accrueUser } = require('../lib/profit');
 const { touch } = require('../lib/live');
@@ -150,7 +151,7 @@ async function finishGoogle(req, { sub, email, ref, username }, verified) {
     // Al vincular por correo se quita la contraseña y se cierran las sesiones: nadie comprobó ese correo al
     // registrarse, así que otra persona pudo crear la cuenta antes para entrar después en ella.
     const linked = await db.run('UPDATE users SET google_sub = ?, password_hash = NULL, token_version = token_version + 1 WHERE id = ? AND google_sub IS NULL', [sub, user.id]);
-    if (linked.changes) disconnectUser(user.id);
+    if (linked.changes) { disconnectUser(user.id); await guestVerified(user.id); }
     if (verified) await markVerified(user.id);
     await accrueUser(user.id);
     const full = await getUserFull(user.id);
@@ -175,6 +176,12 @@ async function finishGoogle(req, { sub, email, ref, username }, verified) {
   await logActivity('register', { id: full.id, username: full.username }, 'se unió a Worldpuz con Google');
   await tellRegister(full, referrer);
   return { token: await signUser(full), user: full, created: true };
+}
+
+// Al verificarse con Google un invitado puede pasar a ser válido.
+async function guestVerified(userId) {
+  await checkGuest(userId);
+  await publishRankings();
 }
 
 const markVerified = (userId) => db.run('UPDATE users SET email_verified_at = ? WHERE id = ?', [new Date().toISOString(), userId]);
@@ -207,6 +214,7 @@ async function finishLink(req, data, verified) {
   const { userId, sub, email } = data;
   await db.run('UPDATE users SET google_sub = ?, email = ? WHERE id = ? AND google_sub IS NULL', [sub, email, userId]);
   if (verified) await markVerified(userId);
+  await guestVerified(userId);
   await notify(userId, 'Google vinculado', `Ya puedes entrar con ${email}.`, 'account');
   tellAdmins('users');
   return { user: await getUserFull(userId) };

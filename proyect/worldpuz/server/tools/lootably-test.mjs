@@ -26,6 +26,7 @@ async function postback(userID, over = {}) {
 const admin = (await raw('POST', '/admin/login', { username: 'admin', password: process.env.ADMIN_PASSWORD })).token;
 const settings = (s) => raw('PUT', '/admin/settings', s, admin);
 const original = await raw('GET', '/admin/settings', undefined, admin);
+await settings({ roulette_enabled: '1' }); // sale apagada
 await settings({ ad_seconds: 1, min_game_seconds: 1, free_daily_puzzles: 5, free_puzzle_reward_coins: 1, roulette_free_spins: 1, lootably_enabled: 1, lootably_fallback_minutes: 10, puzzle_ad_for_plans: 0 });
 const user = async (name) => { const r = await raw('POST', '/auth/register', { username: `${name}${uniq}`, email: `${name}${uniq}@gmail.com`, password: 'Password123' }); return { id: r.user.id, token: r.token }; };
 const A = await user('lota'), B = await user('lotb');

@@ -17,6 +17,8 @@ const TOTALS = {
   puzzle_bonus: ['total_earned_coins'],
   daily_profit: ['total_earned_coins'],
   roulette: ['total_earned_coins'],
+  task: ['total_earned_coins'],
+  streak: ['total_earned_coins'],
   ad_task: ['total_earned_coins'],
   event_prize: ['total_earned_coins'],
   ranking_prize: ['total_earned_coins'],

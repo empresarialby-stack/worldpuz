@@ -4,7 +4,7 @@ const { broadcast, sendToUser, sendToUsers } = require('../ws');
 
 // Lo que se publica en el banner de Inicio. Compras, depósitos y retiros quedan
 // solo en el registro interno.
-const PUBLIC_KINDS = ['register', 'puzzle', 'roulette', 'event'];
+const PUBLIC_KINDS = ['register', 'puzzle', 'roulette', 'task', 'event'];
 
 async function logActivity(kind, user, message, amountU = null, currency = 'CPZ') {
   const username = maskUsername(user.username);

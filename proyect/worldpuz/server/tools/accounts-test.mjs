@@ -140,5 +140,25 @@ const tied = await send(tie.ticket, codeFor('noragoogle'));
 check('vincular Google lo pide y después queda vinculado', tie.codeRequired && tied.user?.googleLinked && !tied.token, tied);
 await settings({ google_only_signup: 1 });
 
+// Un invitado es válido con Google y un día completo, en cualquier orden
+await settings({ google_only_signup: 0, email_code: 0, min_game_seconds: 0, free_daily_puzzles: 2, referral_approved_coins: 1 });
+const host = await google('anfitrion', phone());
+const hostRefs = () => raw('GET', '/referrals', undefined, { token: host.token });
+const playOne = async (u) => { const { session: x } = await raw('POST', '/game/start', {}, u); await raw('POST', '/game/finish', { sessionId: x.sessionId, token: x.token, placements: x.trayOrder }, u); };
+const g1 = await google('invgoogle', phone(), { ref: host.user.refCode });
+await playOne(g1);
+check('con Google y un solo puzzle aún no es válido', (await hostRefs()).guests[0].missing.join() === 'day');
+await playOne(g1);
+let hr = await hostRefs();
+check('con Google y el día completo es válido y paga 1 CPZ', hr.stats.approved === 1 && hr.stats.bonusesCredited === 1, hr);
+const g2 = await raw('POST', '/auth/register', { username: `sing_${uniq}`, email: `sing.${uniq}@gmail.com`, password: 'Password123', ref: host.user.refCode }, { device: phone() });
+await playOne(g2); await playOne(g2);
+hr = await hostRefs();
+check('sin Google no es válido aunque complete el día', hr.stats.approved === 1 && hr.stats.ranked === 1 && hr.guests[0].missing.join() === 'google', hr);
+await raw('POST', '/auth/google/link', { access: credential('singgoogle'), password: 'Password123' }, g2);
+hr = await hostRefs();
+check('al vincular Google pasa a ser válido', hr.stats.approved === 2 && hr.stats.ranked === 2 && hr.stats.bonusesCredited === 2, hr);
+await settings({ google_only_signup: 1 });
+
 console.log(`\n${ok} correctas, ${fail} con error`);
 process.exit(fail ? 1 : 0);

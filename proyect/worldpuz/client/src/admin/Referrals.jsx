@@ -6,7 +6,7 @@ import { Card, Button, Empty, Loader } from '../components/UI';
 import Icon from '../components/Icons';
 import { cpz, dateTime, money } from '../format';
 
-const KIND = { registration: 'Registro', first_puzzle: 'Primer puzzle', first_plan: 'Primer plan', commission: 'Comisión de puzzle' };
+const KIND = { registration: 'Registro', valid_guest: 'Invitado válido', first_puzzle: 'Primer puzzle', first_plan: 'Primer plan', commission: 'Comisión de puzzle' };
 
 // Referidos: relaciones, bonos (con liberación manual), configuración y detección de fraude.
 export default function Referrals() {
@@ -37,7 +37,7 @@ export default function Referrals() {
       <div className="kpi-grid" style={{ marginBottom: 6 }}>
         <div className="kpi"><b className="hot">{cpz(data.config.registrationBonus)}</b><span>Bono por registro (CPZ)</span></div>
         <div className="kpi"><b>{data.config.firstPlanPct}%</b><span>Bono por primer plan</span></div>
-        <div className="kpi"><b>{data.config.commissionPct}%</b><span>Comisión por actividad</span></div>
+        <div className="kpi"><b>{data.config.commissionPct}%</b><span>Comisión de puzzles con plan</span></div>
         <div className="kpi"><b>{data.config.registrationRelease === 'on_first_plan' ? 'Al primer plan' : 'Inmediato'}</b><span>Liberación del bono de registro</span></div>
       </div>
 
@@ -73,13 +73,13 @@ export default function Referrals() {
         {data.relations.length === 0 ? <Empty icon="users" title="Sin referidos registrados" /> : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Invitador</th><th>Invitado</th><th>Aprobado</th><th>En el ranking</th><th>Giro</th><th>Con plan</th><th>Fecha</th><th>Alerta antifraude</th></tr></thead>
+              <thead><tr><th>Invitador</th><th>Invitado</th><th>Válido</th><th>En el ranking</th><th>Giro</th><th>Con plan</th><th>Fecha</th><th>Alerta antifraude</th></tr></thead>
               <tbody>
                 {data.relations.map(r => (
                   <tr key={r.id}>
                     <td><b>{r.referrer}</b></td>
                     <td>{r.referee}</td>
-                    <td><span className={`badge ${r.approved ? 'st-active' : ''}`}>{r.approved ? 'Sí' : 'Sin puzzles'}</span></td>
+                    <td><span className={`badge ${r.approved ? 'st-active' : ''}`}>{r.approved ? 'Sí' : r.missing.length === 2 ? 'Falta Google y un día completo' : r.missing[0] === 'google' ? 'Falta Google' : 'Falta un día completo'}</span></td>
                     <td><span className={`badge ${r.ranked ? 'st-active' : ''}`}>{r.ranked ? 'Sí' : 'No'}</span></td>
                     <td><span className={`badge ${r.valid ? 'st-active' : ''}`}>{r.valid ? 'Ganado' : `${Math.min(r.days, data.config.validDays)} de ${data.config.validDays} días`}</span></td>
                     <td>{r.hasPlan ? <span className="badge st-active">Sí</span> : <span className="badge st-closed">No</span>}</td>

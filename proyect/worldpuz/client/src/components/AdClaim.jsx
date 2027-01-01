@@ -126,7 +126,7 @@ export default function AdClaim({ prize, onClose, onDone }) {
       {error && !ready
         ? <Button className="btn-block" variant="primary" onClick={() => setAttempt(a => a + 1)}>Volver a intentarlo</Button>
         : (!wall || ready) && <Button className="btn-block" variant="primary" disabled={!ready || busy} onClick={claim}>{busy ? 'Canjeando…' : ready ? 'Canjear' : 'Espera a que termine'}</Button>}
-      {prize.needsAd && <p className="muted center small">Si cierras ahora, el premio queda guardado y podrás canjearlo después.</p>}
+      {prize.needsAd && <p className="muted center small">{prize.kind === 'task' ? 'Si cierras ahora, puedes empezar la tarea otra vez cuando quieras.' : 'Si cierras ahora, el premio queda guardado y podrás canjearlo después.'}</p>}
     </Modal>
   );
 }

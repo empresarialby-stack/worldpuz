@@ -15,9 +15,9 @@ export default function Roulette() {
   const [edit, setEdit] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const load = () => adminApi('/roulette').then(setData).catch(e => { toast(e.message, 'err'); setData({ prizes: [], spins: 0, paid: 0 }); });
+  const load = () => adminApi('/roulette').then(setData).catch(e => { toast(e.message, 'err'); setData({ enabled: false, prizes: [], spins: 0, paid: 0 }); });
   useEffect(() => { load(); }, []);
-  useLive(['roulette', 'play'], () => adminApi('/roulette').then(setData).catch(() => {}));
+  useLive(['roulette', 'play', 'settings'], () => adminApi('/roulette').then(setData).catch(() => {}));
 
   const run = async (fn, ok) => {
     setBusy(true);
@@ -47,7 +47,12 @@ export default function Roulette() {
         <div className="kpi"><b>{cpz(data.paid)}</b><span>CPZ pagados</span></div>
         <div className="kpi"><b className="hot">{cpz(average)}</b><span>CPZ de media por tirada</span></div>
       </div>
-      {active.length < 2 && <p className="note">La ruleta está cerrada para los usuarios: necesita al menos dos premios activos con peso mayor que 0.</p>}
+      <Card>
+        <h3>{data.enabled ? 'La ruleta está abierta' : 'La ruleta está apagada'}</h3>
+        <p className="muted">{data.enabled ? 'Sale en la sección Tareas y en Inicio.' : 'No sale en la web. Se conservan sus premios y los giros gratis que ya ganaron los usuarios.'}</p>
+        <Button style={{ marginTop: 14 }} variant={data.enabled ? 'soft' : 'primary'} disabled={busy} onClick={() => run(() => adminApi('/roulette/enabled', { method: 'PUT', body: { enabled: !data.enabled } }), data.enabled ? 'Ruleta apagada' : 'Ruleta abierta')}>{data.enabled ? 'Apagar la ruleta' : 'Abrir la ruleta'}</Button>
+      </Card>
+      {data.enabled && active.length < 2 && <p className="note">La ruleta está cerrada para los usuarios: necesita al menos dos premios activos con peso mayor que 0.</p>}
       <div className="filters"><Button onClick={() => setEdit({ label: '', coins: '', weight: 10, active: true })}><Icon name="plus" size={16} /> Añadir premio</Button></div>
       <Card>
         {data.prizes.length === 0 ? <Empty icon="wheel" title="Sin premios" /> : (

@@ -50,6 +50,7 @@ const P = {
   chevron: <path d="m9 5 7 7-7 7" />,
   swap: <path d="M4 8h14m0 0-4-4m4 4-4 4M20 16H6m0 0 4-4m-4 4 4 4" />,
   wheel: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2" /><path d="M12 3v7M12 14v7M3 12h7M14 12h7" /></>,
+  tasks: <><rect x="4" y="4" width="16" height="17" rx="2" /><path d="M9 2.500h6v3H9zM8 11l1.500 1.500L12 10M14 11.500h2.500M8 16l1.500 1.500L12 15M14 16.500h2.500" /></>,
   play: <path d="M7 4.500v15l12-7.500z" />,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8.5v.5" /></>
 };

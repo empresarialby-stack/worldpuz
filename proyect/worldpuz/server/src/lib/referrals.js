@@ -1,6 +1,7 @@
 const db = require('../db');
+const cfg = require('../config');
 const { n2u, u2n } = require('./util');
-const { getSetting, getNumber } = require('./settings');
+const { getSetting, getNumber, isOn } = require('./settings');
 const { credit } = require('./ledger');
 const { notify } = require('./activity');
 
@@ -44,27 +45,40 @@ async function onPuzzleReward(refereeId, totalU) {
   if (amountU > 0) await creditBonus(referrer.id, refereeId, 'commission', amountU, 'Comisión por puzzle de un invitado');
 }
 
-// Los avances de un invitado con los puzzles del día. Cada uno ocurre una sola vez:
-//  · Primer puzzle: queda aprobado, cuenta como invitado y quien lo invitó cobra.
-//  · Todos los puzzles de un día (`dayDone`): suma en el ranking de invitados.
-//  · Puzzles en varios días distintos: giros de ruleta para quien lo invitó.
-// Usar dentro de db.tx(), después de guardar el resultado.
-async function onPuzzleDay(refereeId, dayDone) {
-  const ref = await db.get(`SELECT re.*, f.username FROM referrals re
-    JOIN users f ON f.id = re.referee_id JOIN users r ON r.id = re.referrer_id
-    WHERE re.referee_id = ? AND r.status = 'active'`, [refereeId]);
-  if (!ref) return;
-  const reach = async (step) => !ref[step] &&
-    (await db.run(`UPDATE referrals SET ${step} = ? WHERE id = ? AND ${step} IS NULL`, [new Date().toISOString(), ref.id])).changes > 0;
+const findReferral = (refereeId) => db.get(`SELECT re.*, f.username, f.google_sub FROM referrals re
+  JOIN users f ON f.id = re.referee_id JOIN users r ON r.id = re.referrer_id
+  WHERE re.referee_id = ? AND r.status = 'active'`, [refereeId]);
 
-  if (await reach('approved_at')) {
+// Marca un avance la primera vez que ocurre.
+const reach = async (ref, step) => !ref[step] &&
+  (await db.run(`UPDATE referrals SET ${step} = ? WHERE id = ? AND ${step} IS NULL`, [new Date().toISOString(), ref.id])).changes > 0;
+
+// Un invitado es válido cuando completó todos sus puzzles de un día y su cuenta está verificada con
+// Google, en cualquier orden. Entonces suma en el ranking y cobra quien lo invitó, una sola vez.
+// Sin Google configurado en el servidor no se puede exigir.
+async function checkGuest(refereeId) {
+  await db.tx(async () => {
+    const ref = await findReferral(refereeId);
+    if (!ref?.day_done_at || (cfg.googleClientId && !ref.google_sub)) return;
+    await reach(ref, 'ranked_at');
+    if (!await reach(ref, 'approved_at')) return;
     const amountU = n2u(await getNumber('referral_approved_coins'));
-    if (amountU > 0) await creditBonus(ref.referrer_id, refereeId, 'first_puzzle', amountU, 'Primer puzzle de un invitado');
-  }
-  if (dayDone) await reach('ranked_at');
+    if (amountU > 0) await creditBonus(ref.referrer_id, refereeId, 'valid_guest', amountU, 'Invitado válido');
+  });
+}
 
+// Después de cada puzzle del día. `dayDone`: era el último de hoy. Usar dentro de db.tx().
+async function onPuzzleDay(refereeId, dayDone) {
+  const ref = await findReferral(refereeId);
+  if (!ref) return;
+  if (dayDone) await reach(ref, 'day_done_at');
+  await checkGuest(refereeId);
+
+  // Puzzles en varios días distintos: giros de ruleta para quien lo invitó.
+  // Con la ruleta cerrada el giro espera: lo gana con el primer puzzle que resuelva al reabrirla.
+  if (!await isOn('roulette_enabled')) return;
   const { c } = await db.get('SELECT COUNT(DISTINCT day_key) AS c FROM game_results WHERE user_id = ?', [refereeId]);
-  if (Number(c) < await getNumber('referral_valid_days') || !await reach('validated_at')) return;
+  if (Number(c) < await getNumber('referral_valid_days') || !await reach(ref, 'validated_at')) return;
   const spins = Math.floor(await getNumber('referral_valid_spins'));
   if (spins <= 0) return;
   await db.run('UPDATE users SET bonus_spins = bonus_spins + ? WHERE id = ?', [spins, ref.referrer_id]);
@@ -91,7 +105,7 @@ async function creditBonus(referrerId, refereeId, kind, amountU, description) {
 
 async function pay(userId, bonusId, amountU, currency, description) {
   await credit(userId, 'referral_bonus', amountU, { currency, refType: 'referral_bonus', refId: bonusId, description });
-  await notify(userId, 'Bonificación recibida', `${description}: +${u2n(amountU).toFixed(2)} ${currency}`, 'prize');
+  await notify(userId, 'Bonificación recibida', `${description}: +${u2n(amountU).toFixed(amountU % 100 ? 4 : 2)} ${currency}`, 'prize');
 }
 
-module.exports = { onRegister, onFirstPlan, onPuzzleReward, onPuzzleDay, releaseBonus };
+module.exports = { onRegister, onFirstPlan, onPuzzleReward, onPuzzleDay, checkGuest, releaseBonus };

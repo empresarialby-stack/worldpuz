@@ -10,12 +10,16 @@ import { cpz, dateTime } from '../format';
 
 const ANN_KINDS = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado', payment: 'Día de pago' };
 const YES_NO = [['1', 'Sí'], ['0', 'No']];
-const TEXT = ['coin_name', 'coin_symbol', 'support_email', 'legal_name', 'legal_email'];
+const TEXT = ['coin_name', 'coin_symbol', 'support_email', 'legal_name', 'legal_email', 'telegram_url', 'whatsapp_url'];
 // [clave, etiqueta, permiso]
 const TABS = [['general', 'Moneda y premios', 'settings'], ['networks', 'Billeteras y redes', 'settings'], ['payments', 'Métodos de pago', 'settings'],
   ['anns', 'Comunidad', 'community'], ['security', 'Seguridad'], ['audit', 'Auditoría', 'audit']];
 // [clave, etiqueta, ayuda, opciones]
 const GROUPS = [
+  ['Grupos de Telegram y WhatsApp', [
+    ['telegram_url', 'Enlace de Telegram', 'Por ejemplo https://t.me/tugrupo. Su botón sale en el perfil. Vacío: no sale'],
+    ['whatsapp_url', 'Enlace de WhatsApp', 'Por ejemplo https://chat.whatsapp.com/… Su botón sale en el perfil. Vacío: no sale']
+  ]],
   ['Cuentas', [
     ['google_only_signup', 'Cuentas nuevas solo con Google', 'Empieza a valer al configurar Google en el servidor', YES_NO],
     ['google_to_withdraw', 'Google obligatorio para retirar', 'Quien entró antes con contraseña lo vincula en su perfil', YES_NO],
@@ -43,10 +47,10 @@ const GROUPS = [
     ['roulette_ad_for_plans', 'Anuncio en la ruleta también con plan', null, YES_NO]
   ]],
   ['Referidos', [
-    ['referral_approved_coins', 'Monedas por invitado aprobado', 'Se pagan a quien invita cuando su invitado resuelve su primer puzzle'],
+    ['referral_approved_coins', 'Monedas por invitado válido', 'Se pagan a quien invita cuando su invitado verifica su cuenta con Google y completa todos sus puzzles de un día'],
     ['bonus_registration_coins', 'Bono extra por invitado'],
     ['bonus_registration_release', 'Cuándo se paga el bono extra', null, [['on_first_plan', 'Cuando compra su primer plan'], ['immediate', 'Al registrarse']]],
-    ['bonus_first_plan_pct', 'Bono por su primer plan (% del precio)'], ['commission_puzzle_pct', 'Comisión de sus puzzles (%)'],
+    ['bonus_first_plan_pct', 'Bono por su primer plan (% del precio)'], ['commission_puzzle_pct', 'Comisión de sus puzzles con plan (%)', 'De lo que el invitado cobra por cada puzzle. No se le descuenta'],
     ['referral_valid_days', 'Días con puzzle para ganar el giro', 'Días distintos en los que el invitado resuelve al menos un puzzle'],
     ['referral_valid_spins', 'Giros gratis al cumplir esos días']
   ]],

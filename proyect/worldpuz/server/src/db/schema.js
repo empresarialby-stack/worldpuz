@@ -308,9 +308,12 @@ ALTER TABLE announcements DROP CONSTRAINT IF EXISTS announcements_kind_check;
 ALTER TABLE users          ADD COLUMN IF NOT EXISTS bonus_spins INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE roulette_spins ADD COLUMN IF NOT EXISTS bonus       SMALLINT NOT NULL DEFAULT 0;
 ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS validated_at TEXT;
--- approved_at: resolvió su primer puzzle. ranked_at: completó todos los de un día y suma en el ranking.
+-- day_done_at: completó todos sus puzzles de un día. Con eso y Google es un invitado válido:
+-- approved_at (cobra quien lo invitó) y ranked_at (suma en el ranking).
 ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS approved_at TEXT;
 ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS ranked_at TEXT;
+ALTER TABLE referrals      ADD COLUMN IF NOT EXISTS day_done_at TEXT;
+ALTER TABLE game_results   ADD COLUMN IF NOT EXISTS with_plan SMALLINT NOT NULL DEFAULT 0;
 ALTER TABLE referral_bonuses DROP CONSTRAINT IF EXISTS referral_bonuses_kind_check;
 
 -- Equipo de administración: role es owner, admin o moderator.
@@ -479,6 +482,45 @@ CREATE INDEX IF NOT EXISTS idx_ad_tasks_user ON ad_tasks(user_id) WHERE used_kin
 -- provider: 'own' es el anuncio de la web; 'lootably', la visita a su muro.
 ALTER TABLE ad_views ADD COLUMN IF NOT EXISTS provider TEXT NOT NULL DEFAULT 'own';
 
+-- Tareas que pone la administración y racha diaria (lib/tasks.js).
+CREATE TABLE IF NOT EXISTS tasks (
+  id          SERIAL PRIMARY KEY,
+  kind        TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  url         TEXT NOT NULL DEFAULT '',
+  coins       BIGINT NOT NULL,
+  seconds     INTEGER NOT NULL DEFAULT 0,
+  review      SMALLINT NOT NULL DEFAULT 0,
+  daily_limit INTEGER NOT NULL DEFAULT 0,
+  active      SMALLINT NOT NULL DEFAULT 1,
+  archived    SMALLINT NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT ${NOW_ISO}
+);
+CREATE TABLE IF NOT EXISTS task_claims (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id),
+  task_id     INTEGER NOT NULL REFERENCES tasks(id),
+  coins       BIGINT NOT NULL,
+  status      TEXT NOT NULL CHECK (status IN ('started','review','paid','rejected')),
+  day_key     TEXT NOT NULL,
+  started_ms  BIGINT NOT NULL,
+  answer      TEXT NOT NULL DEFAULT '',
+  note        TEXT NOT NULL DEFAULT '',
+  resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_task_claims_user ON task_claims(user_id, task_id);
+CREATE INDEX IF NOT EXISTS idx_task_claims_task ON task_claims(task_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS task_claims_one_open ON task_claims(user_id, task_id) WHERE status IN ('started','review');
+CREATE TABLE IF NOT EXISTS streak_days (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  day_key TEXT NOT NULL,
+  day     INTEGER NOT NULL,
+  coins   BIGINT NOT NULL,
+  PRIMARY KEY (user_id, day_key)
+);
+ALTER TABLE ad_views DROP CONSTRAINT IF EXISTS ad_views_kind_check; -- también hay anuncios de tareas
+
 CREATE TABLE IF NOT EXISTS app_secrets (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -489,7 +531,7 @@ const TABLES = ['users', 'plans', 'user_plans', 'puzzles', 'game_sessions', 'gam
   'transactions', 'deposits', 'withdrawals', 'referrals', 'referral_bonuses', 'notifications',
   'support_tickets', 'support_messages', 'announcements', 'admin_users', 'audit_logs', 'activity_log',
   'settings', 'roulette_prizes', 'roulette_spins', 'ad_views', 'swaps', 'deposit_proofs', 'app_secrets',
-  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'duels', 'user_photos', 'user_devices', 'email_codes', 'email_sends', 'ad_tasks'];
+  'events', 'event_results', 'event_winners', 'ranking_rounds', 'ranking_winners', 'duels', 'user_photos', 'user_devices', 'email_codes', 'email_sends', 'ad_tasks', 'tasks', 'task_claims', 'streak_days'];
 
 async function ensureSchema(execFn) {
   await execFn(DDL);

@@ -6,22 +6,28 @@ const { credit, lockUser } = require('./ledger');
 const { activePlan } = require('./plans');
 const { logActivity } = require('./activity');
 const { payPuzzle, afterPayout } = require('./game');
+const tasks = require('./tasks');
 const lootably = require('./lootably');
 
 // Premios pendientes de canjear y anuncios.
 // Con Lootably conectado, cada premio gasta una tarea que Lootably haya confirmado. Si a alguien no
 // le salen anuncios, pasados unos minutos (lootably_fallback_minutes) puede ver el de la web.
 // Sin Lootably solo está el de la web, simulado: se comprueba que pasó el tiempo mínimo.
-const KINDS = ['puzzle', 'spin'];
+const KINDS = ['puzzle', 'spin']; // los que salen en «Premios por canjear»
 
 const FIND = {
   puzzle: `SELECT r.id, r.reward_coins AS coins, p.name AS label, r.completed_at AS created_at
            FROM game_results r JOIN puzzles p ON p.id = r.puzzle_id
            WHERE r.user_id = ? AND r.claim_status = 'pending'`,
-  spin: `SELECT id, coins, label, created_at FROM roulette_spins WHERE user_id = ? AND status = 'pending'`
+  spin: `SELECT id, coins, label, created_at FROM roulette_spins WHERE user_id = ? AND status = 'pending'`,
+  // Una tarea de anuncio empezada (lib/tasks.js).
+  task: `SELECT c.id, c.coins, t.title AS label FROM task_claims c JOIN tasks t ON t.id = c.task_id AND t.kind = 'ad' AND t.active = 1 AND t.archived = 0
+         WHERE c.user_id = ? AND c.status = 'started'`
 };
+const ID = { puzzle: 'r.id', spin: 'id', task: 'c.id' };
 
 async function needsAd(kind, userId) {
+  if (kind === 'task') return true; // la tarea es ver el anuncio
   const plan = await activePlan(userId);
   if (!plan) return true;
   return isOn(kind === 'spin' ? 'roulette_ad_for_plans' : 'puzzle_ad_for_plans');
@@ -39,9 +45,8 @@ async function listPending(userId) {
 }
 
 async function findPending(kind, userId, refId) {
-  if (!KINDS.includes(kind)) throw badRequest('Tipo de premio no válido');
-  const idCol = kind === 'puzzle' ? 'r.id' : 'id';
-  const row = await db.get(`${FIND[kind]} AND ${idCol} = ?`, [userId, Number(refId) || 0]);
+  if (!Object.hasOwn(FIND, kind)) throw badRequest('Tipo de premio no válido');
+  const row = await db.get(`${FIND[kind]} AND ${ID[kind]} = ?`, [userId, Number(refId) || 0]);
   if (!row) throw badRequest('Este premio ya se canjeó o no existe', 'NOT_PENDING');
   return row;
 }
@@ -87,14 +92,15 @@ async function claim(userId, { kind, refId, adId, token }) {
     if (kind === 'puzzle') {
       await db.run("UPDATE game_results SET claim_status = 'claimed' WHERE id = ?", [row.id]);
       await payPuzzle(userId, row.id, row.label, Number(row.coins));
-    } else {
+    } else if (kind === 'task') await tasks.payStarted(userId, row.id);
+    else {
       await db.run("UPDATE roulette_spins SET status = 'claimed', claimed_at = ? WHERE id = ?", [new Date().toISOString(), row.id]);
       await credit(userId, 'roulette', Number(row.coins), { currency: 'CPZ', refType: 'spin', refId: row.id, description: `Ruleta: ${row.label}` });
     }
     return { row, user };
   });
   if (kind === 'spin') await logActivity('roulette', user, 'ganó en la ruleta', Number(row.coins));
-  await afterPayout(userId, 'Premio canjeado', `+${u2n(row.coins).toFixed(2)} CPZ`);
+  if (kind !== 'task') await afterPayout(userId, 'Premio canjeado', `+${u2n(row.coins).toFixed(2)} CPZ`);
   return { coins: u2n(row.coins) };
 }
 
