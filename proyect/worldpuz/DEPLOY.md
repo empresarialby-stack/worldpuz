@@ -109,7 +109,7 @@ quita en **Ajustes, Cuentas**.
 1. En [My Apps](https://aoytasks.com/publisher/apps) crea la app: URL `https://worldpuzz.com`, moneda `CPZ`, 4 decimales.
 2. **Exchange Rate** son los CPZ que recibe el usuario por cada dólar que te pagan a ti, además del premio que desbloquea. Con 1 CPZ = 0,001 USDT,
    `1000` le daría todo, `300` el 30 % y `1` casi nada. Si cambias el valor del CPZ en Ajustes, cambia también este número.
-3. **Postback URL**: la que sale en **Ajustes, Anuncios y ruleta**.
+3. **Postback URL**: `https://worldpuzz.com/api/aoytasks/postback`. AoyTasks solo admite el dominio registrado, y `render.yaml` reenvía esa dirección a la API. Si cambia la API, cámbiala también ahí.
 4. Completa **Verify ownership**.
 5. En Render, en la API, pon la clave de la app en `AOYTASKS_API_KEY` y la Secret Key en `AOYTASKS_SECRET`. No publiques la Secret Key: quien la tenga puede crear saldo.
 6. Haz una tarea con tu cuenta y comprueba que se desbloquea el premio. Si no, en los registros de Render sale el motivo.

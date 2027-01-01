@@ -5,7 +5,6 @@ import { useAdmin } from './AdminApp';
 import { useLive } from './live';
 import { Card, Button, Field, Empty, Modal, Loader } from '../components/UI';
 import Icon from '../components/Icons';
-import { API_BASE } from '../api';
 import { cpz, dateTime } from '../format';
 
 const ANN_KINDS = { news: 'Noticia', announcement: 'Anuncio', update: 'Novedad', official: 'Comunicado', payment: 'Día de pago' };
@@ -333,7 +332,8 @@ export default function Settings() {
 }
 
 // Qué red de anuncios está conectada, lo que ha confirmado y la dirección que hay que pegar en su panel.
-const postbackUrl = `${API_BASE || window.location.origin}/api/aoytasks/postback`;
+// Va en el dominio de la web, el único que AoyTasks acepta; render.yaml lo reenvía a la API.
+const postbackUrl = `${window.location.origin}/api/aoytasks/postback`;
 function AdwallStatus() {
   const [s, setS] = useState(null);
   useEffect(() => { adminApi('/settings/adwall').then(setS).catch(() => {}); }, []);
