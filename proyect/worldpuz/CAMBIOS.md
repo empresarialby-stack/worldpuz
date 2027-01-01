@@ -1,9 +1,14 @@
-# Cambios de la primera versión de Worldpuz
+# Cambios de la primera versión de Worldpuzz
 
 30 de diciembre de 2026
 
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
+
+## Nuevo nombre: Worldpuzz (1 de enero de 2027)
+
+- La web, el panel, las páginas legales y las noticias ya publicadas dicen «Worldpuzz», con dos zetas, como el dominio.
+- El correo del código lo manda tu script de Google: para que también lo diga hay que volver a pegar [gmail-codigos.gs](server/tools/gmail-codigos.gs) y publicar una versión nueva.
 
 ## Web en Render con dominio propio (1 de enero de 2027)
 

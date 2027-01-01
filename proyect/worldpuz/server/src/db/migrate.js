@@ -180,6 +180,13 @@ async function migrateGuestRules() {
   });
 }
 
+// La web pasó de llamarse Worldpuz a Worldpuzz: también en las noticias ya publicadas. Una sola vez.
+async function renameSite() {
+  const first = await db.run("INSERT INTO settings (key, value) VALUES ('site_name_v2', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+  if (!first.changes) return;
+  await db.run("UPDATE announcements SET title = regexp_replace(title, '\\mWorldpuz\\M', 'Worldpuzz', 'g'), body = regexp_replace(body, '\\mWorldpuz\\M', 'Worldpuzz', 'g')");
+}
+
 async function migrate() {
   await migrateCoins();
   await snapshotPlans();
@@ -196,6 +203,7 @@ async function migrate() {
   await grantOnce('tasks_permission_v1', 'tasks', (has) => has.includes('roulette'));
   await closeRoulette();
   await startDeviceRule();
+  await renameSite();
   await closeDataApi();
 }
 
