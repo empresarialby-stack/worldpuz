@@ -78,7 +78,7 @@ async function seed() {
     await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', [k, String(v)]);
   }
 
-  if (await isEmpty('plans')) {
+  if (await isEmpty('plans') && !(await db.get("SELECT 1 AS x FROM settings WHERE key = 'plans_cleared'"))) {
     const value = Number(DEFAULTS.coin_value_usdt);
     for (const [level, name, price, daily, puzzles, rpp] of PLANS) {
       await db.run(`INSERT INTO plans (id, level, name, price_usdt, daily_profit_usdt, reward_per_puzzle_usdt, puzzles_per_day, duration_days, daily_coins, reward_coins)
