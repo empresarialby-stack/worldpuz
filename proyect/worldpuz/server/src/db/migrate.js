@@ -57,7 +57,8 @@ async function ensureJwtSecret() {
 }
 
 // Reinicios pedidos por Robert: borran usuarios y actividad, cada uno una sola vez. Conservan
-// administradores, planes, puzzles, tareas, ruleta, avisos públicos, ajustes y los eventos sin terminar.
+// administradores, puzzles, tareas, ruleta, avisos públicos, ajustes y los eventos sin terminar. El segundo
+// borra también los planes en venta (`extra`): los pone él desde el panel.
 // Antes guardan una copia de cada tabla en el esquema indicado. Los ids no se reinician, para que una
 // sesión antigua nunca coincida con una cuenta nueva.
 const RESET_TABLES = [
@@ -68,20 +69,22 @@ const RESET_TABLES = [
 ];
 const ENDED_EVENTS = "status IN ('finished','cancelled')";
 
-async function resetOnce(key, backup) {
+async function resetOnce(key, backup, extra = []) {
+  const tables = [...RESET_TABLES, ...extra];
   await db.tx(async () => {
     const first = await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', [key, new Date().toISOString()]);
     if (!first.changes) return;
     if (!(await db.get('SELECT 1 AS x FROM users LIMIT 1'))) return;
-    await db.run(`LOCK TABLE ${RESET_TABLES.join(', ')}, events IN ACCESS EXCLUSIVE MODE`);
+    await db.run(`LOCK TABLE ${tables.join(', ')}, events IN ACCESS EXCLUSIVE MODE`);
     // Con dinero de alguien por resolver no se borra nada: el arranque falla y Render conserva la versión anterior.
     const { d, w } = await db.get(`SELECT (SELECT COUNT(*) FROM deposits WHERE status = 'pending') AS d,
       (SELECT COUNT(*) FROM withdrawals WHERE status NOT IN ('completed','rejected')) AS w`);
     if (d || w) throw new Error(`Reinicio detenido, no se ha borrado nada: hay ${d} depósitos y ${w} retiros sin resolver en Finanzas`);
     await db.run(`CREATE SCHEMA ${backup}`);
-    for (const t of [...RESET_TABLES, 'events']) await db.run(`CREATE TABLE ${backup}.${t} AS TABLE public.${t}`);
-    await db.run(`TRUNCATE ${RESET_TABLES.join(', ')}`); // sin CASCADE: falla si algo quedara fuera
+    for (const t of [...tables, 'events']) await db.run(`CREATE TABLE ${backup}.${t} AS TABLE public.${t}`);
+    await db.run(`TRUNCATE ${tables.join(', ')}`); // sin CASCADE: falla si algo quedara fuera
     await db.run(`DELETE FROM events WHERE ${ENDED_EVENTS}`);
+    if (extra.includes('plans')) await setSetting('plans_cleared', '1'); // para que seed.js no ponga los de ejemplo
     console.log(`[worldpuz] Usuarios y actividad a cero (copia en ${backup})`);
   });
 }
@@ -202,7 +205,7 @@ async function migrate() {
   await enforceSinglePlan();
   await ensureJwtSecret();
   await resetOnce('launch_reset_v1', 'respaldo_lanzamiento');
-  await resetOnce('domain_reset_v1', 'respaldo_dominio');
+  await resetOnce('domain_reset_v1', 'respaldo_dominio', ['plans']);
   await fixSupportEmail();
   await migrateReferralSteps();
   await migrateGuestRules();

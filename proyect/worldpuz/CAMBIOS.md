@@ -16,8 +16,9 @@
 
 ## Reinicio a cero y paso a worldpuzz.com
 
-- Borra una sola vez las cuentas de usuario y toda su actividad: saldos, planes comprados, depósitos, retiros, invitados, partidas, rankings y soporte. También los eventos terminados o cancelados y el registro de auditoría.
-- Conserva administradores, planes, puzzles, tareas, ruleta, noticias, ajustes y los eventos sin terminar.
+- Borra una sola vez las cuentas de usuario y toda su actividad: saldos, planes comprados, depósitos, retiros, invitados, partidas, rankings y soporte. También los planes en venta, los eventos terminados o cancelados y el registro de auditoría.
+- Los planes nuevos se crean en **Administración, Planes**. Mientras no haya ninguno, la web dice que no hay planes a la venta.
+- Conserva administradores, puzzles, tareas, ruleta, noticias, ajustes y los eventos sin terminar.
 - Antes guarda una copia en Supabase, en el esquema `respaldo_dominio`. Tiene datos personales: conviene borrarla cuando ya no haga falta.
 - Si queda un depósito o un retiro sin resolver en **Finanzas**, no borra nada y Render mantiene la versión anterior.
 - La dirección antigua, `worldpuz.vercel.app`, lleva a la misma página de `worldpuzz.com`.
