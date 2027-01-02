@@ -31,6 +31,7 @@ Variables de entorno:
 | `GOOGLE_CLIENT_ID` | Recomendada | Cuentas nuevas solo con Google (apartado 5). Sin ella se siguen creando con usuario y contraseña |
 | `MAIL_SCRIPT_URL` | No | Código de verificación por correo desde tu Gmail (apartado 6). Sin ella no se pide código |
 | `OIII_API_KEY`, `OIII_SECRET` | No | Anuncios y tareas de oiii (apartado 7). Sin las dos se ve el anuncio de prueba |
+| `OIII_API_TOKEN` | No | Abre un anuncio de oiii directamente, sin elegirlo de una lista |
 | `LOOTABLY_WALL_URL`, `LOOTABLY_SECRET` | No | Lo mismo con Lootably, si algún día aceptan la web |
 
 `PORT` lo pone la plataforma.
@@ -111,7 +112,8 @@ quita en **Ajustes, Cuentas**.
    `1000` le daría todo, `300` el 30 % y `1` casi nada. Si cambias el valor del CPZ en Ajustes, cambia también este número.
 3. **Postback URL**: `https://worldpuzz.com/api/oiii/postback`. `render.yaml` la reenvía a la API. Si cambia la API, cámbiala también ahí.
 4. En Render, en la API, pon la clave de la app en `OIII_API_KEY` y la Secret Key en `OIII_SECRET`. No publiques la Secret Key: quien la tenga puede crear saldo.
-5. Envía un postback de prueba desde oiii: debe responder `ok`. Después haz una tarea con tu cuenta y comprueba que se desbloquea el premio.
+5. Para que el anuncio se abra solo, sin elegirlo de una lista, activa **Allow API** en la app de oiii y pon su Bearer token en `OIII_API_TOKEN`. Sin él sale la lista.
+6. Envía un postback de prueba desde oiii: debe responder `ok`. Después haz una tarea con tu cuenta y comprueba que se desbloquea el premio.
 
 Si la red anula una tarea, se descuentan sus CPZ al usuario. Para Lootably el aviso va a `/api/lootably/postback` con sus parámetros.
 AoyTasks se retiró: sus claves (`AOYTASKS_API_KEY`, `AOYTASKS_SECRET`) solo sirven para avisos de tareas ya hechas y se pueden borrar de Render pasado un mes.
