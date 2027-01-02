@@ -367,6 +367,7 @@ button.linkcard { width: 100%; font: inherit; cursor: pointer; }
 .ad-slot { position: relative; overflow: hidden; display: grid; justify-items: center; gap: 10px; padding: 34px 16px; margin-bottom: 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); text-align: center; }
 .ad-slot > small { position: absolute; top: 8px; left: 10px; }
 .ad-wall { display: grid; gap: 12px; margin-bottom: 14px; }
+.ad-frame { width: 100%; height: clamp(320px, 56svh, 620px); background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
 .ad-count { min-height: 23px; color: var(--muted); }
 .ad-bar { position: absolute; inset: auto 0 0; height: 5px; background: var(--accent); transform-origin: left; animation: fill linear both; }
 @keyframes fill { from { transform: scaleX(0); } }

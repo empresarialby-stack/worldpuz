@@ -22,7 +22,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://worldpuz-api-911q.onrender.com; connect-src 'self' https://worldpuz-api-911q.onrender.com wss://worldpuz-api-911q.onrender.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://worldpuz-api-911q.onrender.com; connect-src 'self' https://worldpuz-api-911q.onrender.com wss://worldpuz-api-911q.onrender.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/ https://aoytasks.com; object-src blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         },
         {
           "key": "X-Frame-Options",

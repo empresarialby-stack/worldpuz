@@ -5,6 +5,9 @@ import { useApp } from '../context/AppContext';
 import { Button, Coins, Modal } from './UI';
 import Icon, { LogoMark } from './Icons';
 
+// Muros que se ven dentro de la web. Los demás se abren en otra pestaña (la CSP solo admite este).
+const EMBED = /^https:\/\/aoytasks\.com\//;
+
 // Premios sin canjear del usuario.
 export function usePending(kind) {
   const [pending, setPending] = useState([]);
@@ -96,16 +99,27 @@ export default function AdClaim({ prize, onClose, onDone }) {
 
   const ready = left === 0;
   const wall = ad?.provider === 'wall';
+  const embed = wall && !ready && EMBED.test(ad.url);
   return (
-    <Modal open title={!prize.needsAd ? 'Canjear premio' : wall ? 'Completa un anuncio o una tarea' : 'Mira el anuncio para canjear'} onClose={onClose}>
+    <Modal open title={!prize.needsAd ? 'Canjear premio' : wall ? 'Completa un anuncio o una tarea' : 'Mira el anuncio para canjear'} wide={embed} onClose={onClose}>
       {prize.needsAd && wall && (
         <div className="ad-wall">
           {ready
             ? <p role="status"><b>Tarea confirmada.</b> Ya puedes canjear tu premio.</p>
             : (
               <>
-                <p>Se abre en otra pestaña. Completa un video o una tarea y vuelve aquí para canjear tu premio.</p>
-                <a className="btn btn-primary btn-block" href={ad.url} target="_blank" rel="noopener"><Icon name="play" size={18} /> Ver anuncios y tareas</a>
+                {embed ? (
+                  <>
+                    <p>Completa un anuncio o una tarea aquí mismo para canjear tu premio.</p>
+                    <iframe className="ad-frame" src={ad.url} title="Anuncios y tareas" allow="autoplay; fullscreen" />
+                    <a className="muted small center" href={ad.url} target="_blank" rel="noopener">¿No carga? Ábrelo en otra pestaña</a>
+                  </>
+                ) : (
+                  <>
+                    <p>Se abre en otra pestaña. Completa un video o una tarea y vuelve aquí para canjear tu premio.</p>
+                    <a className="btn btn-primary btn-block" href={ad.url} target="_blank" rel="noopener"><Icon name="play" size={18} /> Ver anuncios y tareas</a>
+                  </>
+                )}
                 <p className="muted small" role="status">Esperando la confirmación. Puede tardar unos minutos y te avisaremos en la campana.</p>
               </>
             )}
