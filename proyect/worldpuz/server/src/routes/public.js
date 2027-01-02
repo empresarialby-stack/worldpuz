@@ -46,7 +46,7 @@ router.get('/lootably/postback', async (req, res) => {
   res.status(status).type('text/plain').send(status === 200 ? '1' : '0');
 });
 
-// Lo mismo con AoyTasks y oiii, que mandan un formulario y esperan exactamente «ok».
+// Lo mismo con AoyTasks y oiii, ya retiradas, que mandan un formulario y esperan exactamente «ok».
 router.all('/:network(aoytasks|oiii)/postback', express.urlencoded({ extended: false, limit: '20kb' }), multer({ limits: { fieldSize: 20000, fields: 40 } }).none(), async (req, res) => {
   const status = await adwall.postback(req.params.network, { ...req.query, ...req.body });
   res.status(status).type('text/plain').send(status === 200 ? 'ok' : 'error');

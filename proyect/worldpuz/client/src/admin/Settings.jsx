@@ -333,9 +333,7 @@ export default function Settings() {
   );
 }
 
-// Qué red de anuncios está conectada, lo que ha confirmado y la dirección que hay que pegar en su panel.
-// Va en el dominio de la web; render.yaml lo reenvía a la API.
-const postbackUrl = `${window.location.origin}/api/oiii/postback`;
+// Qué red de anuncios está conectada y lo que ha confirmado.
 function AdwallStatus() {
   const [s, setS] = useState(null);
   useEffect(() => { adminApi('/settings/adwall').then(setS).catch(() => {}); }, []);
@@ -344,8 +342,7 @@ function AdwallStatus() {
     <>
       <p className="muted small">{s.network
         ? `${s.network} en marcha. En 30 días: ${s.tasks} tareas, ${s.revenueUsd.toFixed(2)} USD para la web y ${cpz(s.coins)} CPZ para los usuarios.`
-        : 'No hay ninguna red conectada: se ve el anuncio de prueba. Faltan OIII_API_KEY y OIII_SECRET en el servidor.'}</p>
-      <Field label="Postback URL para oiii" hint="Cópiala al crear la app en su web"><input className="input" readOnly value={postbackUrl} onFocus={e => e.target.select()} /></Field>
+        : 'No hay ninguna red conectada: se ve el anuncio de prueba.'}</p>
     </>
   );
 }

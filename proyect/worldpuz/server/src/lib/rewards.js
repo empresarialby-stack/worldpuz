@@ -61,9 +61,8 @@ async function openAd(userId, kind, refId, provider) {
 }
 
 // Primer paso del canje. Devuelve { ready }, el muro de la red o el anuncio de la web.
-// `own` pide el de la web cuando en el muro no hay nada para ese usuario. Sin `visitor` (conexión y
-// navegador) solo se mira si ya está listo, sin pedir anuncios a la red.
-async function startAd(userId, kind, refId, { own = false, visitor } = {}) {
+// `own` pide el de la web cuando en el muro no hay nada para ese usuario.
+async function startAd(userId, kind, refId, { own = false } = {}) {
   const row = await findPending(kind, userId, refId);
   if (await adwall.active()) {
     if (await adwall.unusedTasks(userId) > 0) return { provider: 'wall', ready: true };
@@ -77,7 +76,7 @@ async function startAd(userId, kind, refId, { own = false, visitor } = {}) {
     const waitMs = Math.max(0, Number(first.started_ms) + minutes * 60000 - Date.now());
     if (!own) {
       const walls = adwall.walls(userId);
-      return { provider: 'wall', url: walls[0].url, walls, ads: visitor ? await adwall.directAds(userId, visitor) : [], ownInMs: minutes > 0 ? waitMs : null };
+      return { provider: 'wall', url: walls[0].url, walls, ownInMs: minutes > 0 ? waitMs : null };
     }
     if (minutes <= 0 || waitMs > 0) throw badRequest('Completa un anuncio o una tarea para canjear el premio', 'AD_REQUIRED');
   }
