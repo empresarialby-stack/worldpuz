@@ -7,6 +7,7 @@ import ConfirmGoogle from './components/ConfirmGoogle';
 import BottomNav from './components/BottomNav';
 
 import { inTelegram, telegramId } from './telegram';
+import Payments from './pages/Payments';
 import { EnterPass, TelegramEntry } from './pages/Telegram';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -88,7 +89,7 @@ export default function App() {
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   // También con una sesión abierta que no es la de este Telegram: hay que unirla.
-  const entry = inTelegram && user?.telegramId !== telegramId && !/^\/(privacy|terms|admin)/.test(pathname);
+  const entry = inTelegram && user?.telegramId !== telegramId && !/^\/(privacy|terms|payments|admin)/.test(pathname);
   return (
     <ErrorBoundary>
       <ConnectionBanner />
@@ -104,6 +105,7 @@ export default function App() {
             <Route path="/plans" element={<Plans />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
+            <Route path="/payments" element={<Payments />} />
             <Route element={<RequireAuth />}>
               <Route element={<RequireGoogle />}>
                 <Route path="/play" element={<Play />} />

@@ -7,6 +7,7 @@ const { notify, audit, logActivity } = require('../../lib/activity');
 const { PROOF_DIR, sendProof } = require('../../lib/deposits');
 const { touch } = require('../../lib/live');
 const { tellAfter } = require('../../lib/admin-events');
+const { readTxid } = require('../../lib/payments');
 
 const router = express.Router();
 router.use(tellAfter((req) => req.path.split('/')[1])); // las demás pantallas abiertas se ponen al día
@@ -73,7 +74,7 @@ router.get('/withdrawals', async (req, res) => {
   res.json(rows.map(d => ({
     id: d.id, username: d.username, userId: d.user_id,
     amount: u2n(Number(d.amount_usdt)), fee: u2n(Number(d.fee_usdt)), net: u2n(Number(d.net_usdt)),
-    network: d.network, address: d.address, status: d.status, note: d.note,
+    network: d.network, address: d.address, status: d.status, note: d.note, txid: d.txid,
     createdAt: d.created_at, reviewedAt: d.reviewed_at, completedAt: d.completed_at
   })));
 });
@@ -117,11 +118,13 @@ router.post('/withdrawals/:id/approve', async (req, res) => {
 router.post('/withdrawals/:id/complete', async (req, res) => {
   const w = await loadWithdrawal(req.params.id, ['processing']);
   const u = await db.get('SELECT id, username FROM users WHERE id = ?', [w.user_id]);
-  const r = await db.run("UPDATE withdrawals SET status = 'completed', completed_at = ? WHERE id = ? AND status = 'processing'", [NOW(), w.id]);
+  const txid = readTxid(w.network, req.body?.txid);
+  const r = await db.run("UPDATE withdrawals SET status = 'completed', completed_at = ?, txid = ? WHERE id = ? AND status = 'processing'", [NOW(), txid, w.id])
+    .catch(e => { throw e.code === '23505' ? badRequest('Ese hash ya está en otro retiro', 'TXID_USED') : e; });
   if (!r.changes) throw badRequest('El retiro ya estaba completado');
   await notify(u.id, 'Retiro completado', `${u2n(Number(w.net_usdt)).toFixed(2)} USDT enviados a tu billetera (${w.network}).`, 'withdrawal');
   await logActivity('withdrawal', u, 'completó un retiro', Number(w.net_usdt), 'USDT');
-  await audit(req.adminId, req.adminName, 'complete_withdrawal', 'withdrawal', w.id, '');
+  await audit(req.adminId, req.adminName, 'complete_withdrawal', 'withdrawal', w.id, { txid });
   res.json({ ok: true });
 });
 

@@ -87,12 +87,13 @@ export default function Withdrawals() {
           <div><dt>Red</dt><dd>{info.networks.find(x => x.key === network)?.name}</dd></div>
           <div><dt>Dirección</dt><dd className="break">{address}</dd></div>
         </dl>
-        <p className="muted small">El importe se aparta de tu saldo ahora. Si se rechaza la solicitud, vuelve a tu cuenta.</p>
+        <p className="muted small">El importe se aparta de tu saldo ahora. Si se rechaza la solicitud, vuelve a tu cuenta. Al pagarse, puede salir en la página pública de pagos con tu nombre recortado y el enlace a la transacción.</p>
         <Button className="btn-block" onClick={submit} disabled={busy}>{busy ? 'Enviando…' : 'Pedir retiro'}</Button>
       </Modal>
 
       <section className="card">
         <h2>Tus retiros</h2>
+        {config?.payments && <p className="muted small"><Link to="/payments">Ver los pagos hechos a todos los usuarios</Link></p>}
         {!history ? <Loader /> : history.length === 0 ? <Empty icon="withdraw" title="Sin retiros" /> : (
           <ul className="rows">
             {history.map(w => (

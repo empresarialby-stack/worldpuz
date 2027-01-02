@@ -498,6 +498,7 @@ await settings({ coin_value_usdt: 0.01, swap_fee_pct: 0 });
 await refuses('valor de moneda no válido', null, 'PUT', '/admin/settings', { coin_value_usdt: 'abc' }, admin);
 
 // Retiros
+const PAY_TX = 'ab12'.repeat(16);
 const addr = 'T' + 'A'.repeat(33);
 const wd = await Promise.all([1, 2].map(() => raw('POST', '/wallet/withdrawals', { amount: 30, network: 'TRC20', address: addr }, C.token)));
 let wC = await wallet(C);
@@ -510,7 +511,11 @@ check('al rechazar vuelve el saldo', near(wC.available, 38) && near(wC.pending, 
 await call('POST', '/wallet/withdrawals', { amount: 30, network: 'TRC20', address: addr }, C.token);
 id = (await call('GET', '/admin/finance/withdrawals', undefined, admin)).find(w => w.username === C.name && w.status === 'pending').id;
 const ap = await Promise.all([1, 2].map(() => raw('POST', `/admin/finance/withdrawals/${id}/approve`, {}, admin)));
-await call('POST', `/admin/finance/withdrawals/${id}/complete`, {}, admin);
+check('sin pagos con transacción la página pública está vacía', (await call('GET', '/payments')).count === 0);
+await refuses('un hash que no es de la red', 'TXID_BAD', 'POST', `/admin/finance/withdrawals/${id}/complete`, { txid: 'abc' }, admin);
+await call('POST', `/admin/finance/withdrawals/${id}/complete`, { txid: ` ${PAY_TX} ` }, admin);
+const paid = await call('GET', '/payments');
+check('el retiro pagado sale en la página pública, sin nombre completo ni billetera', paid.count === 1 && paid.users === 1 && paid.list[0].url.endsWith(PAY_TX) && paid.list[0].username.endsWith('***') && !JSON.stringify(paid).includes('address') && (await call('GET', '/config')).payments === true, paid);
 wC = await wallet(C);
 check('aprobar y completar', ap.filter(x => x.status === 200).length === 1 && near(wC.available, 8) && near(wC.pending, 0) && near(wC.totalWithdrawn, 30), { ap, wC });
 await refuses('retiro mínimo', null, 'POST', '/wallet/withdrawals', { amount: 1, network: 'TRC20', address: addr }, C.token);

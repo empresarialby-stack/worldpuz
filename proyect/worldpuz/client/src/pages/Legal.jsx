@@ -37,7 +37,8 @@ export function Privacy() {
         <p>Para que tu cuenta funcione, pagar premios y retiros, responderte y evitar trampas, por ejemplo varias cuentas en un mismo teléfono. No vendemos tus datos.</p>
       </Part>
       <Part title="Qué ven los demás">
-        <p>Tu nombre de usuario, tu foto y tus resultados pueden aparecer en rankings, eventos y batallas. En la actividad de Inicio tu nombre sale recortado. Tu correo, tu saldo y tu billetera no se muestran a otros usuarios.</p>
+        <p>Tu nombre de usuario, tu foto y tus resultados pueden aparecer en rankings, eventos y batallas. En la actividad de Inicio tu nombre sale recortado. Tu correo y tu saldo no se muestran a otros usuarios.</p>
+        <p>Cada retiro pagado puede salir en la página pública de <Link to="/payments">pagos</Link> con tu nombre recortado, la cantidad, la fecha y un enlace a la transacción. En ese registro de la red se ve la dirección de tu billetera.</p>
       </Part>
       <Part title="Quién más los recibe">
         <ul>
