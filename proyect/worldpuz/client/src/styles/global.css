@@ -480,6 +480,7 @@ button.linkcard { width: 100%; font: inherit; cursor: pointer; }
 .session-note { display: block; margin-top: 12px; text-align: center; }
 
 /* Ventanas y avisos */
+.video-wait { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; gap: 12px; background: var(--backdrop); color: #fff; font-weight: 600; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-end; justify-content: center; background: var(--backdrop); animation: fade .2s; }
 .modal { width: 100%; max-width: 460px; max-height: 90svh; overflow-y: auto; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); background: var(--surface); border: 1px solid var(--line); border-radius: 18px 18px 0 0; animation: rise .25s; outline: 0; }
 .modal-wide { max-width: 680px; }

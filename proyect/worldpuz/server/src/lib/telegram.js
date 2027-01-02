@@ -7,7 +7,7 @@ const { badRequest, token } = require('./util');
 // sustituye a la contraseña. https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
 const MAX_AGE_S = 24 * 3600;
 const ready = () => cfg.telegramBotToken !== '';
-const info = () => (ready() ? { url: cfg.telegramAppUrl } : null);
+const info = () => (ready() ? { url: cfg.telegramAppUrl, video: cfg.adsgramBlockId !== '' } : null);
 
 // Devuelve { id, name, start } o lanza un error si los datos no los firmó Telegram o son viejos.
 function readInitData(initData) {
