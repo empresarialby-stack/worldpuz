@@ -6,7 +6,7 @@ import TopBar from './components/TopBar';
 import ConfirmGoogle from './components/ConfirmGoogle';
 import BottomNav from './components/BottomNav';
 
-import { inTelegram } from './telegram';
+import { inTelegram, telegramId } from './telegram';
 import { EnterPass, TelegramEntry } from './pages/Telegram';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -87,7 +87,8 @@ export default function App() {
   const { toasts, user, booting } = useApp();
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
-  const entry = inTelegram && !user && !/^\/(privacy|terms|admin)/.test(pathname);
+  // También con una sesión abierta que no es la de este Telegram: hay que unirla.
+  const entry = inTelegram && user?.telegramId !== telegramId && !/^\/(privacy|terms|admin)/.test(pathname);
   return (
     <ErrorBoundary>
       <ConnectionBanner />

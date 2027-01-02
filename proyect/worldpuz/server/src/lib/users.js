@@ -23,7 +23,7 @@ async function getUserFull(userId) {
   return {
     id: u.id, username: u.username, email: u.email, avatarColor: u.avatar_color, photo: photoUrl(u.id, u.photo_version),
     refCode: u.ref_code, referredBy: u.referred_by, status: u.status, createdAt: u.created_at,
-    googleLinked: !!u.google_sub, telegramLinked: !!u.telegram_id, hasPassword: u.has_password, nameChangeFrom: nameChangeFrom(u.username_changed_at),
+    googleLinked: !!u.google_sub, telegramLinked: !!u.telegram_id, telegramId: u.telegram_id, hasPassword: u.has_password, nameChangeFrom: nameChangeFrom(u.username_changed_at),
     level: plan ? plan.level : 0,
     plan: plan ? { id: plan.id, name: plan.name, level: plan.level, expiresAt: plan.expires_at, puzzlesPerDay: plan.puzzles_per_day, change: changeView(plan) } : null
   };
