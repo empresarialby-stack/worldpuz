@@ -69,7 +69,7 @@ export default function GoogleButton({ onGoogle, busy = false }) {
       callback: (r) => { if (r?.credential) latest.current?.({ credential: r.credential }); }
     });
     window.google.accounts.id.renderButton(hostRef.current, {
-      type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center',
+      type: 'standard', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center',
       width: Math.min(320, hostRef.current.parentElement?.clientWidth || 320)
     });
   }, [classic, state, clientId]);
@@ -77,7 +77,7 @@ export default function GoogleButton({ onGoogle, busy = false }) {
   if (!clientId) return null;
   return (
     <div className="google-btn-wrap">
-      {IN_APP && <p className="note">Google no funciona dentro de esta aplicación. Abre worldpuz en Chrome o Safari para continuar.</p>}
+      {IN_APP && <p className="note">Google no funciona dentro de esta aplicación. Abre worldpuzz.com en Chrome o Safari para continuar.</p>}
       {state === 'failed'
         ? <p className="note" role="alert">No se pudo cargar el acceso con Google. <button type="button" className="btn btn-soft btn-sm" onClick={() => setAttempt(a => a + 1)}>Reintentar</button></p>
         : classic

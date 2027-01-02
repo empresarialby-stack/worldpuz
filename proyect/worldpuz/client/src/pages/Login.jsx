@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Button, Field } from '../components/UI';
-import { LogoMark } from '../components/Icons';
+import { BrandName, LogoMark } from '../components/Icons';
 import GoogleButton from '../components/GoogleButton';
 import CodeForm, { usePendingCode } from '../components/CodeForm';
 
@@ -57,9 +57,9 @@ export default function Login() {
   return (
     <div className="auth-shell">
       <div className="auth-card">
-        <Link to="/" className="auth-logo" aria-label="Volver a Inicio"><LogoMark size={56} /></Link>
+        <Link to="/" className="auth-logo brand" aria-label="WorldPuzz, volver a Inicio"><LogoMark size={56} /><BrandName /></Link>
         <div className="auth-intro">
-          <h1>{pending ? 'Verifica tu cuenta' : 'Entra en Worldpuzz'}</h1>
+          <h1>{pending ? 'Verifica tu cuenta' : 'Entra en WorldPuzz'}</h1>
         </div>
         {pending ? <CodeForm pending={pending} setPending={setPending} onDone={enterApp} /> : <>
         {problem && <p className="note" role="alert">{problem}</p>}

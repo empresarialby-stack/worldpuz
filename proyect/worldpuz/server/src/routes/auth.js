@@ -63,7 +63,7 @@ async function createUser(req, { username, email, hash = null, sub = null, refer
     await rememberDevice(req, id);
     await ensureWallet(id);
     if (referrer) await onRegister(id, referrer.id, (req.ip || '') === (referrer.register_ip || ''));
-    await notify(id, '¡Bienvenido a Worldpuzz!', welcome, 'account');
+    await notify(id, '¡Bienvenido a WorldPuzz!', welcome, 'account');
     return id;
   });
 }
@@ -108,7 +108,7 @@ async function finishRegister(req, { username, email, hash, ref }, verified) {
   const referrer = await findReferrer(ref);
   const userId = await createUser(req, { username, email, hash, referrer, verified, welcome: 'Completa desafíos de criptomonedas, consigue recompensas e invita amigos.' });
   const user = await getUserFull(userId);
-  await logActivity('register', { id: user.id, username: user.username }, 'se unió a Worldpuzz');
+  await logActivity('register', { id: user.id, username: user.username }, 'se unió a WorldPuzz');
   await tellRegister(user, referrer);
   return { token: await signUser(user), user };
 }
@@ -173,7 +173,7 @@ async function finishGoogle(req, { sub, email, ref, username }, verified) {
     welcome: 'Tu cuenta de Google está vinculada. Completa desafíos de criptomonedas, consigue recompensas e invita amigos.'
   });
   const full = await getUserFull(userId);
-  await logActivity('register', { id: full.id, username: full.username }, 'se unió a Worldpuzz con Google');
+  await logActivity('register', { id: full.id, username: full.username }, 'se unió a WorldPuzz con Google');
   await tellRegister(full, referrer);
   return { token: await signUser(full), user: full, created: true };
 }
@@ -206,7 +206,7 @@ async function checkLink({ userId, sub, email }) {
   if (!user) throw badRequest('Esta cuenta ya no está activa');
   if (user.google_sub) throw badRequest('Tu cuenta ya está vinculada a Google', 'ALREADY_LINKED');
   const other = await db.get('SELECT id FROM users WHERE id <> ? AND (google_sub = ? OR lower(email) = ?)', [userId, sub, email]);
-  if (other) throw badRequest('Esa cuenta de Google ya se usa en otra cuenta de Worldpuzz', 'GOOGLE_USED');
+  if (other) throw badRequest('Esa cuenta de Google ya se usa en otra cuenta de WorldPuzz', 'GOOGLE_USED');
 }
 
 async function finishLink(req, data, verified) {

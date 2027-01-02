@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Button, Field, Loader } from '../components/UI';
-import { LogoMark } from '../components/Icons';
+import { BrandName, LogoMark } from '../components/Icons';
 import GoogleButton from '../components/GoogleButton';
 import CodeForm, { usePendingCode } from '../components/CodeForm';
 
@@ -65,7 +65,7 @@ export default function Register() {
   return (
     <div className="auth-shell">
       <div className="auth-card">
-        <Link to="/" className="auth-logo" aria-label="Volver a Inicio"><LogoMark size={56} /></Link>
+        <Link to="/" className="auth-logo brand" aria-label="WorldPuzz, volver a Inicio"><LogoMark size={56} /><BrandName /></Link>
         <div className="auth-intro">
           <h1>{pending ? 'Verifica tu cuenta' : 'Crea tu cuenta'}</h1>
           {refParam && <p className="badge ok">Te invitaron con el código {refParam}</p>}

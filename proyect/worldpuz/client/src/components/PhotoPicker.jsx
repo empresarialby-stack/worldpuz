@@ -16,7 +16,7 @@ async function square(file) {
     const side = Math.min(img.naturalWidth, img.naturalHeight);
     const canvas = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE });
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#201f1a'; // fondo de las fotos con transparencia
+    ctx.fillStyle = '#edf2fc'; // fondo de las fotos con transparencia
     ctx.fillRect(0, 0, SIDE, SIDE);
     ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, SIDE, SIDE);
     const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', .86));

@@ -199,6 +199,16 @@ async function renameSite() {
   await db.run("UPDATE announcements SET title = regexp_replace(title, '\\mWorldpuz\\M', 'Worldpuzz', 'g'), body = regexp_replace(body, '\\mWorldpuz\\M', 'Worldpuzz', 'g')");
 }
 
+// Y de Worldpuzz a WorldPuzz, con el logo nuevo: noticias y avisos ya enviados. Una sola vez.
+async function renameSiteLogo() {
+  const first = await db.run("INSERT INTO settings (key, value) VALUES ('site_name_v3', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+  if (!first.changes) return;
+  await db.run("UPDATE activity_log SET message = replace(message, 'Worldpuzz', 'WorldPuzz') WHERE message LIKE '%Worldpuzz%'");
+  for (const t of ['announcements', 'notifications']) {
+    await db.run(`UPDATE ${t} SET title = replace(title, 'Worldpuzz', 'WorldPuzz'), body = replace(body, 'Worldpuzz', 'WorldPuzz') WHERE title LIKE '%Worldpuzz%' OR body LIKE '%Worldpuzz%'`);
+  }
+}
+
 // Los ajustes de Lootably pasan a valer para cualquier red de anuncios, con lo que hubiera guardado.
 async function renameAdSettings() {
   for (const k of ['enabled', 'fallback_minutes']) {
@@ -226,6 +236,7 @@ async function migrate() {
   await closeRoulette();
   await startDeviceRule();
   await renameSite();
+  await renameSiteLogo();
   await closeDataApi();
 }
 

@@ -5,6 +5,13 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Diseño blanco y azul, con modo oscuro (1 de enero de 2027)
+
+- La web y el panel pasan a blanco y azul. El modo oscuro es negro con el verde azulado del logo.
+- Se empieza en claro. El modo se cambia en **Perfil, Apariencia** y, en pantallas más anchas o sin haber entrado, con el botón de sol y luna de arriba, y se recuerda en cada teléfono.
+- El icono es el globo de piezas del logo y el nombre se escribe «WorldPuzz», también en las noticias y avisos ya publicados.
+- El correo del código lo manda tu script de Google: para que diga «WorldPuzz» hay que volver a pegar [gmail-codigos.gs](server/tools/gmail-codigos.gs).
+
 ## Anuncios de oiii (1 de enero de 2027)
 
 - Los anuncios y tareas son de oiii. AoyTasks se probó y se quitó. Se ven dentro de Worldpuzz, en la ventana del premio, y cada tarea confirmada desbloquea un premio. Si la red la anula después, se descuentan los CPZ que dio.

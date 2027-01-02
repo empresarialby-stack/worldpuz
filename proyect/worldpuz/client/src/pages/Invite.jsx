@@ -22,7 +22,7 @@ export default function Invite() {
   if (!data) return <Loader />;
 
   const link = `${window.location.origin}/register?ref=${data.code}`;
-  const text = 'Juega conmigo en Worldpuzz: completa puzzles y gana CoinsPuzz.';
+  const text = 'Juega conmigo en WorldPuzz: completa puzzles y gana CoinsPuzz.';
   const { config: c, stats: s } = data;
   const onPlan = c.registrationRelease === 'on_first_plan';
 
@@ -37,7 +37,7 @@ export default function Invite() {
           <CopyButton text={link} label="Copiar enlace" />
           <CopyButton text={data.code} label="Copiar código" />
           <a className="btn btn-primary" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`}><Icon name="whatsapp" size={17} filled /> WhatsApp</a>
-          {navigator.share && <Button variant="soft" onClick={() => navigator.share({ title: 'Worldpuzz', text, url: link }).catch(() => {})}><Icon name="share" size={16} /> Compartir</Button>}
+          {navigator.share && <Button variant="soft" onClick={() => navigator.share({ title: 'WorldPuzz', text, url: link }).catch(() => {})}><Icon name="share" size={16} /> Compartir</Button>}
         </div>
       </section>
 
