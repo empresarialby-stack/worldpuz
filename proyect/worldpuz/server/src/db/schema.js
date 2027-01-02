@@ -139,6 +139,8 @@ CREATE TABLE IF NOT EXISTS withdrawals (
   completed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_wdr_status ON withdrawals(status);
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS txid TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS withdrawals_txid ON withdrawals (txid) WHERE txid IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS referrals (
   id         SERIAL PRIMARY KEY,

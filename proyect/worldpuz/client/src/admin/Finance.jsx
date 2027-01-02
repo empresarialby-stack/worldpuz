@@ -24,6 +24,7 @@ export default function Finance() {
   const [reject, setReject] = useState(null); // {kind, id}
   const [rejectNote, setRejectNote] = useState('');
   const [proofFile, setProofFile] = useState(null);
+  const [complete, setComplete] = useState(null);
   const [approve, setApprove] = useState(null); // {id, username, network, declared, amount}
   const [depositsOpen, setDepositsOpen] = useState(null);
 
@@ -58,8 +59,8 @@ export default function Finance() {
   useEffect(() => { if (can('finance')) loadWithdrawals(); }, [wdrFilter]);
 
   const act = async (path, okMsg, body) => {
-    try { await adminApi(path, { method: 'POST', body }); toast(okMsg); loadDeposits(); loadWithdrawals(); loadTxs(); }
-    catch (e) { toast(e.message, 'err'); }
+    try { await adminApi(path, { method: 'POST', body }); toast(okMsg); loadDeposits(); loadWithdrawals(); loadTxs(); return true; }
+    catch (e) { toast(e.message, 'err'); return false; }
   };
 
   const doReject = async () => {
@@ -163,12 +164,12 @@ export default function Finance() {
                         <td>{w.network}</td>
                         <td><code className="break">{w.address}</code></td>
                         <td><small>{dateTime(w.createdAt)}</small></td>
-                        <td><span className={`badge st-${w.status}`}>{STATUS[w.status]}</span></td>
+                        <td><span className={`badge st-${w.status}`}>{STATUS[w.status]}</span>{w.status === 'completed' && !w.txid && <small style={{ display: 'block' }}>Sin hash</small>}</td>
                         <td>
                           <div className="actions-row">
                             {w.status === 'pending' && <Button variant="soft" onClick={() => act(`/finance/withdrawals/${w.id}/review`, 'Marcado en revisión')}>Revisar</Button>}
                             {['pending', 'reviewing'].includes(w.status) && <Button variant="success" onClick={() => act(`/finance/withdrawals/${w.id}/approve`, 'Retiro aprobado. Haz el envío y márcalo como completado')}>Aprobar</Button>}
-                            {w.status === 'processing' && <Button variant="primary" onClick={() => act(`/finance/withdrawals/${w.id}/complete`, 'Retiro completado')}>Completar</Button>}
+                            {w.status === 'processing' && <Button variant="primary" onClick={() => setComplete(w)}>Completar</Button>}
                             {['pending', 'reviewing'].includes(w.status) && <Button variant="danger" onClick={() => setReject({ kind: 'withdrawals', id: w.id })}>Rechazar</Button>}
                           </div>
                         </td>
@@ -236,6 +237,22 @@ export default function Finance() {
               <input className="input" type="number" min="0.01" step="any" required value={approve.amount} onChange={e => setApprove(a => ({ ...a, amount: e.target.value }))} />
             </Field>
             <Button className="btn-block">Aprobar y sumar al saldo</Button>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={!!complete} onClose={() => setComplete(null)} title="Completar retiro">
+        {complete && (
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            const txid = new FormData(e.currentTarget).get('txid');
+            if (await act(`/finance/withdrawals/${complete.id}/complete`, 'Retiro completado', { txid })) setComplete(null);
+          }}>
+            <p>Hazlo después de enviar <b>{usdt(complete.net)} USDT</b> a <b>{complete.username}</b> por {complete.network}.</p>
+            <Field label="Hash de la transacción (TXID)" hint="Lo da tu billetera al enviar. Con él, el pago sale en la página pública de Pagos. Después no se puede añadir.">
+              <input className="input mono" name="txid" autoComplete="off" spellCheck="false" />
+            </Field>
+            <Button className="btn-block">Marcar como pagado</Button>
           </form>
         )}
       </Modal>

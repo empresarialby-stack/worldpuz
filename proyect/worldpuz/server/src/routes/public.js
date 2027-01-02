@@ -6,6 +6,7 @@ const { rankings } = require('../lib/ranking');
 const multer = require('multer');
 const adwall = require('../lib/adwall');
 const telegram = require('../lib/telegram');
+const { hasPayments, payments } = require('../lib/payments');
 const { codeNeeded } = require('../lib/codes');
 const { PUBLIC_KINDS } = require('../lib/activity');
 
@@ -32,6 +33,7 @@ router.get('/config', async (req, res) => {
     },
     google: await googleRules(),
     telegram: telegram.info(),
+    payments: await hasPayments(),
     emailCode: await codeNeeded(),
     oneAccountPerDevice: await isOn('one_account_per_device'),
     minDeposit: await getNumber('min_deposit_usdt'),
@@ -64,6 +66,8 @@ router.get('/activity', async (req, res) => {
     amount: r.amount_usdt != null ? u2n(r.amount_usdt) : null, createdAt: r.created_at
   })));
 });
+
+router.get('/payments', async (req, res) => res.json(await payments()));
 
 router.get('/rankings', async (req, res) => res.json(await rankings()));
 // Lo pide la web anterior en pestañas que siguen abiertas; sin él no cargarían.

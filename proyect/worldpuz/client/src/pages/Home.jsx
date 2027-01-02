@@ -32,6 +32,7 @@ export default function Home() {
 
       {!running && <EventCard />}
       <LiveBanner />
+      {config?.payments && <ul className="earn"><Earn to="/payments" icon="withdraw" title="Pagos a usuarios">Mira los retiros enviados, con su transacción</Earn></ul>}
       {user && <Today />}
 
       <section className="rankings">
