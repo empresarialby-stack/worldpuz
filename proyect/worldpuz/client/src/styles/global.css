@@ -209,6 +209,8 @@ textarea.input { min-height: 96px; resize: vertical; }
 .input.mono { font-size: 14px; }
 .input[type=file] { font-size: 14px; }
 .input-group { position: relative; display: block; }
+.password-input .input { padding-right: 92px; }
+.auth-card .note { scroll-margin: 24px; }
 .input-group .btn { position: absolute; right: 7px; top: 50%; translate: 0 -50%; }
 .big-input { display: block; font-size: 24px; font-weight: 700; min-height: 60px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: start; }
@@ -422,6 +424,7 @@ button.linkcard { width: 100%; font: inherit; cursor: pointer; }
 
 /* Referidos y perfil */
 .invite { display: flex; flex-wrap: wrap; gap: 18px; border-color: var(--accent); }
+.invite .grow { min-width: min(100%, 220px); }
 .invite .actions { width: 100%; }
 .code { display: block; font-size: 28px; letter-spacing: .04em; color: var(--accent); }
 .link-box { overflow-wrap: anywhere; font-size: 15px; }
@@ -471,6 +474,7 @@ button.linkcard { width: 100%; font: inherit; cursor: pointer; }
 .code-intro { margin: 0 0 16px; color: var(--muted); overflow-wrap: anywhere; }
 .code-intro b { color: var(--text); }
 .code-input { font-size: 26px; font-weight: 700; letter-spacing: 10px; text-align: center; font-variant-numeric: tabular-nums; }
+.code-steps { display: grid; gap: 4px; list-style: decimal; margin: 0 0 14px; padding-left: 20px; color: var(--muted); }
 .code-actions { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; }
 .auth-card .note { margin: 0 0 16px; }
 .session-note { display: block; margin-top: 12px; text-align: center; }

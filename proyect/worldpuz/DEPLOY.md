@@ -31,6 +31,9 @@ Variables de entorno:
 | `GOOGLE_CLIENT_ID` | Recomendada | Entrar con Google y confirmar las cuentas creadas a mano (apartado 5). Sin ella no se confirma ninguna |
 | `MAIL_SCRIPT_URL` | No | Código de verificación por correo desde tu Gmail (apartado 6). Sin ella no se pide código |
 | `LOOTABLY_WALL_URL`, `LOOTABLY_SECRET` | No | Lo mismo con Lootably, si algún día aceptan la web |
+| `TELEGRAM_BOT_TOKEN` | No | Secreto. Entrar desde la mini app de Telegram (apartado 8). Sin él la web no la menciona |
+| `ADSGRAM_BLOCK_ID` | No | Número del bloque de video de AdsGram (apartado 8). Sin él, en Telegram sale el anuncio de prueba |
+| `TELEGRAM_APP_URL` | No | Enlace de la mini app, si deja de ser `https://t.me/WorldPuzzbot/jugar` |
 
 `PORT` lo pone la plataforma.
 
@@ -109,6 +112,18 @@ Ahora no hay ninguna red de anuncios: al canjear sale el anuncio de prueba de la
 
 oiii y AoyTasks se retiraron. Sus claves (`OIII_API_KEY`, `OIII_SECRET`, `AOYTASKS_API_KEY`, `AOYTASKS_SECRET`) solo sirven para avisos y
 devoluciones de tareas ya hechas, y se pueden borrar de Render pasado un mes. `OIII_API_TOKEN` ya no se usa.
+
+## 8. Mini app de Telegram
+
+Es la misma web y las mismas cuentas, abiertas desde `https://t.me/WorldPuzzbot/jugar`.
+
+1. En @BotFather, `/mybots`, elige el bot, **API Token**. Cópialo en Render, en la API, como `TELEGRAM_BOT_TOKEN`. No lo mandes a nadie: quien lo tenga puede entrar en cualquier cuenta unida a Telegram. Si se escapa, **Revoke current token** y pon el nuevo.
+2. En https://partner.adsgram.ai crea un bloque *Reward* y pon su número en `ADSGRAM_BLOCK_ID`. No rellenes *Reward URL*.
+3. Telegram solo permite mover criptomonedas de la red TON en las mini apps (https://core.telegram.org/bots/blockchain-guidelines). Dentro de Telegram solo salen las redes con clave `TON`: añádela en el panel a los retiros y a los depósitos.
+
+Google no funciona dentro de Telegram: para retirar, la mini app abre el navegador con la misma cuenta y se confirma allí.
+
+Prueba: `npm run telegram` (en su cabecera se explica cómo arrancar la API).
 
 ## Otras opciones
 

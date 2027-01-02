@@ -143,6 +143,7 @@ export default function Users() {
               <div className="plan-row"><span>Invitado por</span><b>{detail.referredBy || 'Ninguno'}</b></div>
               <div className="plan-row"><span>Plan</span><b>{detail.plan || 'Ninguno'}</b></div>
               <div className="plan-row"><span>Google</span><b>{detail.googleLinked ? 'Comprobado' : 'Sin vincular'}</b></div>
+              <div className="plan-row"><span>Telegram</span><b>{detail.telegramLinked ? 'Unido' : 'No'}</b></div>
               <div className="plan-row"><span>En el mismo teléfono</span><b>{names(detail, true)}</b></div>
               <div className="plan-row"><span>Posible mismo teléfono</span><b>{names(detail, false)}</b></div>
               <div className="plan-row"><span>IP de registro</span><b>{detail.registerIp || 'Ninguno'}</b></div>

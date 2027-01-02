@@ -17,13 +17,13 @@ function nameChangeFrom(changedAt) {
 
 // Usuario tal como lo consume el frontend.
 async function getUserFull(userId) {
-  const u = await db.get('SELECT id, username, email, avatar_color, ref_code, referred_by, status, created_at, google_sub, photo_version, username_changed_at, password_hash IS NOT NULL AS has_password FROM users WHERE id = ?', [userId]);
+  const u = await db.get('SELECT id, username, email, avatar_color, ref_code, referred_by, status, created_at, google_sub, telegram_id, photo_version, username_changed_at, password_hash IS NOT NULL AS has_password FROM users WHERE id = ?', [userId]);
   if (!u) return null;
   const plan = await activePlan(userId);
   return {
     id: u.id, username: u.username, email: u.email, avatarColor: u.avatar_color, photo: photoUrl(u.id, u.photo_version),
     refCode: u.ref_code, referredBy: u.referred_by, status: u.status, createdAt: u.created_at,
-    googleLinked: !!u.google_sub, hasPassword: u.has_password, nameChangeFrom: nameChangeFrom(u.username_changed_at),
+    googleLinked: !!u.google_sub, telegramLinked: !!u.telegram_id, hasPassword: u.has_password, nameChangeFrom: nameChangeFrom(u.username_changed_at),
     level: plan ? plan.level : 0,
     plan: plan ? { id: plan.id, name: plan.name, level: plan.level, expiresAt: plan.expires_at, puzzlesPerDay: plan.puzzles_per_day, change: changeView(plan) } : null
   };
@@ -63,6 +63,7 @@ async function deleteUser(userId) {
     await db.run("DELETE FROM referral_bonuses WHERE status = 'pending' AND (referrer_id = ? OR referee_id = ?)", [u.id, u.id]);
     await db.run('DELETE FROM referrals WHERE referrer_id = ? OR referee_id = ?', [u.id, u.id]);
     await db.run('UPDATE users SET referred_by = NULL WHERE referred_by = ?', [u.id]);
+    await db.run('DELETE FROM login_passes WHERE user_id = ?', [u.id]);
     await db.run('DELETE FROM user_devices WHERE user_id = ?', [u.id]); // su teléfono queda libre
     await db.run("DELETE FROM task_claims WHERE user_id = ? AND status <> 'paid'", [u.id]);
     await db.run("UPDATE task_claims SET answer = '', note = '' WHERE user_id = ?", [u.id]); // su usuario en las redes
@@ -73,7 +74,7 @@ async function deleteUser(userId) {
       WHERE t.user_id = ? AND m.image_path IS NOT NULL`, [u.id]);
     await db.run('DELETE FROM support_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE user_id = ?)', [u.id]);
     await db.run('DELETE FROM support_tickets WHERE user_id = ?', [u.id]);
-    await db.run(`UPDATE users SET status = 'deleted', username = ?, email = NULL, password_hash = NULL, google_sub = NULL,
+    await db.run(`UPDATE users SET status = 'deleted', username = ?, email = NULL, password_hash = NULL, google_sub = NULL, telegram_id = NULL,
       register_ip = NULL, referred_by = NULL, bonus_spins = 0, photo_version = NULL, token_version = token_version + 1 WHERE id = ?`, [`eliminado#${u.id}`, u.id]);
     return files.map(f => f.image_path);
   });

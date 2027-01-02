@@ -9,7 +9,8 @@ import Icon from '../components/Icons';
 const STANDARD = [
   ['TRC20', 'Tron (TRC-20)', 'Empieza por T y tiene 34 caracteres'],
   ['BEP20', 'BNB Smart Chain (BEP-20)', 'Empieza por 0x y tiene 42 caracteres'],
-  ['ERC20', 'Ethereum (ERC-20)', 'Empieza por 0x y tiene 42 caracteres']
+  ['ERC20', 'Ethereum (ERC-20)', 'Empieza por 0x y tiene 42 caracteres'],
+  ['TON', 'TON', 'Empieza por UQ o EQ y tiene 48 caracteres. Es la única que sale dentro de Telegram']
 ];
 const HINTS = Object.fromEntries(STANDARD.map(([key, , hint]) => [key, hint]));
 const parse = (text) => { try { return JSON.parse(text) || []; } catch { return []; } };

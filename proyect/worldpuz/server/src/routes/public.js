@@ -5,6 +5,7 @@ const { getSetting, getNumber, isOn, googleRules, getCoin } = require('../lib/se
 const { rankings } = require('../lib/ranking');
 const multer = require('multer');
 const adwall = require('../lib/adwall');
+const telegram = require('../lib/telegram');
 const { codeNeeded } = require('../lib/codes');
 const { PUBLIC_KINDS } = require('../lib/activity');
 
@@ -30,6 +31,7 @@ router.get('/config', async (req, res) => {
       validSpins: await isOn('roulette_enabled') ? await getNumber('referral_valid_spins') : 0
     },
     google: await googleRules(),
+    telegram: telegram.info(),
     emailCode: await codeNeeded(),
     oneAccountPerDevice: await isOn('one_account_per_device'),
     minDeposit: await getNumber('min_deposit_usdt'),

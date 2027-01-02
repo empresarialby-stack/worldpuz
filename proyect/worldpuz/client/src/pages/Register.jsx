@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { Button, Field, Loader } from '../components/UI';
+import { Button, Field, Loader, PasswordInput, Problem } from '../components/UI';
 import { BrandName, LogoMark } from '../components/Icons';
 import GoogleButton from '../components/GoogleButton';
 import CodeForm, { usePendingCode } from '../components/CodeForm';
@@ -33,11 +33,12 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault();
     if (onlyGoogle) return;
-    if (form.password.length < 8) return toast('La contraseña debe tener al menos 8 caracteres', 'err');
     setProblem('');
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(form.username.trim())) return setProblem('El nombre de usuario debe tener de 3 a 20 letras sin tilde, números o guiones bajos, sin espacios');
+    if (form.password.length < 8) return setProblem('La contraseña debe tener al menos 8 caracteres');
     setBusy(true);
     try {
-      const out = await register({ ...form, ref: form.ref.trim() || undefined });
+      const out = await register({ ...form, username: form.username.trim(), ref: form.ref.trim() || undefined });
       if (out.codeRequired) setPending(out);
       else enterApp(config.google?.toPlay ? 'Cuenta creada. Ahora confirma tu cuenta de Google' : undefined);
     } catch (err) {
@@ -70,12 +71,11 @@ export default function Register() {
           <h1>{pending ? 'Verifica tu cuenta' : 'Crea tu cuenta'}</h1>
           {refParam && <p className="badge ok">Te invitaron con el código {refParam}</p>}
         </div>
-        {problem && <p className="note" role="alert">{problem}</p>}
         {pending ? <CodeForm pending={pending} setPending={setPending} onDone={() => enterApp()} /> : !config ? <Loader /> : (
           <>
             <form onSubmit={submit}>
               <Field label={onlyGoogle ? 'Nombre de usuario (opcional)' : 'Nombre de usuario'} hint="De 3 a 20 letras, números o guiones bajos. Lo ven los demás">
-                <input className="input" value={form.username} onChange={set('username')} autoComplete="username" required={!onlyGoogle} />
+                <input className="input" value={form.username} onChange={set('username')} autoComplete="username" autoCapitalize="none" spellCheck="false" required={!onlyGoogle} />
               </Field>
               {!onlyGoogle && (
                 <>
@@ -83,13 +83,14 @@ export default function Register() {
                     <input className="input" type="email" value={form.email} onChange={set('email')} placeholder="tucorreo@gmail.com" autoComplete="email" required />
                   </Field>
                   <Field label="Contraseña" hint="Mínimo 8 caracteres. Con ella volverás a entrar">
-                    <input className="input" type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required />
+                    <PasswordInput value={form.password} onChange={set('password')} autoComplete="new-password" required />
                   </Field>
                 </>
               )}
               <Field label="Código de invitación (opcional)">
                 <input className="input" value={form.ref} onChange={set('ref')} />
               </Field>
+              <Problem>{problem}</Problem>
               {!onlyGoogle && <Button className="btn-lg btn-block" disabled={busy || googleBusy}>{busy ? 'Creando cuenta…' : 'Crear cuenta'}</Button>}
             </form>
             {google && !onlyGoogle && <div className="auth-divider"><span>o</span></div>}

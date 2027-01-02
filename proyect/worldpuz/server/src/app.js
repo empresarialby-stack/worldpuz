@@ -43,9 +43,9 @@ async function buildApp() {
     contentSecurityPolicy: {
       useDefaults: false,
       directives: {
-        defaultSrc: ["'self'"], scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
+        defaultSrc: ["'self'"], scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client', 'https://telegram.org', 'https://sad.adsgram.ai'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style'],
-        imgSrc: ["'self'", 'data:', 'blob:'], connectSrc: ["'self'", 'ws:', 'wss:', 'https://accounts.google.com/gsi/'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'], mediaSrc: ['https:', 'blob:'], connectSrc: ["'self'", 'ws:', 'wss:', 'https://accounts.google.com/gsi/', 'https://api.adsgram.ai'],
         frameSrc: ['https://accounts.google.com/gsi/'], objectSrc: ['blob:'],
         baseUri: ["'none'"], formAction: ["'self'"], frameAncestors: ["'none'"]
       }

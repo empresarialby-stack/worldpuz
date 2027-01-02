@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { get, upload } from '../../api';
 import { useChanges } from '../../live';
+import { inTelegram, onlyAllowed } from '../../telegram';
 import { useApp } from '../../context/AppContext';
 import { Button, CopyButton, Empty, Field, Loader, PageHead } from '../../components/UI';
 import { dateTime, usdt } from '../../format';
@@ -17,7 +18,9 @@ export default function Deposits() {
 
   const load = useCallback((quiet) => {
     setError(null);
-    get('/wallet/deposit-info').then(d => { setInfo(d); 
+    get('/wallet/deposit-info').then(all => {
+      const d = { ...all, networks: onlyAllowed(all.networks), paymentMethods: inTelegram ? [] : all.paymentMethods };
+      setInfo(d);
       const keys = [...d.networks.map(x => x.key), ...d.paymentMethods.map(m => `pago:${m.key}`)];
       setNetwork(n => (keys.includes(n) ? n : keys[0] || '')); }).catch(e => { if (quiet !== true) setError(e.message); });
     get('/wallet/deposits').then(setHistory).catch(() => setHistory(h => h || []));

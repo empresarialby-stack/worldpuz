@@ -129,6 +129,24 @@ export function Field({ label, hint, children }) {
   );
 }
 
+// Contraseña con un botón para verla: en el teléfono es fácil escribirla mal.
+export function PasswordInput(props) {
+  const [seen, setSeen] = useState(false);
+  return (
+    <span className="input-group password-input">
+      <input className="input" {...props} type={seen ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck="false" />
+      <button type="button" className="btn btn-soft btn-sm" aria-pressed={seen} onClick={() => setSeen(s => !s)}>{seen ? 'Ocultar' : 'Ver'}</button>
+    </span>
+  );
+}
+
+// Aviso de error de un formulario. Se lleva a la vista, porque en el teléfono puede quedar fuera.
+export function Problem({ children }) {
+  const ref = useRef(null);
+  useEffect(() => { if (children) ref.current?.scrollIntoView({ block: 'nearest' }); }, [children]);
+  return children ? <p className="note" role="alert" ref={ref}>{children}</p> : null;
+}
+
 // Cuenta atrás de copiado al portapapeles.
 export function CopyButton({ text, label = 'Copiar', onDone }) {
   const [ok, setOk] = useState(false);

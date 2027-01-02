@@ -172,15 +172,36 @@ const blocked = await Promise.all([['/game/start'], ['/rewards/claim', { kind: '
 check('sin confirmar no juega, no gana y no mueve dinero', blocked.every(r => r.status === 403 && r.code === 'GOOGLE_CONFIRM'), blocked);
 check('pero mira su cuenta y escribe a soporte', (await raw('GET', '/game/status', undefined, mano)).status === 200 && (await raw('POST', '/support/tickets', { subject: 'Ayuda', message: 'No puedo confirmar' }, mano)).code !== 'GOOGLE_CONFIRM');
 const old = { token: jwt.sign({ ...jwt.decode(mano.token), iat: Math.floor(Date.now() / 1000) - 3600 }, process.env.JWT_SECRET || 'x') };
-if (process.env.JWT_SECRET) {
-  const tryLink = (password) => raw('POST', '/auth/google/link', { access: credential('mano'), password }, old);
-  check('con una sesión de hace rato pide la contraseña', (await tryLink()).code === 'PASSWORD_NEEDED' && (await tryLink('mala')).status === 400);
-}
-const ask = await raw('POST', '/auth/google/link', { access: credential('mano') }, mano);
+const ask = await raw('POST', '/auth/google/link', { access: credential('mano') }, process.env.JWT_SECRET ? old : mano);
 const confirmed = await send(ask.ticket, codeFor('mano'));
-check('recién entrado confirma sin contraseña', ask.codeRequired && confirmed.user?.googleLinked && confirmed.user.email === `mano.${uniq}@gmail.com`, [ask, confirmed]);
+check('confirma con el código y sin contraseña, aunque entrara hace rato', ask.codeRequired && confirmed.user?.googleLinked && confirmed.user.email === `mano.${uniq}@gmail.com`, [ask, confirmed]);
 check('y ya puede jugar', !!(await raw('POST', '/game/start', {}, mano)).session);
 check('y entrar con su contraseña', !!(await login(`mano_${uniq}`, phoneM)).token);
+
+// Entrar sin tropiezos
+const again = (name, email) => raw('POST', '/auth/register', { username: name, email, password: 'Password123' }, { device: phone() });
+check('dice si lo repetido es el correo o el nombre', (await again(`nuevo_${uniq}`, `mano.${uniq}@gmail.com`)).code === 'EMAIL_TAKEN' && (await again(`mano_${uniq}`, `otro${uniq}@gmail.com`)).code === 'NAME_TAKEN');
+const phoneP = phone();
+const pia = await raw('POST', '/auth/register', { username: ` pia_${uniq} `, email: `pia.${uniq}@gmail.com `, password: 'Password123' }, { device: phoneP });
+check('los espacios que añade el teclado no estorban', pia.user?.username === `pia_${uniq}` && !!(await login(` pia_${uniq} `, phoneP)).token, pia);
+const byGoogle = async (name, device) => { const a = await access(name, {}, {}, device); return a.codeRequired ? send(a.ticket, codeFor(name), device) : a; };
+check('quien entra con Google en su teléfono conserva la contraseña', (await byGoogle('pia', phoneP)).user?.hasPassword === true && !!(await login(`pia_${uniq}`, phoneP)).token);
+await raw('POST', '/auth/register', { username: `rita_${uniq}`, email: `rita.${uniq}@gmail.com`, password: 'Password123' }, { device: phone() });
+const ritaPhone = phone();
+check('desde otro teléfono la pierde, por si la creó otra persona', (await byGoogle('rita', ritaPhone)).user?.hasPassword === false && (await login(`rita_${uniq}`, ritaPhone)).status === 400);
+
+// Contraseña olvidada
+const forgot = (email, device) => raw('POST', '/auth/forgot', { email }, { device });
+const newPass = (ticket, code, password, device) => raw('POST', '/auth/code', { ticket, code, password }, { device });
+check('un correo sin cuenta se avisa', (await forgot(`nadie.${uniq}@gmail.com`, phone())).code === 'NO_ACCOUNT' && (await forgot(undefined, phone())).code === 'NO_ACCOUNT');
+check('en el teléfono de otra persona no', (await forgot(`pia.${uniq}@gmail.com`, ritaPhone)).code === 'DEVICE_TAKEN');
+const lost = await forgot(` PIA.${uniq}@gmail.com`, phoneP);
+check('pide el código sin dar la sesión', lost.codeRequired && !lost.token, lost);
+check('una contraseña corta no gasta el código', (await newPass(lost.ticket, codeFor('pia'), 'corta', phoneP)).status === 400);
+check('un código malo no la cambia', (await newPass(lost.ticket, 'nada', 'NuevaClave1', phoneP)).code === 'CODE_WRONG');
+const renewed = await newPass(lost.ticket, codeFor('pia'), 'NuevaClave1', phoneP);
+check('con el bueno entra', renewed.user?.username === `pia_${uniq}` && (await raw('GET', '/auth/me', undefined, renewed)).status === 200, renewed);
+check('cierra las demás sesiones y la vieja ya no vale', (await raw('GET', '/auth/me', undefined, pia)).status === 401 && (await login(`pia_${uniq}`, phoneP)).status === 400 && !!(await raw('POST', '/auth/login', { identifier: `pia_${uniq}`, password: 'NuevaClave1' }, { device: phoneP })).token);
 
 // Nombre de usuario
 const rename = (username, who = mano) => raw('POST', '/auth/username', { username }, who);

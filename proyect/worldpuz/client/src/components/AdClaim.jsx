@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { get, post } from '../api';
 import { useChanges } from '../live';
+import { inTelegram, showVideo } from '../telegram';
 import { useApp } from '../context/AppContext';
 import { Button, Coins, Modal, Tabs } from './UI';
 import Icon, { LogoMark } from './Icons';
@@ -54,19 +55,32 @@ export default function AdClaim({ prize, onClose, onDone }) {
     if (!prize.needsAd) { setLeft(0); return undefined; }
     let stop = false;
     let timer;
-    post('/rewards/ad', { kind: prize.kind, refId: prize.refId, own }).then(a => {
+    const countdown = (end) => {
+      const tick = () => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+      tick();
+      timer = setInterval(tick, 250);
+    };
+    post('/rewards/ad', { kind: prize.kind, refId: prize.refId, own, telegram: inTelegram }).then(async a => {
       if (stop) return;
+      if (a.provider === 'adsgram') {
+        setAd(a);
+        const end = Date.now() + a.seconds * 1000;
+        const seen = await showVideo(a.blockId);
+        if (stop) return;
+        if (seen === 'none') setOwn(true); // no había video: anuncio de la web
+        else if (seen === 'skipped') setError('Mira el video hasta el final para recibir el premio');
+        else if (Date.now() < end) countdown(end); // video más corto que el tiempo que pide la web
+        else { setLeft(0); claim(a); }
+        return;
+      }
       if (a.provider === 'wall') {
         setAd(a);
         if (a.ready) setLeft(0);
         else if (a.ownInMs !== null) timer = setTimeout(() => setCanOwn(true), a.ownInMs);
         return;
       }
-      const end = Date.now() + a.seconds * 1000;
-      const tick = () => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
       setAd(a);
-      tick();
-      timer = setInterval(tick, 250);
+      countdown(Date.now() + a.seconds * 1000);
     }).catch(e => { if (!stop) setError(e.message); });
     return () => { stop = true; clearInterval(timer); };
   }, [prize, attempt, own]);
@@ -78,12 +92,10 @@ export default function AdClaim({ prize, onClose, onDone }) {
     post('/rewards/ad', { kind: prize.kind, refId: prize.refId }).then(a => { if (a.ready) setLeft(0); }).catch(() => {});
   });
 
-  if (!prize) return null;
-
-  const claim = async () => {
+  const claim = async (seen) => {
     setBusy(true);
     try {
-      const out = await post('/rewards/claim', { kind: prize.kind, refId: prize.refId, adId: ad?.adId, token: ad?.token });
+      const out = await post('/rewards/claim', { kind: prize.kind, refId: prize.refId, adId: (seen || ad)?.adId, token: (seen || ad)?.token });
       setWallet(out.wallet);
       toast('Premio añadido a tu saldo');
       onDone();
@@ -95,7 +107,10 @@ export default function AdClaim({ prize, onClose, onDone }) {
     }
   };
 
+  if (!prize) return null;
+
   const ready = left === 0;
+  const video = ad?.provider === 'adsgram';
   const wall = ad?.provider === 'wall';
   const walls = ad?.walls || [];
   const url = walls[network]?.url || ad?.url;
@@ -117,11 +132,11 @@ export default function AdClaim({ prize, onClose, onDone }) {
       )}
       {prize.needsAd && !wall && (
         <div className="ad-slot">
-          <small>Anuncio de prueba</small>
+          {!video && <small>Anuncio de prueba</small>}
           <LogoMark size={64} />
-          <b>Tu anuncio podría estar aquí</b>
-          <span className="ad-count" role="timer">{error ? '' : left === null ? 'Cargando…' : ready ? 'Anuncio terminado' : `Quedan ${left} s`}</span>
-          {ad && <span className="ad-bar" style={{ animationDuration: `${ad.seconds}s` }} />}
+          <b>{video ? 'Mira el video hasta el final' : 'Tu anuncio podría estar aquí'}</b>
+          <span className="ad-count" role="timer">{error ? '' : left === null ? video ? 'El video se abre solo' : 'Cargando…' : ready ? 'Anuncio terminado' : `Quedan ${left} s`}</span>
+          {ad && !video && <span className="ad-bar" style={{ animationDuration: `${ad.seconds}s` }} />}
         </div>
       )}
       <p className="claim-line">Premio <Coins value={prize.coins} plus size={22} /></p>
@@ -129,7 +144,7 @@ export default function AdClaim({ prize, onClose, onDone }) {
       {wall && !ready && canOwn && <Button className="btn-block" variant="soft" onClick={() => setOwn(true)}>No me salen anuncios</Button>}
       {error && !ready
         ? <Button className="btn-block" variant="primary" onClick={() => setAttempt(a => a + 1)}>Volver a intentarlo</Button>
-        : (!wall || ready) && <Button className="btn-block" variant="primary" disabled={!ready || busy} onClick={claim}>{busy ? 'Canjeando…' : ready ? 'Canjear' : 'Espera a que termine'}</Button>}
+        : (!wall || ready) && <Button className="btn-block" variant="primary" disabled={!ready || busy} onClick={() => claim()}>{busy ? 'Canjeando…' : ready ? 'Canjear' : 'Espera a que termine'}</Button>}
       {prize.needsAd && <p className="muted center small">{prize.kind === 'task' ? 'Si cierras ahora, puedes empezar la tarea otra vez cuando quieras.' : prize.kind === 'streak' ? 'Si cierras ahora, puedes recibirlo más tarde, antes de que acabe el día.' : 'Si cierras ahora, el premio queda guardado y podrás canjearlo después.'}</p>}
     </Modal>
   );

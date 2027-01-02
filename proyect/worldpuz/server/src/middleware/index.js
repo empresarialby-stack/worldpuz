@@ -10,13 +10,13 @@ const verifyToken = (token) => jwt.verify(token, cfg.jwtSecret, { algorithms: ['
 
 // Usuario de una sesión, o null si se eliminó o se cambió su contraseña después.
 async function sessionUser(payload) {
-  const user = await db.get("SELECT id, status, token_version, google_sub FROM users WHERE id = ? AND status <> 'deleted'", [payload.sub]);
+  const user = await db.get("SELECT id, status, token_version, google_sub, telegram_id FROM users WHERE id = ? AND status <> 'deleted'", [payload.sub]);
   return user && (payload.v || 0) === user.token_version ? user : null;
 }
 
-// Sin confirmar su cuenta de Google se puede mirar todo, entrar, confirmarla y escribir a soporte. Nada más.
+// Sin confirmar su cuenta de Google, o entrar con Telegram, se puede mirar todo, entrar, confirmarla y escribir a soporte. Nada más.
 const WITHOUT_GOOGLE = ['/api/auth', '/api/support', '/api/notifications'];
-const mustConfirm = async (req, user) => !user.google_sub && req.method !== 'GET' && !WITHOUT_GOOGLE.includes(req.baseUrl) && (await googleRules()).toPlay;
+const mustConfirm = async (req, user) => !user.google_sub && !user.telegram_id && req.method !== 'GET' && !WITHOUT_GOOGLE.includes(req.baseUrl) && (await googleRules()).toPlay;
 
 // Autenticación de usuarios (JWT). Además comprueba el estado de la cuenta.
 async function auth(req, res, next) {

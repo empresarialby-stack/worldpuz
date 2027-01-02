@@ -33,7 +33,7 @@ async function userRow(u) {
     photo: photoUrl(u.id, u.photo_version),
     createdAt: u.created_at,
     registerIp: u.register_ip,
-    googleLinked: !!u.google_sub,
+    googleLinked: !!u.google_sub, telegramLinked: !!u.telegram_id,
     deviceFree: u.device_free,
     sharedWith: await sharedWith(u.id),
     referredBy: referrer ? referrer.username : null,

@@ -8,11 +8,14 @@ const { logActivity } = require('./activity');
 const { payPuzzle, afterPayout } = require('./game');
 const tasks = require('./tasks');
 const adwall = require('./adwall');
+const cfg = require('../config');
 
 // Premios pendientes de canjear y anuncios.
 // Con una red de anuncios conectada, cada premio gasta una tarea que la red haya confirmado. Si a alguien no
 // le salen anuncios, pasados unos minutos (adwall_fallback_minutes) puede ver el de la web.
 // Sin red solo está el de la web, simulado: se comprueba que pasó el tiempo mínimo.
+// Dentro de Telegram el video es de AdsGram y es su código, en el teléfono, quien dice que terminó. Aquí se
+// exige el mismo tiempo que al de la web. AdsGram aconseja su aviso de servidor desde 50.000 usuarios al día.
 const KINDS = ['puzzle', 'spin']; // los que salen en «Premios por canjear»
 
 const FIND = {
@@ -62,8 +65,9 @@ async function openAd(userId, kind, refId, provider) {
 
 // Primer paso del canje. Devuelve { ready }, el muro de la red o el anuncio de la web.
 // `own` pide el de la web cuando en el muro no hay nada para ese usuario.
-async function startAd(userId, kind, refId, { own = false } = {}) {
+async function startAd(userId, kind, refId, { own = false, telegram = false } = {}) {
   const row = await findPending(kind, userId, refId);
+  if (telegram && !own && cfg.adsgramBlockId) return { provider: 'adsgram', blockId: cfg.adsgramBlockId, ...await openAd(userId, kind, row.id, 'adsgram'), seconds: await getNumber('ad_seconds') };
   if (await adwall.active()) {
     if (await adwall.unusedTasks(userId) > 0) return { provider: 'wall', ready: true };
     const minutes = await getNumber('adwall_fallback_minutes');
@@ -88,7 +92,7 @@ async function claim(userId, { kind, refId, adId, token }) {
     const user = await lockUser(userId);
     const row = await findPending(kind, userId, refId);
     if (await needsAd(kind, userId) && !(await adwall.active() && await adwall.useTask(userId, kind, row.id))) {
-      const ad = await db.get("SELECT * FROM ad_views WHERE id = ? AND user_id = ? AND kind = ? AND ref_id = ? AND token = ? AND provider = 'own' AND completed_at IS NULL",
+      const ad = await db.get("SELECT * FROM ad_views WHERE id = ? AND user_id = ? AND kind = ? AND ref_id = ? AND token = ? AND provider IN ('own', 'adsgram') AND completed_at IS NULL",
         [Number(adId) || 0, userId, kind, row.id, String(token || '')]);
       if (!ad) throw badRequest('Mira el anuncio para canjear el premio', 'AD_REQUIRED');
       if (Date.now() - ad.started_ms < await getNumber('ad_seconds') * 1000) throw badRequest('El anuncio todavía no ha terminado', 'AD_NOT_FINISHED');
