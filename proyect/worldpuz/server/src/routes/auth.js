@@ -319,14 +319,25 @@ router.post('/telegram/link', rateLimit(), async (req, res) => {
   const tg = telegram.readInitData(req.body?.initData);
   await telegramFree(tg.id);
   const user = req.body?.usePass === true ? await telegram.usePass(tg.start, 'telegram') : await passwordUser(req);
+  res.json(await linkTelegram(req, tg, user));
+});
+
+// Une este Telegram a la cuenta que ya está abierta en él, por ejemplo una creada allí con usuario y contraseña.
+router.post('/telegram/join', auth, rateLimit({ max: 20, by: 'user' }), async (req, res) => {
+  const tg = telegram.readInitData(req.body?.initData);
+  await telegramFree(tg.id);
+  res.json(await linkTelegram(req, tg, { id: req.userId }));
+});
+
+async function linkTelegram(req, tg, user) {
   const taken = () => badRequest('Esa cuenta de WorldPuzz ya está unida a otro Telegram', 'TELEGRAM_USED');
   await checkDevice(req, user.id);
   const done = await db.run('UPDATE users SET telegram_id = ? WHERE id = ? AND telegram_id IS NULL', [tg.id, user.id])
     .catch(e => { throw e.code === '23505' ? taken() : e; });
   if (!done.changes) throw taken();
   await notify(user.id, 'Telegram unido', 'Ya puedes entrar en WorldPuzz desde Telegram con esta cuenta.', 'account');
-  res.json(await openSession(req, user.id));
-});
+  return openSession(req, user.id);
+}
 
 async function telegramFree(id) {
   if (await db.get('SELECT 1 AS x FROM users WHERE telegram_id = ?', [id])) throw badRequest('Este Telegram ya tiene una cuenta. Cierra la aplicación y vuelve a abrirla.', 'TELEGRAM_USED');

@@ -21,9 +21,10 @@ function Frame({ title, problem, children }) {
 
 // Entrada desde Telegram. Quien ya unió su cuenta pasa sin hacer nada.
 export function TelegramEntry() {
-  const { telegramLogin, toast } = useApp();
+  const { telegramLogin, toast, user } = useApp();
   const [state, setState] = useState(null); // { name, link }
   const [have, setHave] = useState(false);
+  const [other, setOther] = useState(false); // no quiere unir la cuenta que está abierta
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
@@ -48,6 +49,15 @@ export function TelegramEntry() {
         <p className="code-intro">Uniremos tu Telegram a esa cuenta de WorldPuzz. Hazlo solo si tú abriste este enlace desde tu perfil.</p>
         <Button className="btn-lg btn-block" disabled={busy} onClick={() => enter('/link', { usePass: true }, 'Telegram unido a tu cuenta')}>Sí, entrar como {state.link.username}</Button>
         <div className="auth-alt"><button type="button" className="link-btn" onClick={() => setState({ ...state, link: null })}>No soy yo</button></div>
+      </Frame>
+    );
+  }
+  if (user && !user.telegramId && !other) {
+    return (
+      <Frame title={`Hola, ${user.username}`} problem={problem}>
+        <p className="code-intro">Une esta cuenta a tu Telegram. Así entrarás sin contraseña cada vez que abras el bot. Solo hay que hacerlo una vez.</p>
+        <Button className="btn-lg btn-block" disabled={busy} onClick={() => enter('/join', {}, 'Telegram unido a tu cuenta')}>{busy ? 'Uniendo…' : 'Unir y continuar'}</Button>
+        <div className="auth-alt"><button type="button" className="link-btn" onClick={() => { setProblem(''); setOther(true); setHave(true); }}>Usar otra cuenta</button></div>
       </Frame>
     );
   }

@@ -88,6 +88,15 @@ await raw('POST', '/auth/register', { username: `dario_${uniq}`, email: `dario${
 check('con mala contraseña no se une', (await enter(tg(7), phone(), '/link', { identifier: `dario_${uniq}`, password: 'nada12345' })).status === 400);
 check('con la buena sí', (await enter(tg(7), phone(), '/link', { identifier: `dario_${uniq}`, password: 'Password123' })).user?.username === `dario_${uniq}`);
 
+// Una cuenta abierta dentro de Telegram sin estar unida
+const eva = await raw('POST', '/auth/register', { username: `eva_${uniq}`, email: `eva${uniq}@gmail.com`, password: 'Password123' }, { device: phone() });
+const join = (initData, who) => raw('POST', '/auth/telegram/join', { initData }, who);
+check('unir la cuenta abierta exige sesión y firma', (await join(tg(20), {})).status === 401 && (await join('x', eva)).code === 'TELEGRAM_INVALID');
+check('no con un Telegram de otra cuenta', (await join(good, eva)).code === 'TELEGRAM_USED');
+const joined = await join(tg(20), eva);
+check('une la cuenta abierta y ya juega sin Google', joined.user?.id === eva.user.id && joined.user.telegramId === String(base + 20) && (await raw('POST', '/game/start', {}, joined)).code !== 'GOOGLE_CONFIRM', joined);
+check('y no se cambia por otro Telegram', (await join(tg(21), joined)).code === 'TELEGRAM_USED');
+
 // De Telegram al navegador
 check('una sesión sin la firma no saca el pase', (await raw('POST', '/auth/pass', { to: 'web' }, ana)).code === 'TELEGRAM_INVALID');
 check('ni con la firma de otra persona', (await raw('POST', '/auth/pass', { to: 'web', initData: tg(4) }, ana)).code === 'TELEGRAM_INVALID');

@@ -10,6 +10,8 @@ function read() {
 }
 export const initData = read();
 export const inTelegram = initData !== '';
+// Número de la cuenta de Telegram abierta. Solo para elegir pantalla: quien lo comprueba es el servidor.
+export const telegramId = (() => { try { return String(JSON.parse(new URLSearchParams(initData).get('user')).id); } catch { return ''; } })();
 export const startParam = new URLSearchParams(initData).get('start_param') || '';
 
 // Telegram solo permite repartir y mover criptomonedas de la red TON en las mini apps.
