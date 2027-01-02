@@ -46,19 +46,30 @@ check('sin sesión no se entra', (await raw('GET', '/tasks')).status === 401);
 
 // Racha
 const back = (u, days) => sql.query("UPDATE streak_days SET day_key = to_char(day_key::date - $2::int, 'YYYY-MM-DD') WHERE user_id = $1", [u.id, days]);
-const many = await Promise.all([1, 2, 3].map(() => raw('POST', '/tasks/streak', {}, A.token)));
+const streakRaw = async (u, ad) => raw('POST', '/rewards/claim', { kind: 'streak', refId: (await mine(u)).streak.refId, ...ad }, u.token);
+const C = await newUser();
+await call('PUT', '/admin/settings', { ad_seconds: 1 }, admin);
+check('la racha pide anuncio', (await mine(C)).streak.needsAd && (await streakRaw(C)).json.code === 'AD_REQUIRED' && await coins(C) === 0);
+const ad = await call('POST', '/rewards/ad', { kind: 'streak', refId: m.streak.refId }, C.token);
+check('sin terminar el anuncio no paga', (await streakRaw(C, ad)).json.code === 'AD_NOT_FINISHED');
+await sleep(1100);
+check('con el anuncio visto paga', (await streakRaw(C, ad)).json.coins === 1 && await coins(C) === 1);
+check('solo una vez al día', (await streakRaw(C, ad)).json.code === 'STREAK_DONE');
+await refuses('no vale la racha de otro día', 'NOT_PENDING', 'POST', '/rewards/claim', { kind: 'streak', refId: 20200101 }, B.token);
+await call('PUT', '/admin/settings', { streak_ad: 0 }, admin);
+const many = await Promise.all([1, 2, 3].map(() => streakRaw(A)));
 check('tres clics a la vez pagan un día', many.filter(r => r.status === 200).length === 1 && await coins(A) === 1, many);
 const days = [1];
-for (let d = 2; d <= 8; d++) { await back(A, 1); days.push((await call('POST', '/tasks/streak', {}, A.token)).coins); }
+for (let d = 2; d <= 8; d++) { await back(A, 1); days.push((await streakRaw(A)).json.coins); }
 check('paga 1, 2, 3… 7 y al día siguiente empieza en 1', days.join() === '1,2,3,4,5,6,7,1' && await coins(A) === 29, days);
 await back(A, 1);
 check('el segundo día de la nueva semana toca 2', (await mine(A)).streak.day === 2);
 await back(A, 1);
-check('saltarse un día vuelve al día 1', (await call('POST', '/tasks/streak', {}, A.token)).coins === 1);
+check('saltarse un día vuelve al día 1', (await streakRaw(A)).json.coins === 1);
 await call('PUT', '/admin/tasks/streak', { enabled: true, step: 2 }, admin);
 check('el panel cambia el valor de la racha', (await mine(B)).streak.rewards.join() === '2,4,6,8,10,12,14');
 await call('PUT', '/admin/tasks/streak', { enabled: false, step: 1 }, admin);
-await refuses('racha desactivada', 'STREAK_OFF', 'POST', '/tasks/streak', {}, B.token);
+await refuses('racha desactivada', 'STREAK_OFF', 'POST', '/rewards/claim', { kind: 'streak', refId: m.streak.refId }, B.token);
 await call('PUT', '/admin/tasks/streak', { enabled: true, step: 1 }, admin);
 
 // Crear tareas

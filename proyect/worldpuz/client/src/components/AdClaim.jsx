@@ -5,8 +5,8 @@ import { useApp } from '../context/AppContext';
 import { Button, Coins, Modal, Tabs } from './UI';
 import Icon, { LogoMark } from './Icons';
 
-// Muros que se ven dentro de la web. Los demás se abren en otra pestaña (la CSP solo admite estos).
-const EMBED = /^https:\/\/(aoytasks\.com|oiii\.si)\//;
+// Muros que se ven dentro de la web. Los demás se abren en otra pestaña (la CSP solo admite este).
+const EMBED = /^https:\/\/oiii\.si\//;
 
 // Premios sin canjear del usuario.
 export function usePending(kind) {
@@ -144,7 +144,7 @@ export default function AdClaim({ prize, onClose, onDone }) {
       {error && !ready
         ? <Button className="btn-block" variant="primary" onClick={() => setAttempt(a => a + 1)}>Volver a intentarlo</Button>
         : (!wall || ready) && <Button className="btn-block" variant="primary" disabled={!ready || busy} onClick={claim}>{busy ? 'Canjeando…' : ready ? 'Canjear' : 'Espera a que termine'}</Button>}
-      {prize.needsAd && <p className="muted center small">{prize.kind === 'task' ? 'Si cierras ahora, puedes empezar la tarea otra vez cuando quieras.' : 'Si cierras ahora, el premio queda guardado y podrás canjearlo después.'}</p>}
+      {prize.needsAd && <p className="muted center small">{prize.kind === 'task' ? 'Si cierras ahora, puedes empezar la tarea otra vez cuando quieras.' : prize.kind === 'streak' ? 'Si cierras ahora, puedes recibirlo más tarde, antes de que acabe el día.' : 'Si cierras ahora, el premio queda guardado y podrás canjearlo después.'}</p>}
     </Modal>
   );
 }

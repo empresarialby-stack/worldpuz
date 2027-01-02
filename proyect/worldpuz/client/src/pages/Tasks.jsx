@@ -52,13 +52,20 @@ export default function Tasks() {
     if (out) setPrize({ kind: 'task', refId: out.claimId, coins: out.coins, needsAd: true });
   };
 
+  // Con anuncio se abre la ventana del premio; sin él se cobra al tocar.
+  const claimStreak = async () => {
+    const { refId, needsAd, rewards, day } = data.streak;
+    if (needsAd) setPrize({ kind: 'streak', refId, coins: rewards[day - 1], needsAd });
+    else await run(() => post('/rewards/claim', { kind: 'streak', refId }));
+  };
+
   if (error) return <Empty icon="info" title="No se pudieron cargar las tareas" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!data) return <Loader />;
 
   return (
     <>
       <PageHead title="Tareas">Entra cada día para no perder tu racha y completa tareas para ganar {coin.symbol}.</PageHead>
-      {data.streak.enabled && <Streak streak={data.streak} onEnd={load} onClaim={() => run(() => post('/tasks/streak'))} />}
+      {data.streak.enabled && <Streak streak={data.streak} onEnd={load} onClaim={claimStreak} />}
       <PendingList items={pending} onClaim={setPrize} />
       <section className="card">
         <h2>Tareas con premio</h2>
@@ -98,7 +105,7 @@ function Streak({ streak, onClaim, onEnd }) {
       </ol>
       {claimed ? (
         <div className="streak-next"><p>Premio de hoy recibido. El siguiente, <Coins value={next} plus />, en</p><Countdown to={streak.resetsAt} onEnd={onEnd} /></div>
-      ) : <Button className="btn-lg btn-block" disabled={busy} onClick={claim}>{busy ? 'Recibiendo…' : <>Recibir <Coins value={next} plus size={20} /></>}</Button>}
+      ) : <Button className="btn-lg btn-block" disabled={busy} onClick={claim}>{busy ? 'Recibiendo…' : <>{streak.needsAd ? 'Ver anuncio y recibir' : 'Recibir'} <Coins value={next} plus size={20} /></>}</Button>}
     </section>
   );
 }

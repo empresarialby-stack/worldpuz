@@ -5,12 +5,11 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
-## Anuncios de AoyTasks (1 de enero de 2027)
+## Anuncios de oiii (1 de enero de 2027)
 
-- La web queda preparada para los anuncios y tareas de AoyTasks, en lugar de Lootably, que no aceptó la web. Empiezan al poner sus claves en Render (apartado 7 de [DEPLOY.md](DEPLOY.md)). Hasta entonces sigue el anuncio de prueba.
-- Los anuncios se ven dentro de Worldpuzz, en la ventana del premio. Algunas tareas de AoyTasks pueden abrir otra página.
-- También se puede conectar oiii. Con las dos redes, el usuario elige dónde hacer la tarea.
-- Funciona igual: cada tarea que AoyTasks confirma desbloquea un premio. Si AoyTasks la anula después, se descuentan los CPZ que dio.
+- Los anuncios y tareas son de oiii. AoyTasks se probó y se quitó. Se ven dentro de Worldpuzz, en la ventana del premio, y cada tarea confirmada desbloquea un premio. Si la red la anula después, se descuentan los CPZ que dio.
+- Empiezan al poner sus claves en Render (apartado 7 de [DEPLOY.md](DEPLOY.md)). Hasta entonces sale el anuncio de prueba.
+- Para cobrar la racha diaria también hay que completar un anuncio, con o sin plan. Se cambia en Ajustes, Anuncios y ruleta.
 
 ## Nuevo nombre: Worldpuzz (1 de enero de 2027)
 

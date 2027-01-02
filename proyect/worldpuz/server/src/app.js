@@ -46,7 +46,7 @@ async function buildApp() {
         defaultSrc: ["'self'"], scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style'],
         imgSrc: ["'self'", 'data:', 'blob:'], connectSrc: ["'self'", 'ws:', 'wss:', 'https://accounts.google.com/gsi/'],
-        frameSrc: ['https://accounts.google.com/gsi/', 'https://aoytasks.com', 'https://oiii.si'], objectSrc: ['blob:'],
+        frameSrc: ['https://accounts.google.com/gsi/', 'https://oiii.si'], objectSrc: ['blob:'],
         baseUri: ["'none'"], formAction: ["'self'"], frameAncestors: ["'none'"]
       }
     }

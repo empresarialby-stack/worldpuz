@@ -6,7 +6,7 @@ const { isOn } = require('./settings');
 const { credit, debit, lockUser } = require('./ledger');
 const { notify } = require('./activity');
 
-// Muro de anuncios y tareas de una red externa: AoyTasks, oiii o Lootably. El usuario lo abre en otra
+// Muro de anuncios y tareas de una red externa: oiii o Lootably. El usuario lo abre en otra
 // pestaña y es la red, de servidor a servidor, quien confirma cada tarea (postback). Cada una paga
 // los CPZ que la red le enseñó al usuario y además desbloquea un premio de puzzle, tarea o ruleta.
 // Se usan todas las redes que tengan sus claves en el servidor; el usuario elige en cuál.
@@ -21,8 +21,8 @@ const pick = (src, keys) => Object.fromEntries(keys.map(k => [k, typeof src?.[k]
 // La firma es HMAC-SHA256 de transId, subId y reward, tal como llegan. status 2 es una devolución.
 const aoytasks = {
   name: 'AoyTasks',
+  retired: true, // ya no se ofrece; solo atiende avisos y devoluciones de tareas ya hechas
   configured: () => cfg.aoytasksSecret !== '' && /^[\w-]+$/.test(cfg.aoytasksApiKey),
-  wallUrl: (userId) => `https://aoytasks.com/offerwall/${cfg.aoytasksApiKey}/${userId}`,
   read(src) {
     const q = pick(src, ['subId', 'transId', 'reward', 'payout', 'status', 'debug', 'offer_name', 'signature']);
     return {
@@ -41,7 +41,7 @@ const aoytasks = {
 const oiii = {
   name: 'oiii',
   configured: () => cfg.oiiiSecret !== '' && /^[\w-]+$/.test(cfg.oiiiApiKey),
-  wallUrl: (userId) => `https://oiii.si/offerwall/${cfg.oiiiApiKey}/${userId}`,
+  wallUrl: (userId) => `https://oiii.si/offerwall/${cfg.oiiiApiKey}/${userId}?tab=ptc`,
   read(src) {
     const q = pick(src, ['subId', 'transId', 'reward', 'payout', 'status', 'debug', 'offer_name', 'signature2']);
     return {
@@ -72,7 +72,7 @@ const lootably = {
 };
 
 const NETWORKS = { aoytasks, oiii, lootably };
-const current = () => Object.values(NETWORKS).filter(n => n.configured());
+const current = () => Object.values(NETWORKS).filter(n => !n.retired && n.configured());
 const names = () => current().map(n => n.name).join(' y ') || null;
 // Nombres de las redes en marcha, o null.
 const active = async () => (await isOn('adwall_enabled') ? names() : null);

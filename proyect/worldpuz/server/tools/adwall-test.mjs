@@ -1,11 +1,11 @@
 // Anuncios y tareas de una red externa (lib/adwall.js), contra una API con una base DE PRUEBAS arrancada así:
 //   LOOTABLY_WALL_URL='https://wall.example/?placementID=x&userID={USER_ID}' LOOTABLY_SECRET=prueba RATE_LIMIT_SCALE=100 npm start
-//   o con AOYTASKS_API_KEY=clave AOYTASKS_SECRET=prueba en lugar de las dos de Lootably.
-// Uso: ADMIN_PASSWORD=... npm run adwall -- http://localhost:4000 [aoytasks|oiii|lootably]
+//   o con OIII_API_KEY=clave OIII_SECRET=prueba (y AOYTASKS_API_KEY=clave AOYTASKS_SECRET=prueba, retirada) en lugar de las dos de Lootably.
+// Uso: ADMIN_PASSWORD=... npm run adwall -- http://localhost:4000 [oiii|lootably]
 import crypto from 'node:crypto';
 
 const BASE = process.argv[2] || 'http://localhost:4000';
-const NET = process.argv[3] || 'aoytasks';
+const NET = process.argv[3] || 'oiii';
 const AOY = NET !== 'lootably', OIII = NET === 'oiii';
 const [OK, KO] = AOY ? ['ok', 'error'] : ['1', '0'];
 const uniq = Date.now().toString(36).slice(-6);
@@ -54,7 +54,7 @@ async function play(call = a) {
 const p1 = await play();
 check('el puzzle queda pendiente', p1.needsAd && await coins() === 0, p1);
 let ad = await a('POST', '/rewards/ad', p1.ref);
-check('abre el muro con el número del usuario', ad.provider === 'wall' && ad.url === (AOY ? `https://${OIII ? 'oiii.si' : 'aoytasks.com'}/offerwall/clave/${A.id}` : `https://wall.example/?placementID=x&userID=${A.id}`) && ad.ownInMs > 590000 && !ad.token, ad);
+check('abre el muro con el número del usuario', ad.provider === 'wall' && ad.url === (AOY ? `https://oiii.si/offerwall/clave/${A.id}?tab=ptc` : `https://wall.example/?placementID=x&userID=${A.id}`) && ad.ownInMs > 590000 && !ad.token && ad.walls.length === 1, ad);
 await sleep(1100);
 let r = await a('POST', '/rewards/claim', p1.ref);
 check('esperar sin hacer la tarea no paga', r.code === 'AD_REQUIRED', r);
@@ -71,6 +71,9 @@ if (AOY) {
   const multi = (x) => { const f = new FormData(); for (const [k, v] of Object.entries(x)) f.append(k, v); return f; };
   check('también se entiende como multipart', await postback(A.id, { debug: '1', form: multi }) === '200 ok');
   if (OIII) {
+    const old = { subId: String(A.id), transId: `a${uniq}`, reward: '1.00', status: '1', debug: '1' };
+    old.signature = crypto.createHmac('sha256', 'prueba').update(old.transId + old.subId + old.reward).digest('hex');
+    check('AoyTasks, retirada, aún atiende sus avisos', await send('aoytasks/postback', { method: 'POST', body: new URLSearchParams(old) }) === '200 ok');
     const q = { subId: String(A.id), transId: `f${uniq}`, reward: '2.00', payout: '0.004', status: '1', debug: '0' };
     q.signature2 = crypto.createHmac('sha256', 'prueba').update(Object.values(q).join('|')).digest('hex');
     check('la firma cubre también el pago', await send('oiii/postback', { method: 'POST', body: new URLSearchParams({ ...q, payout: '9' }) }) === '403 error' && await coins() === 0);

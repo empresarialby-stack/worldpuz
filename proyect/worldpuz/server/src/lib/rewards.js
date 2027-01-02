@@ -27,6 +27,7 @@ const FIND = {
 const ID = { puzzle: 'r.id', spin: 'id', task: 'c.id' };
 
 async function needsAd(kind, userId) {
+  if (kind === 'streak') return isOn('streak_ad');
   if (kind === 'task') return true; // la tarea es ver el anuncio
   const plan = await activePlan(userId);
   if (!plan) return true;
@@ -45,6 +46,7 @@ async function listPending(userId) {
 }
 
 async function findPending(kind, userId, refId) {
+  if (kind === 'streak') return tasks.streakPrize(userId, refId);
   if (!Object.hasOwn(FIND, kind)) throw badRequest('Tipo de premio no válido');
   const row = await db.get(`${FIND[kind]} AND ${ID[kind]} = ?`, [userId, Number(refId) || 0]);
   if (!row) throw badRequest('Este premio ya se canjeó o no existe', 'NOT_PENDING');
@@ -96,6 +98,7 @@ async function claim(userId, { kind, refId, adId, token }) {
       await db.run("UPDATE game_results SET claim_status = 'claimed' WHERE id = ?", [row.id]);
       await payPuzzle(userId, row.id, row.label, Number(row.coins));
     } else if (kind === 'task') await tasks.payStarted(userId, row.id);
+    else if (kind === 'streak') await tasks.payStreak(userId, row);
     else {
       await db.run("UPDATE roulette_spins SET status = 'claimed', claimed_at = ? WHERE id = ?", [new Date().toISOString(), row.id]);
       await credit(userId, 'roulette', Number(row.coins), { currency: 'CPZ', refType: 'spin', refId: row.id, description: `Ruleta: ${row.label}` });
@@ -103,7 +106,7 @@ async function claim(userId, { kind, refId, adId, token }) {
     return { row, user };
   });
   if (kind === 'spin') await logActivity('roulette', user, 'ganó en la ruleta', Number(row.coins));
-  if (kind !== 'task') await afterPayout(userId, 'Premio canjeado', `+${u2n(row.coins).toFixed(2)} CPZ`);
+  if (kind === 'puzzle' || kind === 'spin') await afterPayout(userId, 'Premio canjeado', `+${u2n(row.coins).toFixed(2)} CPZ`);
   return { coins: u2n(row.coins) };
 }
 
@@ -154,4 +157,4 @@ async function spin(userId) {
   });
 }
 
-module.exports = { listPending, startAd, claim, rouletteInfo, spin };
+module.exports = { needsAd, listPending, startAd, claim, rouletteInfo, spin };
