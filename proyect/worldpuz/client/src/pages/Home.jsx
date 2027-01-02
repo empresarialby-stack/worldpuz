@@ -20,7 +20,7 @@ export default function Home() {
       <section className="hero">
         <div>
           <h1>Completa puzzles y gana <em>{coin.name}</em></h1>
-          <p>Coloca las piezas, completa tareas e invita a tus amigos. Cada premio suma {coin.symbol}, la moneda de Worldpuzz, que puedes cambiar por USDT.</p>
+          <p>Coloca las piezas, completa tareas e invita a tus amigos. Cada premio suma {coin.symbol}, la moneda de WorldPuzz, que puedes cambiar por USDT.</p>
           <div className="actions">
             <Link className="btn btn-primary btn-lg" to={user ? '/play' : '/register'}>{user ? 'Jugar ahora' : 'Crear cuenta gratis'}</Link>
             <Link className="btn btn-ghost btn-lg" to="/plans">Ver planes</Link>

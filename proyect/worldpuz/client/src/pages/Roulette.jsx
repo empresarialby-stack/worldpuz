@@ -101,23 +101,23 @@ function Wheel({ prizes, turn }) {
   const step = 360 / n;
   const at = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`; };
   // Con un número impar de premios, el último sector usa un tercer tono para no repetir color.
-  const fill = (i) => (n % 2 && i === n - 1 ? '#8a6c00' : i % 2 ? '#1d1c18' : '#ffc800');
+  const fill = (i) => (n % 2 && i === n - 1 ? 'var(--line-strong)' : i % 2 ? 'var(--surface-2)' : 'var(--accent)');
   return (
     <div className="wheel">
       <svg viewBox="-112 -112 224 224" role="img" aria-label="Ruleta de premios">
-        <circle r="110" fill="#14130f" stroke="#ffc800" strokeWidth="3" />
-        {Array.from({ length: 24 }, (_, i) => <circle key={i} r="2.200" fill={i % 2 ? '#ffc800' : '#fff4c4'} transform={`rotate(${i * 15}) translate(0 -104)`} />)}
+        <circle r="110" fill="var(--surface)" stroke="var(--accent)" strokeWidth="3" />
+        {Array.from({ length: 24 }, (_, i) => <circle key={i} r="2.200" fill={i % 2 ? 'var(--accent)' : 'var(--line-strong)'} transform={`rotate(${i * 15}) translate(0 -104)`} />)}
         <g className="wheel-disc" style={{ transform: `rotate(${turn}deg)`, transitionDuration: `${SPIN_MS}ms` }}>
           {prizes.map((p, i) => (
             <g key={p.id}>
-              <path d={`M0 0L${at(i * step, 98)}A98 98 0 0 1 ${at((i + 1) * step, 98)}Z`} fill={fill(i)} stroke="#0b0b0a" strokeWidth="1.500" />
+              <path d={`M0 0L${at(i * step, 98)}A98 98 0 0 1 ${at((i + 1) * step, 98)}Z`} fill={fill(i)} stroke="var(--bg)" strokeWidth="1.500" />
               <text transform={`rotate(${(i + .5) * step - 90}) translate(92 0)`} textAnchor="end" dominantBaseline="central"
-                fontSize={Math.min(11, 150 / Math.max(8, p.label.length) + (n > 10 ? -2 : 0))} fill={fill(i) === '#ffc800' ? '#14130f' : '#fff'}>{p.label}</text>
+                fontSize={Math.min(11, 150 / Math.max(8, p.label.length) + (n > 10 ? -2 : 0))} fill={fill(i) === 'var(--accent)' ? 'var(--on-accent)' : fill(i) === 'var(--line-strong)' ? '#fff' : 'var(--text)'}>{p.label}</text>
             </g>
           ))}
         </g>
-        <circle r="21" fill="#0b0b0a" stroke="#ffc800" strokeWidth="3" />
-        <path d="M-10-112H10L0-86z" fill="#fff" stroke="#0b0b0a" strokeWidth="2" />
+        <circle r="21" fill="var(--bg)" stroke="var(--accent)" strokeWidth="3" />
+        <path d="M-10-112H10L0-86z" fill="var(--text)" stroke="var(--bg)" strokeWidth="2" />
       </svg>
       <span className="wheel-hub"><CoinMark size={34} /></span>
     </div>

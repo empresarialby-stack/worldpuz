@@ -11,7 +11,7 @@ const UPDATED = '31 de diciembre de 2026';
 function Contact() {
   const { config } = useApp();
   const { name, email } = config?.legal || {};
-  return <p>{name && <>El responsable de Worldpuzz es <b>{name}</b>. </>}{email && <>Puedes escribir a <a href={`mailto:${email}`}>{email}</a>.</>}</p>;
+  return <p>{name && <>El responsable de WorldPuzz es <b>{name}</b>. </>}{email && <>Puedes escribir a <a href={`mailto:${email}`}>{email}</a>.</>}</p>;
 }
 
 function Part({ title, children }) {
@@ -22,7 +22,7 @@ export function Privacy() {
   const { config } = useApp();
   return (
     <article className="legal">
-      <PageHead title="Privacidad">Qué datos guarda Worldpuzz, para qué los usa y cómo pedir que se borren. Actualizado el {UPDATED}.</PageHead>
+      <PageHead title="Privacidad">Qué datos guarda WorldPuzz, para qué los usa y cómo pedir que se borren. Actualizado el {UPDATED}.</PageHead>
       <Part title="Quién responde"><Contact /></Part>
       <Part title="Qué datos guardamos">
         <ul>
@@ -43,18 +43,18 @@ export function Privacy() {
         <ul>
           <li><b>Vercel, Render y Supabase</b> alojan la web, el servidor y la base de datos.</li>
           <li><b>Google</b> interviene cuando entras con tu cuenta de Google y en el envío de códigos por correo.</li>
-          {config?.ads?.wall && <li><b>{config.ads.wall}</b>: anuncios y tareas. Al abrirlos, la red recibe tu número de usuario en Worldpuzz y los datos de tu conexión, y nos confirma lo que completaste. Esa red y sus anunciantes aplican sus propias normas de privacidad.</li>}
+          {config?.ads?.wall && <li><b>{config.ads.wall}</b>: anuncios y tareas. Al abrirlos, la red recibe tu número de usuario en WorldPuzz y los datos de tu conexión, y nos confirma lo que completaste. Esa red y sus anunciantes aplican sus propias normas de privacidad.</li>}
           <li><b>Redes de criptomonedas:</b> los depósitos y retiros quedan en registros públicos que no podemos borrar.</li>
         </ul>
         <p>Estos servicios pueden guardar los datos fuera de tu país. También podemos entregarlos si la ley nos obliga.</p>
       </Part>
       <Part title="Qué se guarda en tu navegador">
-        <p>Tu sesión y el identificador del dispositivo, este último también en una cookie que dura un año. Puedes borrarlos desde tu navegador; tendrás que volver a entrar.</p>
+        <p>Tu sesión, el modo claro u oscuro que elijas y el identificador del dispositivo, este último también en una cookie que dura un año. Puedes borrarlos desde tu navegador; tendrás que volver a entrar.</p>
       </Part>
       <Part title="Cuánto tiempo y cómo borrarlos">
         <p>Guardamos tus datos mientras tengas la cuenta. Puedes pedir una copia, corregirlos o eliminar tu cuenta escribiendo a soporte o al correo de esta página. Al eliminarla borramos tu nombre, correo, foto, dispositivos y mensajes, y pierdes el saldo que quede, así que retíralo antes. Conservamos los depósitos, retiros y movimientos, sin tu nombre ni tu correo, para que las cuentas cuadren.</p>
       </Part>
-      <Part title="Menores"><p>Worldpuzz es solo para mayores de 18 años. Si sabes de un menor con cuenta, avísanos y la cerraremos.</p></Part>
+      <Part title="Menores"><p>WorldPuzz es solo para mayores de 18 años. Si sabes de un menor con cuenta, avísanos y la cerraremos.</p></Part>
       <p className="muted">Lee también los <Link to="/terms">términos de uso</Link>.</p>
     </article>
   );
@@ -64,7 +64,7 @@ export function Terms() {
   const { config, coin } = useApp();
   return (
     <article className="legal">
-      <PageHead title="Términos de uso">Las reglas para usar Worldpuzz. Al crear una cuenta las aceptas. Actualizado el {UPDATED}.</PageHead>
+      <PageHead title="Términos de uso">Las reglas para usar WorldPuzz. Al crear una cuenta las aceptas. Actualizado el {UPDATED}.</PageHead>
       <Part title="Quién responde"><Contact /></Part>
       <Part title="Tu cuenta">
         <ul>
@@ -74,7 +74,7 @@ export function Terms() {
         </ul>
       </Part>
       <Part title={`Los ${coin.name}`}>
-        <p>{coin.name} ({coin.symbol}) es una moneda interna de Worldpuzz. No es una criptomoneda ni dinero, y fuera de la web no tiene valor. Ahora 1 {coin.symbol} equivale a {rate(coin.value)} USDT. Ese valor puede cambiar; se aplica el que veas al hacer el cambio.</p>
+        <p>{coin.name} ({coin.symbol}) es una moneda interna de WorldPuzz. No es una criptomoneda ni dinero, y fuera de la web no tiene valor. Ahora 1 {coin.symbol} equivale a {rate(coin.value)} USDT. Ese valor puede cambiar; se aplica el que veas al hacer el cambio.</p>
       </Part>
       <Part title="Premios y anuncios">
         <p>Los premios de puzzles, tareas, racha diaria, ruleta, eventos e invitados son los que muestra la web en cada momento. Para canjear algunos hay que completar antes un anuncio o una tarea. Puede que no haya anuncios disponibles en tu país. Los importes y límites diarios pueden cambiar.</p>

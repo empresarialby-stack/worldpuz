@@ -5,11 +5,11 @@ function doPost(e) {
     var n = Number(d.code) + 1000000;
     var c = String(n).slice(-6);
     var to = String(d.to).split(",")[0];
-    var s = c + " es tu código de Worldpuzz";
+    var s = c + " es tu código de WorldPuzz";
     var t = "Tu código es " + c + ".";
     t += " Vale 10 minutos.";
     t += " No se lo des a nadie.";
-    var o = { name: "Worldpuzz" };
+    var o = { name: "WorldPuzz" };
     MailApp.sendEmail(to, s, t, o);
   } catch (err) {
     r = { ok: false, error: String(err) };

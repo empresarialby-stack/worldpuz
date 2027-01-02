@@ -7,6 +7,7 @@ import Icon from '../../components/Icons';
 import GoogleButton from '../../components/GoogleButton';
 import CodeForm, { usePendingCode } from '../../components/CodeForm';
 import { Balances } from './Wallet';
+import { ThemePicker } from '../../components/Theme';
 import { LegalLinks } from '../Legal';
 import { Button, Field } from '../../components/UI';
 import { dateShort } from '../../format';
@@ -33,6 +34,8 @@ export default function Account() {
       <Link to="/invite" className="card linkcard">
         <Icon name="gift" size={20} /><span className="grow">Tu código para invitar: <b>{user.refCode}</b></span><Icon name="chevron" size={18} />
       </Link>
+
+      <ThemePicker />
 
       <Groups />
 
@@ -89,7 +92,7 @@ function LinkGoogle() {
       {open && pending && <div className="card"><CodeForm pending={pending} setPending={setPending} onDone={done} /></div>}
       {open && !pending && (
         <div className="card">
-          <Field label="Tu contraseña de Worldpuzz" hint="Después elige tu cuenta de Google. Su correo sustituirá al que tienes puesto">
+          <Field label="Tu contraseña de WorldPuzz" hint="Después elige tu cuenta de Google. Su correo sustituirá al que tienes puesto">
             <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
           </Field>
           <GoogleButton onGoogle={link} busy={busy} />

@@ -4,6 +4,7 @@ import { adminApi, getAdminToken, setAdminToken } from './adminApi';
 import { connectLive, useLive } from './live';
 import { Button, Empty, Field, Loader, Toasts } from '../components/UI';
 import Icon, { LogoMark } from '../components/Icons';
+import { ThemeButton } from '../components/Theme';
 
 import Dashboard from './Dashboard';
 import Users from './Users';
@@ -104,7 +105,7 @@ export default function AdminApp() {
           <span>Administración</span>
           {!live && <small className="muted">Reconectando…</small>}
         </div>
-        <button className="btn btn-soft btn-sm" onClick={logout}><Icon name="logout" size={14} /> Salir</button>
+        <div className="topbar-right"><ThemeButton /><button className="btn btn-soft btn-sm" onClick={logout}><Icon name="logout" size={14} /> Salir</button></div>
       </div>
 
       <div className="admin-tabs">
