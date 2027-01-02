@@ -31,7 +31,7 @@ const enter = (initData, device = phone(), path = '', body = {}) => raw('POST', 
 
 const admin = { token: (await raw('POST', '/admin/login', { username: 'admin', password: process.env.ADMIN_PASSWORD })).token };
 await raw('PUT', '/admin/settings', { google_only_signup: 0, google_confirm: 1, one_account_per_device: 1, email_code: 0, ad_seconds: 3, streak_ad: 1 }, admin);
-check('la web sabe que hay mini app', (await raw('GET', '/config')).telegram?.url.startsWith('https://t.me/'));
+check('la web sabe que hay mini app', (await raw('GET', '/config')).telegram?.url.startsWith('https://t.me/') && (await raw('GET', '/config')).telegram.video);
 
 // La firma
 const good = tg(1);

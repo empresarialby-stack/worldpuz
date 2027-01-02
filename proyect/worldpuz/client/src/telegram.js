@@ -36,11 +36,13 @@ export async function startTelegram() {
 // Abre una página en el navegador del teléfono.
 export const openOutside = (url) => (window.Telegram?.WebApp?.openLink ? window.Telegram.WebApp.openLink(url) : window.open(url, '_blank'));
 
-// Video de AdsGram. Devuelve 'done' (visto entero), 'skipped' (lo cerró) o 'none' (no había o falló).
+// Video de AdsGram. `seen` es 'done' (visto entero), 'skipped' (lo cerró) o 'none' (no había o falló, con el motivo).
 export async function showVideo(blockId) {
   try {
     await loadScript('https://sad.adsgram.ai/js/sad.min.js');
     const out = await window.Adsgram.init({ blockId }).show();
-    return out?.done ? 'done' : 'skipped';
-  } catch (e) { return e && !e.error && e.state && e.state !== 'load' ? 'skipped' : 'none'; }
+    return { seen: out?.done ? 'done' : 'skipped' };
+  } catch (e) {
+    return e && !e.error && e.state && e.state !== 'load' ? { seen: 'skipped' } : { seen: 'none', reason: String(e?.description || e?.message || '').slice(0, 160) };
+  }
 }
