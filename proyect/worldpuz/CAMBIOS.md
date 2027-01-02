@@ -19,11 +19,10 @@
 - El icono es el globo de piezas del logo y el nombre se escribe «WorldPuzz», también en las noticias y avisos ya publicados.
 - El correo del código lo manda tu script de Google: para que diga «WorldPuzz» hay que volver a pegar [gmail-codigos.gs](server/tools/gmail-codigos.gs).
 
-## Anuncios de oiii (1 de enero de 2027)
+## Sin red de anuncios por ahora (1 de enero de 2027)
 
-- Los anuncios y tareas son de oiii. AoyTasks se probó y se quitó. Se ven dentro de Worldpuzz, en la ventana del premio, y cada tarea confirmada desbloquea un premio. Si la red la anula después, se descuentan los CPZ que dio.
-- Empiezan al poner sus claves en Render (apartado 7 de [DEPLOY.md](DEPLOY.md)). Hasta entonces sale el anuncio de prueba.
-- El anuncio se abre solo, sin elegirlo de una lista, al poner también el token de la API de oiii. Se puede pasar a otro.
+- AoyTasks y oiii se probaron y se quitaron. Mientras no haya otra red, al canjear sale el anuncio de prueba, que no da ingresos.
+- Si una de ellas anula una tarea ya hecha, se siguen descontando los CPZ que dio.
 - Para cobrar la racha diaria también hay que completar un anuncio, con o sin plan. Se cambia en Ajustes, Anuncios y ruleta.
 
 ## Nuevo nombre: Worldpuzz (1 de enero de 2027)
