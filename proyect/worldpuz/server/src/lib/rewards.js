@@ -72,7 +72,10 @@ async function startAd(userId, kind, refId, own = false) {
       first = { started_ms: Date.now() };
     }
     const waitMs = Math.max(0, Number(first.started_ms) + minutes * 60000 - Date.now());
-    if (!own) return { provider: 'wall', url: adwall.wallUrl(userId), ownInMs: minutes > 0 ? waitMs : null };
+    if (!own) {
+      const walls = adwall.walls(userId);
+      return { provider: 'wall', url: walls[0].url, walls, ownInMs: minutes > 0 ? waitMs : null };
+    }
     if (minutes <= 0 || waitMs > 0) throw badRequest('Completa un anuncio o una tarea para canjear el premio', 'AD_REQUIRED');
   }
   return { provider: 'own', ...await openAd(userId, kind, row.id, 'own'), seconds: await getNumber('ad_seconds') };

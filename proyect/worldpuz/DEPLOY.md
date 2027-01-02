@@ -31,7 +31,8 @@ Variables de entorno:
 | `GOOGLE_CLIENT_ID` | Recomendada | Cuentas nuevas solo con Google (apartado 5). Sin ella se siguen creando con usuario y contraseña |
 | `MAIL_SCRIPT_URL` | No | Código de verificación por correo desde tu Gmail (apartado 6). Sin ella no se pide código |
 | `AOYTASKS_API_KEY`, `AOYTASKS_SECRET` | No | Anuncios y tareas de AoyTasks (apartado 7). Sin las dos se ve el anuncio de prueba |
-| `LOOTABLY_WALL_URL`, `LOOTABLY_SECRET` | No | Lo mismo con Lootably, si algún día aceptan la web. Si están las cuatro se usa AoyTasks |
+| `OIII_API_KEY`, `OIII_SECRET` | No | Lo mismo con oiii |
+| `LOOTABLY_WALL_URL`, `LOOTABLY_SECRET` | No | Lo mismo con Lootably, si algún día aceptan la web |
 
 `PORT` lo pone la plataforma.
 
@@ -104,7 +105,7 @@ puertos de correo en su plan gratuito.
 Un Gmail normal manda hasta 100 códigos al día. Si los correos fallan, el motivo sale en los registros de Render, y el código se
 quita en **Ajustes, Cuentas**.
 
-## 7. Anuncios de AoyTasks
+## 7. Anuncios de AoyTasks y oiii
 
 1. En [My Apps](https://aoytasks.com/publisher/apps) crea la app: URL `https://worldpuzz.com`, moneda `CPZ`, 4 decimales.
 2. **Exchange Rate** son los CPZ que recibe el usuario por cada dólar que te pagan a ti, además del premio que desbloquea. Con 1 CPZ = 0,001 USDT,
@@ -114,7 +115,10 @@ quita en **Ajustes, Cuentas**.
 5. En Render, en la API, pon la clave de la app en `AOYTASKS_API_KEY` y la Secret Key en `AOYTASKS_SECRET`. No publiques la Secret Key: quien la tenga puede crear saldo.
 6. Haz una tarea con tu cuenta y comprueba que se desbloquea el premio. Si no, en los registros de Render sale el motivo.
 
-Si AoyTasks anula una tarea, se descuentan sus CPZ al usuario. Para Lootably el aviso va a `/api/lootably/postback` con sus parámetros.
+**oiii** ([guía](https://oiii.si/docs.php)) se conecta igual: Postback URL `https://worldpuzz.com/api/oiii/postback`, los mismos valores de moneda, y sus claves en `OIII_API_KEY` y `OIII_SECRET`.
+Con las dos redes en marcha, el usuario elige en cuál hace la tarea.
+
+Si la red anula una tarea, se descuentan sus CPZ al usuario. Para Lootably el aviso va a `/api/lootably/postback` con sus parámetros.
 
 ## Otras opciones
 

@@ -9,6 +9,7 @@
 
 - La web queda preparada para los anuncios y tareas de AoyTasks, en lugar de Lootably, que no aceptó la web. Empiezan al poner sus claves en Render (apartado 7 de [DEPLOY.md](DEPLOY.md)). Hasta entonces sigue el anuncio de prueba.
 - Los anuncios se ven dentro de Worldpuzz, en la ventana del premio. Algunas tareas de AoyTasks pueden abrir otra página.
+- También se puede conectar oiii. Con las dos redes, el usuario elige dónde hacer la tarea.
 - Funciona igual: cada tarea que AoyTasks confirma desbloquea un premio. Si AoyTasks la anula después, se descuentan los CPZ que dio.
 
 ## Nuevo nombre: Worldpuzz (1 de enero de 2027)

@@ -1,11 +1,12 @@
 // Anuncios y tareas de una red externa (lib/adwall.js), contra una API con una base DE PRUEBAS arrancada así:
 //   LOOTABLY_WALL_URL='https://wall.example/?placementID=x&userID={USER_ID}' LOOTABLY_SECRET=prueba RATE_LIMIT_SCALE=100 npm start
 //   o con AOYTASKS_API_KEY=clave AOYTASKS_SECRET=prueba en lugar de las dos de Lootably.
-// Uso: ADMIN_PASSWORD=... npm run adwall -- http://localhost:4000 [aoytasks|lootably]
+// Uso: ADMIN_PASSWORD=... npm run adwall -- http://localhost:4000 [aoytasks|oiii|lootably]
 import crypto from 'node:crypto';
 
 const BASE = process.argv[2] || 'http://localhost:4000';
-const AOY = process.argv[3] !== 'lootably';
+const NET = process.argv[3] || 'aoytasks';
+const AOY = NET !== 'lootably', OIII = NET === 'oiii';
 const [OK, KO] = AOY ? ['ok', 'error'] : ['1', '0'];
 const uniq = Date.now().toString(36).slice(-6);
 let ok = 0, fail = 0;
@@ -29,7 +30,8 @@ async function postback(user, { id = `t${uniq}${n++}`, reward = '2.00', reversed
   }
   const q = { subId: String(user), transId: id, offer_name: 'Video & más', reward, payout: '0.004', status: reversed ? '2' : '1', userIp: '10.0.0.1', debug: '0', ...over };
   q.signature = sign ?? crypto.createHmac('sha256', 'prueba').update(q.transId + q.subId + q.reward).digest('hex');
-  return send('aoytasks/postback', { method: 'POST', body: form(q) });
+  if (OIII) q.signature2 = sign ?? crypto.createHmac('sha256', 'prueba').update([q.subId, q.transId, q.reward, q.payout, q.status, q.debug].join('|')).digest('hex');
+  return send(`${NET}/postback`, { method: 'POST', body: form(q) });
 }
 
 const admin = (await raw('POST', '/admin/login', { username: 'admin', password: process.env.ADMIN_PASSWORD })).token;
@@ -52,7 +54,7 @@ async function play(call = a) {
 const p1 = await play();
 check('el puzzle queda pendiente', p1.needsAd && await coins() === 0, p1);
 let ad = await a('POST', '/rewards/ad', p1.ref);
-check('abre el muro con el número del usuario', ad.provider === 'wall' && ad.url === (AOY ? `https://aoytasks.com/offerwall/clave/${A.id}` : `https://wall.example/?placementID=x&userID=${A.id}`) && ad.ownInMs > 590000 && !ad.token, ad);
+check('abre el muro con el número del usuario', ad.provider === 'wall' && ad.url === (AOY ? `https://${OIII ? 'oiii.si' : 'aoytasks.com'}/offerwall/clave/${A.id}` : `https://wall.example/?placementID=x&userID=${A.id}`) && ad.ownInMs > 590000 && !ad.token, ad);
 await sleep(1100);
 let r = await a('POST', '/rewards/claim', p1.ref);
 check('esperar sin hacer la tarea no paga', r.code === 'AD_REQUIRED', r);
@@ -68,6 +70,11 @@ if (AOY) {
   check('un aviso de prueba no paga', await postback(A.id, { debug: '1' }) === '200 ok' && await coins() === 0);
   const multi = (x) => { const f = new FormData(); for (const [k, v] of Object.entries(x)) f.append(k, v); return f; };
   check('también se entiende como multipart', await postback(A.id, { debug: '1', form: multi }) === '200 ok');
+  if (OIII) {
+    const q = { subId: String(A.id), transId: `f${uniq}`, reward: '2.00', payout: '0.004', status: '1', debug: '0' };
+    q.signature2 = crypto.createHmac('sha256', 'prueba').update(Object.values(q).join('|')).digest('hex');
+    check('la firma cubre también el pago', await send('oiii/postback', { method: 'POST', body: new URLSearchParams({ ...q, payout: '9' }) }) === '403 error' && await coins() === 0);
+  }
   check('un estado desconocido se rechaza', await postback(A.id, { status: '7' }) === '400 error' && await coins() === 0);
 }
 await postback(A.id, { id: `dev${uniq}` });
@@ -121,7 +128,7 @@ check('con plan, el puzzle no pide tarea', (await play(as(B))).needsAd === false
 await settings({ puzzle_ad_for_plans: 1 });
 check('salvo que se active en el panel', (await play(as(B))).needsAd === true);
 const s = await raw('GET', '/admin/settings/adwall', undefined, admin);
-check('el panel ve lo confirmado', s.network === (AOY ? 'AoyTasks' : 'Lootably') && s.tasks >= 2 && s.revenueUsd > 0 && !JSON.stringify(s).includes('prueba'), s);
+check('el panel ve lo confirmado', s.network === { aoytasks: 'AoyTasks', oiii: 'oiii', lootably: 'Lootably' }[NET] && s.tasks >= 2 && s.revenueUsd > 0 && !JSON.stringify(s).includes('prueba'), s);
 
 const { status, ...before } = original;
 await settings(before);

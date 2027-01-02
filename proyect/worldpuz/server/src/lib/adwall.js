@@ -6,10 +6,10 @@ const { isOn } = require('./settings');
 const { credit, debit, lockUser } = require('./ledger');
 const { notify } = require('./activity');
 
-// Muro de anuncios y tareas de una red externa: AoyTasks o Lootably. El usuario lo abre en otra
+// Muro de anuncios y tareas de una red externa: AoyTasks, oiii o Lootably. El usuario lo abre en otra
 // pestaña y es la red, de servidor a servidor, quien confirma cada tarea (postback). Cada una paga
 // los CPZ que la red le enseñó al usuario y además desbloquea un premio de puzzle, tarea o ruleta.
-// Se usa la primera red que tenga sus claves en el servidor.
+// Se usan todas las redes que tengan sus claves en el servidor; el usuario elige en cuál.
 const same = (given, good) => {
   const a = Buffer.from(String(given || ''), 'hex');
   return a.length === good.length && crypto.timingSafeEqual(a, good);
@@ -36,6 +36,24 @@ const aoytasks = {
   }
 };
 
+// https://oiii.si/docs.php
+// signature2 es HMAC-SHA256 de los seis campos separados por «|»; cubre también el estado y el pago.
+const oiii = {
+  name: 'oiii',
+  configured: () => cfg.oiiiSecret !== '' && /^[\w-]+$/.test(cfg.oiiiApiKey),
+  wallUrl: (userId) => `https://oiii.si/offerwall/${cfg.oiiiApiKey}/${userId}`,
+  read(src) {
+    const q = pick(src, ['subId', 'transId', 'reward', 'payout', 'status', 'debug', 'offer_name', 'signature2']);
+    return {
+      signed: same(q.signature2, crypto.createHmac('sha256', cfg.oiiiSecret).update([q.subId, q.transId, q.reward, q.payout, q.status, q.debug].join('|')).digest()),
+      test: q.debug === '1',
+      userId: q.subId, transactionId: q.transId, offer: q.offer_name,
+      reward: number(q.reward), revenue: number(q.payout),
+      status: { 1: 'done', 2: 'reversed' }[q.status] || 'unknown'
+    };
+  }
+};
+
 // https://documentation.lootably.com/docs/postbacks
 const USER_MARK = /(?:\{|%7B)(?:USER_ID|user_id|userID|userId)(?:\}|%7D)|USER_ID/;
 const lootably = {
@@ -53,11 +71,12 @@ const lootably = {
   }
 };
 
-const NETWORKS = { aoytasks, lootably };
-const current = () => Object.values(NETWORKS).find(n => n.configured());
-// Nombre de la red en marcha, o null.
-const active = async () => (current() && await isOn('adwall_enabled') ? current().name : null);
-const wallUrl = (userId) => current().wallUrl(userId);
+const NETWORKS = { aoytasks, oiii, lootably };
+const current = () => Object.values(NETWORKS).filter(n => n.configured());
+const names = () => current().map(n => n.name).join(' y ') || null;
+// Nombres de las redes en marcha, o null.
+const active = async () => (await isOn('adwall_enabled') ? names() : null);
+const walls = (userId) => current().map(n => ({ name: n.name, url: n.wallUrl(userId) }));
 
 // Tareas confirmadas que todavía no han desbloqueado ningún premio.
 async function unusedTasks(userId) {
@@ -117,11 +136,11 @@ async function reverse(userId, transactionId, net) {
   return 200;
 }
 
-// Lo que ve el panel: qué red está conectada y lo confirmado en 30 días.
+// Lo que ve el panel: qué redes están conectadas y lo confirmado en 30 días.
 async function summary() {
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const s = await db.get('SELECT COUNT(*) AS c, COALESCE(SUM(revenue_usd), 0) AS usd, COALESCE(SUM(coins), 0) AS coins FROM ad_tasks WHERE created_at >= ? AND reversed_at IS NULL', [since]);
-  return { network: current()?.name || null, tasks: Number(s.c), revenueUsd: Number(s.usd), coins: u2n(s.coins) };
+  return { network: names(), tasks: Number(s.c), revenueUsd: Number(s.usd), coins: u2n(s.coins) };
 }
 
-module.exports = { active, wallUrl, unusedTasks, useTask, postback, summary };
+module.exports = { active, walls, unusedTasks, useTask, postback, summary };

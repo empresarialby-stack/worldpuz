@@ -19,6 +19,9 @@ module.exports = {
   // AoyTasks: clave de la app (sale en la dirección del muro) y secreto de los avisos.
   aoytasksApiKey: (process.env.AOYTASKS_API_KEY || '').trim(),
   aoytasksSecret: (process.env.AOYTASKS_SECRET || '').trim(),
+  // oiii: lo mismo.
+  oiiiApiKey: (process.env.OIII_API_KEY || '').trim(),
+  oiiiSecret: (process.env.OIII_SECRET || '').trim(),
   // Lootably: enlace de integración del placement, con su {USER_ID}, y secreto del postback.
   lootablyWallUrl: (process.env.LOOTABLY_WALL_URL || '').trim(),
   lootablySecret: (process.env.LOOTABLY_SECRET || '').trim(),
