@@ -209,6 +209,12 @@ async function renameSiteLogo() {
   }
 }
 
+// Vuelve el registro a mano, además del de Google. Una sola vez; después manda el panel.
+async function openManualSignup() {
+  const first = await db.run("INSERT INTO settings (key, value) VALUES ('manual_signup_v1', ?) ON CONFLICT (key) DO NOTHING", [new Date().toISOString()]);
+  if (first.changes) await setSetting('google_only_signup', '0');
+}
+
 // Los ajustes de Lootably pasan a valer para cualquier red de anuncios, con lo que hubiera guardado.
 async function renameAdSettings() {
   for (const k of ['enabled', 'fallback_minutes']) {
@@ -237,6 +243,7 @@ async function migrate() {
   await startDeviceRule();
   await renameSite();
   await renameSiteLogo();
+  await openManualSignup();
   await closeDataApi();
 }
 

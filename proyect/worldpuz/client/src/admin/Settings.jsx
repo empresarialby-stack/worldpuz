@@ -21,6 +21,7 @@ const GROUPS = [
   ]],
   ['Cuentas', [
     ['google_only_signup', 'Cuentas nuevas solo con Google', 'Empieza a valer al configurar Google en el servidor', YES_NO],
+    ['google_confirm', 'Confirmar Google antes de jugar', 'Quien crea su cuenta a mano no puede jugar, ganar ni mover dinero hasta confirmarla', YES_NO],
     ['google_to_withdraw', 'Google obligatorio para retirar', 'Quien entró antes con contraseña lo vincula en su perfil', YES_NO],
     ['email_code', 'Pedir un código por correo al verificar', 'Una vez por cuenta. Empieza a valer al configurar el envío de correos', YES_NO],
     ['one_account_per_device', 'Una sola cuenta por teléfono', 'Las excepciones se dan en Usuarios, Ver', YES_NO]

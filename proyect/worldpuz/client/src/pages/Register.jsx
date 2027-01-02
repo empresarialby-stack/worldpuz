@@ -25,8 +25,8 @@ export default function Register() {
   const onlyGoogle = !!config?.google?.onlySignup;
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
 
-  const enterApp = () => {
-    toast('Tu cuenta está lista');
+  const enterApp = (message = 'Tu cuenta está lista') => {
+    toast(message);
     nav('/', { replace: true });
   };
 
@@ -39,7 +39,7 @@ export default function Register() {
     try {
       const out = await register({ ...form, ref: form.ref.trim() || undefined });
       if (out.codeRequired) setPending(out);
-      else enterApp();
+      else enterApp(config.google?.toPlay ? 'Cuenta creada. Ahora confirma tu cuenta de Google' : undefined);
     } catch (err) {
       setProblem(err.message);
     } finally {
@@ -71,7 +71,7 @@ export default function Register() {
           {refParam && <p className="badge ok">Te invitaron con el código {refParam}</p>}
         </div>
         {problem && <p className="note" role="alert">{problem}</p>}
-        {pending ? <CodeForm pending={pending} setPending={setPending} onDone={enterApp} /> : !config ? <Loader /> : (
+        {pending ? <CodeForm pending={pending} setPending={setPending} onDone={() => enterApp()} /> : !config ? <Loader /> : (
           <>
             <form onSubmit={submit}>
               <Field label={onlyGoogle ? 'Nombre de usuario (opcional)' : 'Nombre de usuario'} hint="De 3 a 20 letras, números o guiones bajos. Lo ven los demás">
@@ -79,10 +79,10 @@ export default function Register() {
               </Field>
               {!onlyGoogle && (
                 <>
-                  <Field label="Correo de Gmail">
+                  <Field label={google ? 'Correo de tu cuenta de Google' : 'Correo de Gmail'} hint={config.google?.toPlay ? 'Al entrar te pediremos confirmarla' : undefined}>
                     <input className="input" type="email" value={form.email} onChange={set('email')} placeholder="tucorreo@gmail.com" autoComplete="email" required />
                   </Field>
-                  <Field label="Contraseña" hint="Mínimo 8 caracteres">
+                  <Field label="Contraseña" hint="Mínimo 8 caracteres. Con ella volverás a entrar">
                     <input className="input" type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required />
                   </Field>
                 </>

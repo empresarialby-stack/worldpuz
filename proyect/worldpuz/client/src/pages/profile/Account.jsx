@@ -4,8 +4,8 @@ import { useApp } from '../../context/AppContext';
 import PhotoPicker from '../../components/PhotoPicker';
 import PlanChange from '../../components/PlanChange';
 import Icon from '../../components/Icons';
-import GoogleButton from '../../components/GoogleButton';
-import CodeForm, { usePendingCode } from '../../components/CodeForm';
+import { GoogleConfirm } from '../../components/ConfirmGoogle';
+import { hasPendingCode } from '../../components/CodeForm';
 import { Balances } from './Wallet';
 import { ThemePicker } from '../../components/Theme';
 import { LegalLinks } from '../Legal';
@@ -41,6 +41,8 @@ export default function Account() {
 
       <LinkGoogle />
 
+      <NameForm />
+
       <PasswordForm />
 
       <LegalLinks />
@@ -64,40 +66,51 @@ function Groups() {
   );
 }
 
-// Para las cuentas creadas con contraseña. Al vincular, el correo pasa a ser el de Google.
+// Cuando confirmar Google no es obligatorio. Si lo es, el aviso sale arriba en toda la web.
 function LinkGoogle() {
-  const { user, config, linkGoogle, toast } = useApp();
-  const [pending, setPending] = usePendingCode('link');
-  const [open, setOpen] = useState(!!pending);
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  if (user.googleLinked || !config?.google?.clientId) return null;
-  const done = () => toast('Google vinculado. Ya puedes entrar con esa cuenta');
-  const link = async (answer) => {
-    if (busy) return;
-    if (!password) return toast('Escribe primero tu contraseña', 'err');
-    setBusy(true);
-    try {
-      const out = await linkGoogle(answer, password);
-      if (out.codeRequired) setPending(out);
-      else done();
-    } catch (err) { toast(err.message, 'err'); }
-    setBusy(false);
-  };
+  const { user, config, needsGoogle } = useApp();
+  const [open, setOpen] = useState(() => hasPendingCode('link'));
+  if (user.googleLinked || needsGoogle || !config?.google?.clientId) return null;
   return (
     <>
       <button type="button" className="card linkcard" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         <Icon name="check" size={20} /><span className="grow">Vincular mi cuenta de Google{config.google.toWithdraw && <small style={{ display: 'block' }}>Hace falta para retirar</small>}</span><Icon name="chevron" size={18} />
       </button>
-      {open && pending && <div className="card"><CodeForm pending={pending} setPending={setPending} onDone={done} /></div>}
-      {open && !pending && (
-        <div className="card">
-          <Field label="Tu contraseña de WorldPuzz" hint="Después elige tu cuenta de Google. Su correo sustituirá al que tienes puesto">
-            <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
-          </Field>
-          <GoogleButton onGoogle={link} busy={busy} />
-        </div>
-      )}
+      {open && <div className="card"><GoogleConfirm /></div>}
+    </>
+  );
+}
+
+function NameForm() {
+  const { user, changeUsername, toast } = useApp();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(user.username);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await changeUsername(name.trim());
+      setOpen(false);
+      toast('Nombre de usuario cambiado');
+    } catch (err) { toast(err.message, 'err'); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <button type="button" className="card linkcard" aria-expanded={open} onClick={() => { setName(user.username); setOpen(o => !o); }}>
+        <Icon name="edit" size={20} /><span className="grow">Cambiar mi nombre de usuario</span><Icon name="chevron" size={18} />
+      </button>
+      {open && (user.nameChangeFrom
+        ? <p className="card">Podrás volver a cambiarlo a partir del {dateShort(user.nameChangeFrom)}.</p>
+        : (
+          <form className="card" onSubmit={submit}>
+            <Field label="Nombre nuevo" hint="De 3 a 20 letras, números o guiones bajos. Después podrás cambiarlo otra vez a los 7 días">
+              <input className="input" value={name} onChange={e => setName(e.target.value)} minLength={3} maxLength={20} autoComplete="off" autoCapitalize="none" spellCheck="false" required />
+            </Field>
+            <Button disabled={busy || name.trim() === user.username}>{busy ? 'Guardando…' : 'Guardar nombre'}</Button>
+          </form>
+        ))}
     </>
   );
 }

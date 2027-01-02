@@ -11,6 +11,8 @@ function readPending(kind) {
   } catch { return null; }
 }
 
+export const hasPendingCode = (kind) => !!readPending(kind);
+
 // kind separa la pantalla de entrar o crear cuenta ('auth') de la de vincular en el perfil ('link').
 export function usePendingCode(kind) {
   const [pending, set] = useState(() => readPending(kind));

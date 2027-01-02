@@ -8,15 +8,22 @@ const { disconnectUser } = require('../ws');
 const { activePlan, changeView } = require('./plans');
 const { kindOf } = require('./files');
 
+// Desde cuándo puede volver a cambiar su nombre, o null si ya puede.
+const NAME_DAYS = 7;
+function nameChangeFrom(changedAt) {
+  const from = changedAt ? Date.parse(changedAt) + NAME_DAYS * 24 * 3600000 : 0;
+  return from > Date.now() ? new Date(from).toISOString() : null;
+}
+
 // Usuario tal como lo consume el frontend.
 async function getUserFull(userId) {
-  const u = await db.get('SELECT id, username, email, avatar_color, ref_code, referred_by, status, created_at, google_sub, photo_version, password_hash IS NOT NULL AS has_password FROM users WHERE id = ?', [userId]);
+  const u = await db.get('SELECT id, username, email, avatar_color, ref_code, referred_by, status, created_at, google_sub, photo_version, username_changed_at, password_hash IS NOT NULL AS has_password FROM users WHERE id = ?', [userId]);
   if (!u) return null;
   const plan = await activePlan(userId);
   return {
     id: u.id, username: u.username, email: u.email, avatarColor: u.avatar_color, photo: photoUrl(u.id, u.photo_version),
     refCode: u.ref_code, referredBy: u.referred_by, status: u.status, createdAt: u.created_at,
-    googleLinked: !!u.google_sub, hasPassword: u.has_password,
+    googleLinked: !!u.google_sub, hasPassword: u.has_password, nameChangeFrom: nameChangeFrom(u.username_changed_at),
     level: plan ? plan.level : 0,
     plan: plan ? { id: plan.id, name: plan.name, level: plan.level, expiresAt: plan.expires_at, puzzlesPerDay: plan.puzzles_per_day, change: changeView(plan) } : null
   };
@@ -90,4 +97,4 @@ async function setPhoto(userId, data) {
   });
 }
 
-module.exports = { setPhoto, getUserFull, getWallet, deleteUser };
+module.exports = { nameChangeFrom, setPhoto, getUserFull, getWallet, deleteUser };

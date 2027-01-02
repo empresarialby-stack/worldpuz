@@ -97,6 +97,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand-puzz { color: #12a594; }
 :root[data-theme=dark] .brand-puzz { color: var(--accent); }
 .auth-logo.brand { justify-content: center; gap: 10px; font-size: 24px; }
+.confirm-google { border-color: var(--accent); }
+.confirm-google > p { margin-bottom: 14px; overflow-wrap: anywhere; }
 .theme-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .theme-pick h2 { flex: 1 0 auto; margin: 0; }
 .theme-pick .actions { flex: 0 1 auto; flex-wrap: nowrap; }

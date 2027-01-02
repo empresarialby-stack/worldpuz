@@ -3,8 +3,8 @@ dist/
 data/*.db
 data/*.db-*
 .env
-uploads/puzzles/*
-uploads/proofs/*
-uploads/support/*
-!uploads/.gitkeep
+server/uploads/puzzles/*
+server/uploads/proofs/*
+server/uploads/support/*
+!server/uploads/.gitkeep
 .DS_Store

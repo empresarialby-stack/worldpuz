@@ -158,6 +158,8 @@ export function AppProvider({ children }) {
       register: (data) => enter('/auth/register', data),
       changePassword: (current, next) => enter('/auth/password', { current, next }),
       googleLogin: (google, ref, username) => enter('/auth/google', { ...google, ref, username }),
+      needsGoogle: !!user && !user.googleLinked && !!config?.google?.toPlay,
+      changeUsername: (username) => enter('/auth/username', { username }),
       linkGoogle: (google, password) => enter('/auth/google/link', { ...google, password }),
       confirmCode: (ticket, code) => enter('/auth/code', { ticket, code }),
       resendCode: (ticket) => post('/auth/code/resend', { ticket })

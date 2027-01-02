@@ -465,6 +465,7 @@ CREATE TABLE IF NOT EXISTS email_sends (
 );
 CREATE INDEX IF NOT EXISTS idx_email_sends ON email_sends(email, at);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username_changed_at TEXT;
 
 -- Tareas confirmadas por la red de anuncios (lib/adwall.js). Cada una desbloquea un premio: used_kind y used_ref.
 CREATE TABLE IF NOT EXISTS ad_tasks (

@@ -26,7 +26,7 @@ export function Privacy() {
       <Part title="Quién responde"><Contact /></Part>
       <Part title="Qué datos guardamos">
         <ul>
-          <li><b>Tu cuenta:</b> nombre de usuario, correo, contraseña cifrada si la usas, tu identificador de Google si entras con Google y la foto de perfil si subes una.</li>
+          <li><b>Tu cuenta:</b> nombre de usuario, correo, contraseña cifrada si la usas, tu identificador de Google si entras con Google o lo confirmas y la foto de perfil si subes una.</li>
           <li><b>Tu actividad:</b> puzzles, tareas (con el usuario de la red social que escribas en ellas), racha diaria, ruleta, eventos, anuncios completados, invitados, planes y movimientos de saldo.</li>
           <li><b>Tus pagos:</b> importes, red, dirección de tu billetera, número de transacción y los comprobantes que envíes. No pedimos nunca la clave ni la frase secreta de tu billetera.</li>
           <li><b>Tu dispositivo y conexión:</b> dirección IP, un identificador guardado en el navegador y un resumen de rasgos del aparato, como la pantalla, la gráfica y la zona horaria.</li>
@@ -42,7 +42,7 @@ export function Privacy() {
       <Part title="Quién más los recibe">
         <ul>
           <li><b>Vercel, Render y Supabase</b> alojan la web, el servidor y la base de datos.</li>
-          <li><b>Google</b> interviene cuando entras con tu cuenta de Google y en el envío de códigos por correo.</li>
+          <li><b>Google</b> interviene cuando entras con tu cuenta de Google o la confirmas, y en el envío de códigos por correo.</li>
           {config?.ads?.wall && <li><b>{config.ads.wall}</b>: anuncios y tareas. Al abrirlos, la red recibe tu número de usuario en WorldPuzz y los datos de tu conexión, y nos confirma lo que completaste. Esa red y sus anunciantes aplican sus propias normas de privacidad.</li>}
           <li><b>Redes de criptomonedas:</b> los depósitos y retiros quedan en registros públicos que no podemos borrar.</li>
         </ul>

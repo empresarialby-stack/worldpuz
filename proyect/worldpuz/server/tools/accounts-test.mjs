@@ -1,5 +1,5 @@
 // Google obligatorio y una cuenta por teléfono, contra una API con una base DE PRUEBAS arrancada así:
-//   GOOGLE_CLIENT_ID=prueba MAIL_SCRIPT_URL=https://script.google.com/macros/s/prueba/exec RATE_LIMIT_SCALE=100 node -r ./server/tools/fake-google.cjs server/src/index.js
+//   JWT_SECRET=(32 caracteres o más, el mismo en la prueba) GOOGLE_CLIENT_ID=prueba MAIL_SCRIPT_URL=https://script.google.com/macros/s/prueba/exec RATE_LIMIT_SCALE=100 node -r ./server/tools/fake-google.cjs server/src/index.js
 // Uso: ADMIN_PASSWORD=... npm run accounts -- http://localhost:4000
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -29,7 +29,7 @@ const login = (identifier, device) => raw('POST', '/auth/login', { identifier, p
 
 const admin = { token: (await raw('POST', '/admin/login', { username: 'admin', password: process.env.ADMIN_PASSWORD })).token };
 const settings = (s) => raw('PUT', '/admin/settings', s, admin);
-await settings({ google_only_signup: 1, google_to_withdraw: 1, one_account_per_device: 1, email_code: 0 });
+await settings({ google_only_signup: 1, google_confirm: 0, google_to_withdraw: 1, one_account_per_device: 1, email_code: 0 });
 
 // Solo Google
 const cfg = await raw('GET', '/config');
@@ -86,7 +86,7 @@ await raw('POST', `/admin/users/${iris.user.id}/adjust`, { amount: 100, currency
 const withdraw = () => raw('POST', '/wallet/withdrawals', { amount: 50, network: 'BEP20', address: `0x${'a'.repeat(40)}` }, mine);
 check('sin Google no se retira', (await withdraw()).code === 'GOOGLE_NEEDED');
 const link = (name, password) => raw('POST', '/auth/google/link', { credential: credential(name), password }, mine);
-check('vincular pide la contraseña', (await link('iris', 'mala')).status === 400);
+
 check('no se vincula el Google de otra cuenta', (await link('ana', 'Password123')).code === 'GOOGLE_USED');
 const linked = await link('iris', 'Password123');
 check('se vincula y toma el correo de Google', linked.user?.googleLinked && linked.user.email === `iris.${uniq}@gmail.com`, linked);
@@ -159,6 +159,40 @@ await raw('POST', '/auth/google/link', { access: credential('singgoogle'), passw
 hr = await hostRefs();
 check('al vincular Google pasa a ser válido', hr.stats.approved === 2 && hr.stats.ranked === 2 && hr.stats.bonusesCredited === 2, hr);
 await settings({ google_only_signup: 1 });
+
+// Registro a mano: entra sin código y confirma su Google dentro
+await settings({ google_only_signup: 0, google_confirm: 1, email_code: 1 });
+const phoneM = phone();
+const byHand = (username, body, device = phone()) => raw('POST', '/auth/register', { username, email: `${username}@gmail.com`, password: 'Password123', ...body }, { device });
+check('a mano, un código de invitación falso se rechaza', (await byHand(`mano_${uniq}`, { ref: 'NOEXISTE' })).code === 'BAD_REF');
+const mano = await byHand(`mano_${uniq}`, { ref: host.user.refCode }, phoneM);
+check('a mano se crea con invitación y entra al momento', !!mano.token && !mano.user.googleLinked && mano.user.referredBy === host.user.id, mano);
+check('una cuenta por teléfono también a mano', (await byHand(`otra_${uniq}`, {}, phoneM)).code === 'DEVICE_TAKEN');
+const blocked = await Promise.all([['/game/start'], ['/rewards/claim', { kind: 'streak' }], ['/rewards/roulette/spin'], ['/events/start'], ['/wallet/swap', { amount: 1 }], ['/plans/1/purchase'], ['/tasks/1/start']].map(([p, b = {}]) => raw('POST', p, b, mano)));
+check('sin confirmar no juega, no gana y no mueve dinero', blocked.every(r => r.status === 403 && r.code === 'GOOGLE_CONFIRM'), blocked);
+check('pero mira su cuenta y escribe a soporte', (await raw('GET', '/game/status', undefined, mano)).status === 200 && (await raw('POST', '/support/tickets', { subject: 'Ayuda', message: 'No puedo confirmar' }, mano)).code !== 'GOOGLE_CONFIRM');
+const old = { token: jwt.sign({ ...jwt.decode(mano.token), iat: Math.floor(Date.now() / 1000) - 3600 }, process.env.JWT_SECRET || 'x') };
+if (process.env.JWT_SECRET) {
+  const tryLink = (password) => raw('POST', '/auth/google/link', { access: credential('mano'), password }, old);
+  check('con una sesión de hace rato pide la contraseña', (await tryLink()).code === 'PASSWORD_NEEDED' && (await tryLink('mala')).status === 400);
+}
+const ask = await raw('POST', '/auth/google/link', { access: credential('mano') }, mano);
+const confirmed = await send(ask.ticket, codeFor('mano'));
+check('recién entrado confirma sin contraseña', ask.codeRequired && confirmed.user?.googleLinked && confirmed.user.email === `mano.${uniq}@gmail.com`, [ask, confirmed]);
+check('y ya puede jugar', !!(await raw('POST', '/game/start', {}, mano)).session);
+check('y entrar con su contraseña', !!(await login(`mano_${uniq}`, phoneM)).token);
+
+// Nombre de usuario
+const rename = (username, who = mano) => raw('POST', '/auth/username', { username }, who);
+check('un nombre corto, reservado o en uso no vale', (await rename('ab')).status === 400 && (await rename('Soporte1')).status === 400 && (await rename(`ANA_${uniq}`)).code === 'NAME_TAKEN');
+const names = await Promise.all([rename(`uno_${uniq}`), rename(`dos_${uniq}`)]);
+const won = names.find(r => r.user);
+check('se cambia una vez aunque lleguen dos a la vez', names.filter(r => r.user).length === 1 && !!won.user.nameChangeFrom, names);
+check('y hay que esperar para otro', (await rename(`tres_${uniq}`)).code === 'NAME_WAIT');
+check('se entra con el nombre nuevo y no con el anterior', !!(await login(won.user.username, phoneM)).token && (await login(`mano_${uniq}`, phoneM)).status === 400);
+const pair = await Promise.all([rename(`igual_${uniq}`, ana), rename(`IGUAL_${uniq}`, host)]);
+check('dos personas no se quedan el mismo nombre', pair.filter(r => r.user).length === 1 && pair.some(r => r.code === 'NAME_TAKEN'), pair);
+await settings({ google_only_signup: 1, google_confirm: 0, email_code: 0 });
 
 console.log(`\n${ok} correctas, ${fail} con error`);
 process.exit(fail ? 1 : 0);

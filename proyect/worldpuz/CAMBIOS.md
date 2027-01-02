@@ -5,6 +5,13 @@
 ![Inicio, puzzles, partida y resultado](docs/screenshots/movil-1.jpg)
 ![Planes, ruleta, referidos y puzzles hechos hoy](docs/screenshots/movil-2.jpg)
 
+## Registro a mano y cambio de nombre (1 de enero de 2027)
+
+- Además del botón de Google, se puede crear la cuenta con usuario, correo de Google, contraseña y código de invitación opcional. Entra al momento, sin código por correo.
+- Dentro, un aviso le pide confirmar su cuenta de Google. Hasta hacerlo puede mirar y escribir a soporte, pero no jugar, ganar, comprar ni retirar. Se cambia en Ajustes, Cuentas.
+- Sigue valiendo una sola cuenta por teléfono, y un invitado solo cuenta cuando confirma su Google.
+- En el perfil se puede cambiar el nombre de usuario, una vez cada 7 días.
+
 ## Diseño blanco y azul, con modo oscuro (1 de enero de 2027)
 
 - La web y el panel pasan a blanco y azul. El modo oscuro es negro con el verde azulado del logo.

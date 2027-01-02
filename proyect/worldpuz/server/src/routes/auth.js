@@ -4,9 +4,9 @@ const jwt = require('jsonwebtoken');
 const db = require('../db');
 const cfg = require('../config');
 const { auth, rateLimit, requireFields } = require('../middleware');
-const { refCode: mkRefCode, avatarColor, badRequest, isEmail, isUsername, isReservedName } = require('../lib/util');
+const { refCode: mkRefCode, avatarColor, badRequest, maskUsername, isEmail, isUsername, isReservedName } = require('../lib/util');
 const { ensureWallet } = require('../lib/ledger');
-const { getUserFull, getWallet, setPhoto } = require('../lib/users');
+const { getUserFull, getWallet, setPhoto, nameChangeFrom } = require('../lib/users');
 const { photoUpload } = require('../middleware/uploads');
 const { publish } = require('../lib/events');
 const { publishRankings } = require('../lib/ranking');
@@ -23,6 +23,7 @@ const { codeNeeded, askCode, resendCode, useCode } = require('../lib/codes');
 const { disconnectUser } = require('../ws');
 
 const router = express.Router();
+const RECENT_MS = 10 * 60 * 1000;
 const guard = loginGuard();
 const NO_HASH = bcrypt.hashSync('sin cuenta', 10); // una cuenta que no existe tarda lo mismo en contestar
 // Cuentas nuevas desde un mismo sitio: frena a quien las crea en masa para cobrar premios e invitaciones.
@@ -79,7 +80,8 @@ function checkPassword(password) {
 }
 
 router.post('/register', rateLimit(), async (req, res) => {
-  if ((await googleRules()).onlySignup) throw badRequest('Las cuentas nuevas se crean con Google. Usa el botón «Continuar con Google».', 'GOOGLE_ONLY');
+  const google = await googleRules();
+  if (google.onlySignup) throw badRequest('Las cuentas nuevas se crean con Google. Usa el botón «Continuar con Google».', 'GOOGLE_ONLY');
   const { ref } = req.body || {};
   requireFields(req.body || {}, ['username', 'email', 'password']);
   const [username, email, password] = [req.body.username, req.body.email, req.body.password].map(String);
@@ -92,7 +94,8 @@ router.post('/register', rateLimit(), async (req, res) => {
   await checkDevice(req, null);
   newAccounts.check(req); // solo cuentan las altas con datos correctos
   const data = { username, email, hash: await bcrypt.hash(password, 10), ref };
-  if (await codeNeeded()) return res.json(await askCode('register', email.toLowerCase(), data));
+  // Si después tiene que confirmar su Google, el correo queda comprobado ahí.
+  if (!google.toPlay && await codeNeeded()) return res.json(await askCode('register', email.toLowerCase(), data));
   res.json(await finishRegister(req, data, false));
 });
 
@@ -187,12 +190,15 @@ async function guestVerified(userId) {
 const markVerified = (userId) => db.run('UPDATE users SET email_verified_at = ? WHERE id = ?', [new Date().toISOString(), userId]);
 
 // Vincular Google a la cuenta abierta. Su correo pasa a ser el de Google, que sí está comprobado.
-// Pide la contraseña: quien encuentre un teléfono con la sesión abierta no puede quedarse la cuenta.
+// Pide la contraseña, salvo a quien acaba de entrar: quien encuentre un teléfono con la sesión abierta no puede quedarse la cuenta.
 router.post('/google/link', auth, rateLimit({ max: 20, by: 'user' }), async (req, res) => {
   const user = await db.get('SELECT id, password_hash FROM users WHERE id = ?', [req.userId]);
-  guard.take(req.ip, `#${user.id}`);
-  if (!await bcrypt.compare(String(req.body?.password || ''), user.password_hash || NO_HASH)) throw badRequest('La contraseña no es correcta');
-  guard.ok(req.ip, `#${user.id}`);
+  if (Date.now() - req.loginAt > RECENT_MS) {
+    if (!req.body?.password) throw badRequest('Escribe tu contraseña de WorldPuzz para confirmar que eres tú', 'PASSWORD_NEEDED');
+    guard.take(req.ip, `#${user.id}`);
+    if (!await bcrypt.compare(String(req.body.password), user.password_hash || NO_HASH)) throw badRequest('La contraseña no es correcta');
+    guard.ok(req.ip, `#${user.id}`);
+  }
   const info = await verifyGoogle(req.body);
   if (!info) throw badRequest('No se pudo validar el acceso con Google. Inténtalo de nuevo.', 'GOOGLE_INVALID');
   const data = { ...info, userId: user.id };
@@ -258,7 +264,6 @@ router.get('/me', auth, async (req, res) => {
 
 // Cambiar la contraseña propia. Cierra las demás sesiones y devuelve una nueva para esta.
 // Quien entra con Google y no tiene contraseña puede crear una si acaba de entrar.
-const RECENT_MS = 10 * 60 * 1000;
 router.post('/password', auth, async (req, res) => {
   const password = String(req.body?.next || '');
   const user = await db.get('SELECT id, password_hash FROM users WHERE id = ?', [req.userId]);
@@ -273,6 +278,33 @@ router.post('/password', auth, async (req, res) => {
   const full = await getUserFull(user.id);
   res.json({ token: await signUser(full), user: full });
   setTimeout(() => disconnectUser(user.id), 2000).unref(); // esta pestaña ya tiene su sesión nueva cuando se corta
+});
+
+// Cambiar el nombre de usuario. Entre un cambio y otro pasan unos días, para que no se use para confundir a los demás.
+router.post('/username', auth, rateLimit({ max: 20, by: 'user' }), async (req, res) => {
+  const name = String(req.body?.username || '').trim();
+  checkUsername(name);
+  const user = await db.get('SELECT username, username_changed_at FROM users WHERE id = ?', [req.userId]);
+  if (name === user.username) throw badRequest('Ese ya es tu nombre de usuario');
+  const from = nameChangeFrom(user.username_changed_at);
+  if (from) throw badRequest('Cambiaste tu nombre hace poco. Podrás volver a cambiarlo siete días después de ese cambio.', 'NAME_WAIT');
+  const taken = () => badRequest('Ese nombre de usuario ya está en uso. Elige otro', 'NAME_TAKEN');
+  if (await db.get('SELECT id FROM users WHERE lower(username) = lower(?) AND id <> ?', [name, req.userId])) throw taken();
+  let done;
+  try {
+    // La última condición deja pasar uno solo si llegan dos cambios a la vez.
+    done = await db.run('UPDATE users SET username = ?, username_changed_at = ? WHERE id = ? AND username = ?', [name, new Date().toISOString(), req.userId, user.username]);
+  } catch (e) {
+    if (e.code === '23505') throw taken();
+    throw e;
+  }
+  if (!done.changes) throw badRequest('Tu nombre acaba de cambiar. Vuelve a cargar la página.');
+  await db.run('UPDATE activity_log SET username = ? WHERE user_id = ?', [maskUsername(name), req.userId]);
+  await notify(req.userId, 'Nombre de usuario cambiado', `Ahora te llamas ${name}. Úsalo también para entrar con tu contraseña.`, 'account');
+  tellAdmins('users');
+  await publish();
+  await publishRankings();
+  res.json({ user: await getUserFull(req.userId) });
 });
 
 // Foto de perfil: se ve en los rankings, así que se avisa a todos.
