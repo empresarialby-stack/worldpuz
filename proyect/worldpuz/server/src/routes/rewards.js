@@ -10,8 +10,8 @@ router.use(auth);
 router.get('/pending', async (req, res) => res.json(await rewards.listPending(req.userId)));
 
 router.post('/ad', async (req, res) => {
-  const { kind, refId, own } = req.body || {};
-  res.json(await rewards.startAd(req.userId, kind, refId, { own: own === true }));
+  const { kind, refId, own, telegram } = req.body || {};
+  res.json(await rewards.startAd(req.userId, kind, refId, { own: own === true, telegram: telegram === true }));
 });
 
 router.post('/claim', async (req, res) => {

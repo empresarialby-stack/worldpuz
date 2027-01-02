@@ -21,6 +21,10 @@ module.exports = {
   aoytasksSecret: (process.env.AOYTASKS_SECRET || '').trim(),
   oiiiApiKey: (process.env.OIII_API_KEY || '').trim(),
   oiiiSecret: (process.env.OIII_SECRET || '').trim(),
+  // Mini app de Telegram: token del bot (secreto), su enlace y el bloque de video de AdsGram.
+  telegramBotToken: (process.env.TELEGRAM_BOT_TOKEN || '').trim(),
+  telegramAppUrl: (process.env.TELEGRAM_APP_URL || 'https://t.me/WorldPuzzbot/jugar').trim(),
+  adsgramBlockId: (process.env.ADSGRAM_BLOCK_ID || '').trim(),
   // Lootably: enlace de integración del placement, con su {USER_ID}, y secreto del postback.
   lootablyWallUrl: (process.env.LOOTABLY_WALL_URL || '').trim(),
   lootablySecret: (process.env.LOOTABLY_SECRET || '').trim(),

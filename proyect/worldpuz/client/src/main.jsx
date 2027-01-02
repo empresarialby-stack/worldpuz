@@ -3,10 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import App from './App';
+import { startTelegram } from './telegram';
 import '@fontsource-variable/sora';
 import './styles/global.css';
 
-createRoot(document.getElementById('root')).render(
+const draw = () => createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <AppProvider>
@@ -15,3 +16,5 @@ createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>
 );
+
+startTelegram().then(draw);

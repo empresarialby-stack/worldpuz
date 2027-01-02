@@ -44,10 +44,22 @@ const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || ''));
 const isUsername = (s) => /^[a-zA-Z0-9_]{3,20}$/.test(String(s || ''));
 // Nombres que harían creer que quien escribe es del equipo.
 const isReservedName = (s) => /^_*(admin|administra|soporte|support|moderador|worldpuz|oficial|official|sistema)/i.test(String(s || ''));
+// Una dirección de TON lleva dos bytes de control (CRC-16): así se detecta cualquier letra mal copiada.
+function isTonAddress(text) {
+  if (!/^[EU]Q[\w-]{46}$/.test(text)) return false;
+  const b = Buffer.from(text, 'base64url');
+  let crc = 0;
+  for (const byte of b.subarray(0, 34)) {
+    crc ^= byte << 8;
+    for (let i = 0; i < 8; i++) crc = ((crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1)) & 0xffff;
+  }
+  return b.length === 36 && b.readUInt16BE(34) === crc;
+}
 const isUrlSafeAddress = {
   TRC20: (s) => /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(String(s || '').trim()),
   BEP20: (s) => /^0x[a-fA-F0-9]{40}$/.test(String(s || '').trim()),
-  ERC20: (s) => /^0x[a-fA-F0-9]{40}$/.test(String(s || '').trim())
+  ERC20: (s) => /^0x[a-fA-F0-9]{40}$/.test(String(s || '').trim()),
+  TON: (s) => isTonAddress(String(s || '').trim())
 };
 
 function maskUsername(name) {
@@ -74,4 +86,4 @@ function badRequest(msg, code) {
   return e;
 }
 
-module.exports = { U, n2u, u2n, dayKey, nextDayStart, dayDiff, shuffle, refCode, token, isEmail, isUsername, isReservedName, isUrlSafeAddress, maskUsername, avatarColor, photoUrl, badRequest };
+module.exports = { U, n2u, u2n, dayKey, nextDayStart, dayDiff, shuffle, refCode, token, isEmail, isUsername, isReservedName, isUrlSafeAddress, isTonAddress, maskUsername, avatarColor, photoUrl, badRequest };

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { get } from '../api';
 import { useChanges } from '../live';
+import { inTelegram } from '../telegram';
 import { useApp } from '../context/AppContext';
 import { Button, CopyButton, Empty, Loader, PageHead } from '../components/UI';
 import Icon from '../components/Icons';
@@ -11,7 +12,7 @@ const KIND = { registration: 'Se registró', valid_guest: 'Invitado válido', fi
 const MISSING = (m) => (m.length === 2 ? 'Falta Google y un día completo' : m[0] === 'google' ? 'Falta verificar con Google' : 'Falta un día completo');
 
 export default function Invite() {
-  const { coin } = useApp();
+  const { coin, config } = useApp();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const load = useCallback((quiet) => { setError(null); get('/referrals').then(setData).catch(e => { if (quiet !== true) setError(e.message); }); }, []);
@@ -21,7 +22,7 @@ export default function Invite() {
   if (error) return <Empty icon="info" title="No se pudieron cargar tus referidos" hint={error}><Button variant="soft" onClick={load}>Reintentar</Button></Empty>;
   if (!data) return <Loader />;
 
-  const link = `${window.location.origin}/register?ref=${data.code}`;
+  const link = inTelegram && config?.telegram ? `${config.telegram.url}?startapp=r_${data.code}` : `${window.location.origin}/register?ref=${data.code}`;
   const text = 'Juega conmigo en WorldPuzz: completa puzzles y gana CoinsPuzz.';
   const { config: c, stats: s } = data;
   const onPlan = c.registrationRelease === 'on_first_plan';

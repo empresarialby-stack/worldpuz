@@ -6,6 +6,8 @@ import TopBar from './components/TopBar';
 import ConfirmGoogle from './components/ConfirmGoogle';
 import BottomNav from './components/BottomNav';
 
+import { inTelegram } from './telegram';
+import { EnterPass, TelegramEntry } from './pages/Telegram';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Home from './pages/Home';
@@ -82,15 +84,18 @@ function ConnectionBanner() {
 }
 
 export default function App() {
-  const { toasts } = useApp();
+  const { toasts, user, booting } = useApp();
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  const entry = inTelegram && !user && !/^\/(privacy|terms|admin)/.test(pathname);
   return (
     <ErrorBoundary>
       <ConnectionBanner />
+      {entry ? booting ? <Loader label="Abriendo tu cuenta…" /> : <TelegramEntry /> : (
       <Suspense fallback={<Loader />}>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          <Route path="/login" element={inTelegram ? <Navigate to="/" replace /> : <Login />} />
+          <Route path="/enter" element={<EnterPass />} />
           <Route path="/register" element={<Register />} />
           <Route path="/admin/*" element={<AdminApp />} />
           <Route element={<Layout />}>
@@ -125,6 +130,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      )}
       <Toasts items={toasts} />
     </ErrorBoundary>
   );

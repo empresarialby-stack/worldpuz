@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, post } from '../../api';
 import { useChanges } from '../../live';
+import { inTelegram, onlyAllowed } from '../../telegram';
 import { useApp } from '../../context/AppContext';
 import { Button, Empty, Field, Loader, Modal, PageHead } from '../../components/UI';
 import { cpz, dateTime, usdt } from '../../format';
@@ -21,7 +22,7 @@ export default function Withdrawals() {
 
   const load = useCallback((quiet) => {
     setError(null);
-    get('/wallet/withdraw-info').then(d => { setInfo(d); setNetwork(n => (d.networks.some(x => x.key === n) ? n : d.networks[0]?.key || '')); }).catch(e => { if (quiet !== true) setError(e.message); });
+    get('/wallet/withdraw-info').then(all => { const d = { ...all, networks: onlyAllowed(all.networks) }; setInfo(d); setNetwork(n => (d.networks.some(x => x.key === n) ? n : d.networks[0]?.key || '')); }).catch(e => { if (quiet !== true) setError(e.message); });
     get('/wallet/withdrawals').then(setHistory).catch(() => setHistory(h => h || []));
     refreshMe();
   }, [refreshMe]);
@@ -60,6 +61,7 @@ export default function Withdrawals() {
 
       {needsGoogle && <p className="note">Antes de retirar, <Link to="/profile">vincula tu cuenta de Google en tu perfil</Link>.</p>}
 
+      {info.networks.length === 0 ? <Empty icon="withdraw" title={inTelegram ? 'Los retiros desde Telegram todavía no están activos' : 'Los retiros todavía no están activos'} hint="Tu saldo está guardado en tu cuenta." /> : (
       <form className="card" onSubmit={e => { e.preventDefault(); setConfirm(true); }}>
         <Field label="Cantidad (USDT)" hint={n > 0 ? `Recibirás ${usdt(n - fee)} USDT` : undefined}>
           <span className="input-group">
@@ -71,10 +73,11 @@ export default function Withdrawals() {
           <select className="input" value={network} onChange={e => setNetwork(e.target.value)} required>{info.networks.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select>
         </Field>
         <Field label="Dirección de tu billetera" hint="Comprueba que sea de la misma red. Un envío a otra dirección no se puede recuperar.">
-          <input className="input mono" value={address} onChange={e => setAddress(e.target.value)} placeholder={network === 'TRC20' ? 'T…' : '0x…'} autoComplete="off" spellCheck="false" required />
+          <input className="input mono" value={address} onChange={e => setAddress(e.target.value)} placeholder={{ TRC20: 'T…', TON: 'UQ…' }[network] || '0x…'} autoComplete="off" spellCheck="false" required />
         </Field>
         <Button className="btn-block" disabled={needsGoogle || have < info.minWithdrawal}>{needsGoogle ? 'Vincula Google para retirar' : have < info.minWithdrawal ? 'Aún no llegas al mínimo' : 'Revisar retiro'}</Button>
       </form>
+      )}
 
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Confirma el retiro">
         <dl className="lines">

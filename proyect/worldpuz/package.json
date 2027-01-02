@@ -21,6 +21,7 @@
     "security": "node server/tools/security-test.mjs",
     "accounts": "node server/tools/accounts-test.mjs",
     "tasks": "node server/tools/tasks-test.mjs",
-    "adwall": "node server/tools/adwall-test.mjs"
+    "adwall": "node server/tools/adwall-test.mjs",
+    "telegram": "node server/tools/telegram-test.mjs"
   }
 }

@@ -4,6 +4,7 @@ const db = require('../db');
 const { UPLOADS_DIR } = require('../paths');
 const { getSetting, isOn } = require('./settings');
 const { checkedExt, IMAGES } = require('./files');
+const { isTonAddress } = require('./util');
 
 // Direcciones y datos de ejemplo que sembraba la versión anterior: nunca se
 // enseñan, porque el dinero enviado ahí se perdería.
@@ -22,7 +23,7 @@ function isTronAddress(text) {
 }
 
 const isEvmAddress = (text) => /^0x[a-fA-F0-9]{40}$/.test(text);
-const CHECKS = { TRC20: isTronAddress, BEP20: isEvmAddress, ERC20: isEvmAddress };
+const CHECKS = { TRC20: isTronAddress, BEP20: isEvmAddress, ERC20: isEvmAddress, TON: isTonAddress };
 
 function parseList(text) {
   try { const list = JSON.parse(text); return Array.isArray(list) ? list : []; } catch { return []; }

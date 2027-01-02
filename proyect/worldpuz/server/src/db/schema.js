@@ -466,6 +466,14 @@ CREATE TABLE IF NOT EXISTS email_sends (
 CREATE INDEX IF NOT EXISTS idx_email_sends ON email_sends(email, at);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS username_changed_at TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_telegram ON users (telegram_id) WHERE telegram_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS login_passes (
+  pass       TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id),
+  target     TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
 
 -- Tareas confirmadas por la red de anuncios (lib/adwall.js). Cada una desbloquea un premio: used_kind y used_ref.
 CREATE TABLE IF NOT EXISTS ad_tasks (

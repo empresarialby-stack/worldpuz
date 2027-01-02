@@ -11,6 +11,8 @@ import { ThemePicker } from '../../components/Theme';
 import { LegalLinks } from '../Legal';
 import { Button, Field } from '../../components/UI';
 import { dateShort } from '../../format';
+import { post } from '../../api';
+import { inTelegram } from '../../telegram';
 
 export default function Account() {
   const { user } = useApp();
@@ -21,7 +23,7 @@ export default function Account() {
         <PhotoPicker />
         <div className="grow">
           <h1>{user.username}</h1>
-          <small>{user.email}</small>
+          {user.email && <small>{user.email}</small>}
           <small>Miembro desde el {dateShort(user.createdAt)}, usuario n.º {user.id}</small>
         </div>
         <Link className="btn btn-soft btn-sm" to="/plans"><Icon name="crown" size={16} /> {user.plan ? `${user.plan.name}, hasta el ${dateShort(user.plan.expiresAt)}` : 'Sin plan. Ver planes'}</Link>
@@ -40,6 +42,8 @@ export default function Account() {
       <Groups />
 
       <LinkGoogle />
+
+      <OpenTelegram />
 
       <NameForm />
 
@@ -69,15 +73,49 @@ function Groups() {
 // Cuando confirmar Google no es obligatorio. Si lo es, el aviso sale arriba en toda la web.
 function LinkGoogle() {
   const { user, config, needsGoogle } = useApp();
-  const [open, setOpen] = useState(() => hasPendingCode('link'));
+  const [arriving] = useState(() => /[?&]google=1/.test(window.location.search)); // viene de Telegram a esto
+  const [open, setOpen] = useState(() => hasPendingCode('link') || arriving);
   if (user.googleLinked || needsGoogle || !config?.google?.clientId) return null;
   return (
     <>
       <button type="button" className="card linkcard" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         <Icon name="check" size={20} /><span className="grow">Vincular mi cuenta de Google{config.google.toWithdraw && <small style={{ display: 'block' }}>Hace falta para retirar</small>}</span><Icon name="chevron" size={18} />
       </button>
-      {open && <div className="card"><GoogleConfirm /></div>}
+      {open && <div className="card" ref={arriving ? (el) => el?.scrollIntoView({ block: 'center' }) : undefined}><GoogleConfirm /></div>}
     </>
+  );
+}
+
+// Misma cuenta en la mini app. La primera vez lleva un pase de un solo uso que une los dos lados.
+function OpenTelegram() {
+  const { user, config, toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(false); // falta la contraseña
+  if (inTelegram || !config?.telegram) return null;
+  const go = async (password) => {
+    setBusy(true);
+    try {
+      window.location.assign(user.telegramLinked ? config.telegram.url : (await post('/auth/pass', { to: 'telegram', password })).url);
+      setAsk(false);
+    } catch (e) {
+      if (e.code === 'PASSWORD_NEEDED' && !ask) setAsk(true);
+      else toast(e.message, 'err');
+    }
+    setBusy(false);
+  };
+  if (ask) {
+    return (
+      <form className="card" onSubmit={e => { e.preventDefault(); go(new FormData(e.currentTarget).get('password')); }}>
+        <h2>Abrir en Telegram</h2>
+        <Field label="Tu contraseña de WorldPuzz"><input className="input" type="password" name="password" autoComplete="current-password" required autoFocus /></Field>
+        <Button className="btn-block" disabled={busy}>Abrir Telegram</Button>
+      </form>
+    );
+  }
+  return (
+    <button type="button" className="card linkcard" disabled={busy} onClick={() => go()}>
+      <Icon name="send" size={20} /><span className="grow">Abrir en Telegram{!user.telegramLinked && <small style={{ display: 'block' }}>Entra allí con esta misma cuenta</small>}</span><Icon name="chevron" size={18} />
+    </button>
   );
 }
 

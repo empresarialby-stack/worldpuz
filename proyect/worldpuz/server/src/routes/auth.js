@@ -21,6 +21,7 @@ const { verifyGoogle } = require('../lib/google');
 const { claimDevice, checkDevice, rememberDevice, enterDevice } = require('../lib/devices');
 const { codeNeeded, askCode, resendCode, useCode } = require('../lib/codes');
 const { disconnectUser } = require('../ws');
+const telegram = require('../lib/telegram');
 
 const router = express.Router();
 const RECENT_MS = 10 * 60 * 1000;
@@ -52,15 +53,15 @@ function checkUsername(username) {
 }
 
 // Guarda la cuenta nueva con su billetera, su teléfono y quien la invitó.
-async function createUser(req, { username, email, hash = null, sub = null, referrer, verified, welcome }) {
+async function createUser(req, { username, email = null, hash = null, sub = null, telegramId = null, referrer, verified, welcome }) {
   let code = mkRefCode();
   while (await db.get('SELECT id FROM users WHERE ref_code = ?', [code])) code = mkRefCode();
   return db.tx(async () => {
     await claimDevice(req, null);
     const { lastInsertRowid: id } = await db.run(`
-      INSERT INTO users (username, email, password_hash, avatar_color, ref_code, referred_by, register_ip, google_sub, email_verified_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-      [username, email, hash, avatarColor(username), code, referrer ? referrer.id : null, req.ip || '', sub, verified ? new Date().toISOString() : null]);
+      INSERT INTO users (username, email, password_hash, avatar_color, ref_code, referred_by, register_ip, google_sub, email_verified_at, telegram_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      [username, email, hash, avatarColor(username), code, referrer ? referrer.id : null, req.ip || '', sub, verified ? new Date().toISOString() : null, telegramId]);
     await rememberDevice(req, id);
     await ensureWallet(id);
     if (referrer) await onRegister(id, referrer.id, (req.ip || '') === (referrer.register_ip || ''));
@@ -189,16 +190,19 @@ async function guestVerified(userId) {
 
 const markVerified = (userId) => db.run('UPDATE users SET email_verified_at = ? WHERE id = ?', [new Date().toISOString(), userId]);
 
+async function confirmOwner(req, user) {
+  if (Date.now() - req.loginAt <= RECENT_MS) return;
+  if (!req.body?.password) throw badRequest('Escribe tu contraseña de WorldPuzz para confirmar que eres tú', 'PASSWORD_NEEDED');
+  guard.take(req.ip, `#${user.id}`);
+  if (!await bcrypt.compare(String(req.body.password), user.password_hash || NO_HASH)) throw badRequest('La contraseña no es correcta');
+  guard.ok(req.ip, `#${user.id}`);
+}
+
 // Vincular Google a la cuenta abierta. Su correo pasa a ser el de Google, que sí está comprobado.
 // Pide la contraseña, salvo a quien acaba de entrar: quien encuentre un teléfono con la sesión abierta no puede quedarse la cuenta.
 router.post('/google/link', auth, rateLimit({ max: 20, by: 'user' }), async (req, res) => {
   const user = await db.get('SELECT id, password_hash FROM users WHERE id = ?', [req.userId]);
-  if (Date.now() - req.loginAt > RECENT_MS) {
-    if (!req.body?.password) throw badRequest('Escribe tu contraseña de WorldPuzz para confirmar que eres tú', 'PASSWORD_NEEDED');
-    guard.take(req.ip, `#${user.id}`);
-    if (!await bcrypt.compare(String(req.body.password), user.password_hash || NO_HASH)) throw badRequest('La contraseña no es correcta');
-    guard.ok(req.ip, `#${user.id}`);
-  }
+  await confirmOwner(req, user);
   const info = await verifyGoogle(req.body);
   if (!info) throw badRequest('No se pudo validar el acceso con Google. Inténtalo de nuevo.', 'GOOGLE_INVALID');
   const data = { ...info, userId: user.id };
@@ -234,7 +238,7 @@ router.post('/code', rateLimit(), async (req, res) => {
 });
 router.post('/code/resend', rateLimit({ max: 10 }), async (req, res) => res.json(await resendCode(req.body?.ticket)));
 
-router.post('/login', rateLimit(), async (req, res) => {
+async function passwordUser(req) {
   const { identifier, password } = req.body || {};
   requireFields({ identifier, password }, ['identifier', 'password']);
   const name = String(identifier).trim().toLowerCase().slice(0, 120);
@@ -244,11 +248,84 @@ router.post('/login', rateLimit(), async (req, res) => {
   if (!await bcrypt.compare(String(password), user?.password_hash || NO_HASH) || !user?.password_hash) throw badRequest('Credenciales incorrectas');
   guard.ok(req.ip, account);
   if (user.status === 'suspended') throw badRequest('Tu cuenta está suspendida. Contacta con soporte.', 'SUSPENDED');
-  await enterDevice(req, user.id);
-  await accrueUser(user.id); // devengo diferido de ganancias diarias al entrar
-  const full = await getUserFull(user.id);
-  res.json({ token: await signUser(full), user: full });
+  return user;
+}
+
+async function openSession(req, userId) {
+  await enterDevice(req, userId);
+  await accrueUser(userId); // devengo diferido de ganancias diarias al entrar
+  const user = await getUserFull(userId);
+  return { token: await signUser(user), user };
+}
+
+router.post('/login', rateLimit(), async (req, res) => res.json(await openSession(req, (await passwordUser(req)).id)));
+
+// ---- Telegram ----
+// Entra quien ya unió su Telegram. Si no, dice con qué cuenta de la web llega, si trae un pase.
+router.post('/telegram', rateLimit(), async (req, res) => {
+  const tg = telegram.readInitData(req.body?.initData);
+  const user = await db.get('SELECT id, status FROM users WHERE telegram_id = ?', [tg.id]);
+  if (user?.status === 'suspended') throw badRequest('Tu cuenta está suspendida. Contacta con soporte.', 'SUSPENDED');
+  if (user) return res.json(await openSession(req, user.id));
+  const owner = tg.start && await telegram.passOwner(tg.start, 'telegram');
+  res.json({ newcomer: true, name: isUsername(tg.name) && !isReservedName(tg.name) ? tg.name : '', link: owner ? { username: owner.username } : null });
 });
+
+router.post('/telegram/create', rateLimit(), async (req, res) => {
+  const tg = telegram.readInitData(req.body?.initData);
+  const username = String(req.body?.username || '').trim();
+  await checkName(username);
+  await telegramFree(tg.id);
+  const referrer = await findReferrer(req.body?.ref);
+  await checkDevice(req, null);
+  newAccounts.check(req);
+  const id = await createUser(req, { username, telegramId: tg.id, referrer, welcome: 'Tu cuenta de Telegram está unida. Completa puzzles, consigue recompensas e invita amigos.' })
+    .catch(e => { throw e.code === '23505' ? badRequest('Ese nombre o esa cuenta de Telegram ya se usan. Vuelve a abrir la aplicación.', 'NAME_TAKEN') : e; });
+  const user = await getUserFull(id);
+  await logActivity('register', { id, username }, 'se unió a WorldPuzz desde Telegram');
+  await tellRegister(user, referrer);
+  res.json({ token: await signUser(user), user });
+});
+
+// Une este Telegram a una cuenta de la web: con el pase que trae el enlace o con su contraseña.
+router.post('/telegram/link', rateLimit(), async (req, res) => {
+  const tg = telegram.readInitData(req.body?.initData);
+  await telegramFree(tg.id);
+  const user = req.body?.usePass === true ? await telegram.usePass(tg.start, 'telegram') : await passwordUser(req);
+  const taken = () => badRequest('Esa cuenta de WorldPuzz ya está unida a otro Telegram', 'TELEGRAM_USED');
+  await checkDevice(req, user.id);
+  const done = await db.run('UPDATE users SET telegram_id = ? WHERE id = ? AND telegram_id IS NULL', [tg.id, user.id])
+    .catch(e => { throw e.code === '23505' ? taken() : e; });
+  if (!done.changes) throw taken();
+  await notify(user.id, 'Telegram unido', 'Ya puedes entrar en WorldPuzz desde Telegram con esta cuenta.', 'account');
+  res.json(await openSession(req, user.id));
+});
+
+async function telegramFree(id) {
+  if (await db.get('SELECT 1 AS x FROM users WHERE telegram_id = ?', [id])) throw badRequest('Este Telegram ya tiene una cuenta. Cierra la aplicación y vuelve a abrirla.', 'TELEGRAM_USED');
+}
+
+// Pase para seguir con esta cuenta en Telegram o en el navegador. Como abre la cuenta en otro sitio, hay que
+// demostrar que es suya: con la firma de Telegram, o con la contraseña si no acaba de entrar.
+router.post('/pass', auth, rateLimit({ max: 20, by: 'user' }), async (req, res) => {
+  const to = req.body?.to;
+  if (!['telegram', 'web'].includes(to) || !telegram.ready()) throw badRequest('La entrada desde Telegram todavía no está activa', 'TELEGRAM_OFF');
+  const user = await db.get('SELECT id, password_hash, telegram_id FROM users WHERE id = ?', [req.userId]);
+  if (to === 'web') {
+    if (telegram.readInitData(req.body.initData).id !== user.telegram_id) throw badRequest('Este Telegram no es el de tu cuenta', 'TELEGRAM_INVALID');
+  } else {
+    if (!user.password_hash && Date.now() - req.loginAt > RECENT_MS) throw badRequest('Por seguridad, sal, vuelve a entrar con Google y toca otra vez «Abrir en Telegram»', 'LOGIN_AGAIN');
+    await confirmOwner(req, user);
+  }
+  const pass = await telegram.newPass(req.userId, to);
+  res.json(to === 'telegram' ? { url: `${telegram.info().url}?startapp=${pass}` } : { pass });
+});
+router.post('/pass/check', rateLimit(), async (req, res) => {
+  const owner = await telegram.passOwner(req.body?.pass, 'web');
+  if (!owner) throw badRequest('Ese enlace ya no vale. Pide otro en Telegram.', 'PASS_EXPIRED');
+  res.json({ username: owner.username });
+});
+router.post('/pass/enter', rateLimit(), async (req, res) => res.json(await openSession(req, (await telegram.usePass(req.body?.pass, 'web')).id)));
 
 router.get('/me', auth, async (req, res) => {
   await rememberDevice(req, req.userId); // también las sesiones abiertas desde antes
