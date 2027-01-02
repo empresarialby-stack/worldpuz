@@ -55,6 +55,13 @@ async function rememberDevice(req, userId) {
 // Mira si se puede, sin apuntar nada: antes de mandar un código.
 const checkDevice = (req, userId) => db.tx(() => claimDevice(req, userId));
 
+// ¿Es el teléfono donde se creó la cuenta? Hay que mirarlo antes de enterDevice, que apunta el de ahora.
+async function isFirstDevice(req, userId) {
+  const device = readDevice(req);
+  const first = device && await db.get('SELECT device_id FROM user_devices WHERE user_id = ? ORDER BY first_at LIMIT 1', [userId]);
+  return !!first && first.device_id === device.id;
+}
+
 // Entrar en una cuenta que ya existe.
 const enterDevice = (req, userId) => db.tx(async () => {
   await claimDevice(req, userId);
@@ -70,4 +77,4 @@ async function sharedWith(userId) {
   return rows.map(r => ({ id: r.id, username: r.username, status: r.status, same: r.same }));
 }
 
-module.exports = { claimDevice, checkDevice, rememberDevice, enterDevice, sharedWith };
+module.exports = { claimDevice, checkDevice, rememberDevice, enterDevice, isFirstDevice, sharedWith };

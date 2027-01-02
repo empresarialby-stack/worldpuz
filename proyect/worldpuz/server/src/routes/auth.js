@@ -18,7 +18,7 @@ const { tellAdmins } = require('../lib/admin-events');
 const { loginGuard } = require('../lib/guard');
 const { googleRules } = require('../lib/settings');
 const { verifyGoogle } = require('../lib/google');
-const { claimDevice, checkDevice, rememberDevice, enterDevice } = require('../lib/devices');
+const { claimDevice, checkDevice, rememberDevice, enterDevice, isFirstDevice } = require('../lib/devices');
 const { codeNeeded, askCode, resendCode, useCode } = require('../lib/codes');
 const { disconnectUser } = require('../ws');
 const telegram = require('../lib/telegram');
@@ -85,7 +85,8 @@ router.post('/register', rateLimit(), async (req, res) => {
   if (google.onlySignup) throw badRequest('Las cuentas nuevas se crean con Google. Usa el botón «Continuar con Google».', 'GOOGLE_ONLY');
   const { ref } = req.body || {};
   requireFields(req.body || {}, ['username', 'email', 'password']);
-  const [username, email, password] = [req.body.username, req.body.email, req.body.password].map(String);
+  const [username, email] = [req.body.username, req.body.email].map(v => String(v).trim()); // algunos teclados añaden un espacio
+  const password = String(req.body.password);
   checkUsername(username);
   if (!isEmail(email) || email.length > 120) throw badRequest('Correo electrónico inválido (usa tu Gmail)');
   checkPassword(password);
@@ -101,8 +102,8 @@ router.post('/register', rateLimit(), async (req, res) => {
 });
 
 async function checkFree(username, email) {
-  const dup = await db.get('SELECT id FROM users WHERE lower(username) = lower(?) OR (email IS NOT NULL AND lower(email) = lower(?))', [username, email]);
-  if (dup) throw badRequest('El nombre de usuario o el correo ya están registrados');
+  if (await db.get('SELECT id FROM users WHERE email IS NOT NULL AND lower(email) = lower(?)', [email])) throw badRequest('Ese correo ya tiene una cuenta. Inicia sesión con ella', 'EMAIL_TAKEN');
+  if (await db.get('SELECT id FROM users WHERE lower(username) = lower(?)', [username])) throw badRequest('Ese nombre de usuario ya está en uso. Elige otro', 'NAME_TAKEN');
 }
 
 // Las funciones finish* hacen lo pedido: al momento, o después de acertar el código (`verified`).
@@ -151,10 +152,12 @@ async function checkName(username) {
 async function finishGoogle(req, { sub, email, ref, username }, verified) {
   const user = await googleUser({ sub, email });
   if (user) {
+    const own = await isFirstDevice(req, user.id);
     await enterDevice(req, user.id);
     // Al vincular por correo se quita la contraseña y se cierran las sesiones: nadie comprobó ese correo al
-    // registrarse, así que otra persona pudo crear la cuenta antes para entrar después en ella.
-    const linked = await db.run('UPDATE users SET google_sub = ?, password_hash = NULL, token_version = token_version + 1 WHERE id = ? AND google_sub IS NULL', [sub, user.id]);
+    // registrarse, así que otra persona pudo crear la cuenta antes para entrar después en ella. Si se creó en
+    // este mismo teléfono, es la misma persona y conserva su contraseña.
+    const linked = await db.run('UPDATE users SET google_sub = ?, password_hash = CASE WHEN ? THEN password_hash END, token_version = token_version + 1 WHERE id = ? AND google_sub IS NULL', [sub, own, user.id]);
     if (linked.changes) { disconnectUser(user.id); await guestVerified(user.id); }
     if (verified) await markVerified(user.id);
     await accrueUser(user.id);
@@ -199,13 +202,11 @@ async function confirmOwner(req, user) {
 }
 
 // Vincular Google a la cuenta abierta. Su correo pasa a ser el de Google, que sí está comprobado.
-// Pide la contraseña, salvo a quien acaba de entrar: quien encuentre un teléfono con la sesión abierta no puede quedarse la cuenta.
+// No pide la contraseña (decisión de Robert): basta con entrar en Google y el código que llega a ese correo.
 router.post('/google/link', auth, rateLimit({ max: 20, by: 'user' }), async (req, res) => {
-  const user = await db.get('SELECT id, password_hash FROM users WHERE id = ?', [req.userId]);
-  await confirmOwner(req, user);
   const info = await verifyGoogle(req.body);
   if (!info) throw badRequest('No se pudo validar el acceso con Google. Inténtalo de nuevo.', 'GOOGLE_INVALID');
-  const data = { ...info, userId: user.id };
+  const data = { ...info, userId: req.userId };
   await checkLink(data);
   if (await codeNeeded()) return res.json(await askCode('link', info.email, data));
   res.json(await finishLink(req, data, false));
@@ -230,9 +231,35 @@ async function finishLink(req, data, verified) {
   return { user: await getUserFull(userId) };
 }
 
+// Contraseña olvidada: el código llega al correo de la cuenta y con él se pone otra.
+router.post('/forgot', rateLimit(), async (req, res) => {
+  if (!await codeNeeded()) throw badRequest('Ahora no se pueden enviar códigos. Entra con Google o escribe a soporte.', 'NO_MAIL');
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const user = isEmail(email) && await db.get("SELECT id, status FROM users WHERE lower(email) = ? AND status <> 'deleted'", [email]);
+  if (!user) throw badRequest('No hay ninguna cuenta con ese correo. Revisa que esté bien escrito.', 'NO_ACCOUNT');
+  if (user.status === 'suspended') throw badRequest('Tu cuenta está suspendida. Contacta con soporte.', 'SUSPENDED');
+  await checkDevice(req, user.id);
+  res.json(await askCode('reset', email, { userId: user.id, email }));
+});
+
+async function finishReset(req, { userId, email }) {
+  const password = String(req.body?.password || '');
+  checkPassword(password);
+  const user = await db.get("SELECT id FROM users WHERE id = ? AND status = 'active' AND lower(email) = ?", [userId, email]);
+  if (!user) throw badRequest('Esta cuenta ya no está activa');
+  await enterDevice(req, userId);
+  await db.run('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [await bcrypt.hash(password, 10), userId]);
+  await markVerified(userId);
+  disconnectUser(userId);
+  guard.ok(req.ip, `#${userId}`);
+  await notify(userId, 'Contraseña cambiada', 'Se cerraron las demás sesiones. Si no fuiste tú, escribe a soporte.', 'account');
+  return openSession(req, userId);
+}
+
 // El código que llegó al correo. Si es correcto, se termina lo que estaba esperando.
-const FINISH = { register: finishRegister, google: finishGoogle, link: finishLink };
+const FINISH = { register: finishRegister, google: finishGoogle, link: finishLink, reset: finishReset };
 router.post('/code', rateLimit(), async (req, res) => {
+  if (req.body?.password !== undefined) checkPassword(String(req.body.password)); // antes de gastar el código
   const { kind, payload } = await useCode(req.body?.ticket, req.body?.code);
   res.json(await FINISH[kind](req, payload, true));
 });
@@ -245,7 +272,7 @@ async function passwordUser(req) {
   const user = await db.get('SELECT id, password_hash, status FROM users WHERE lower(username) = ? OR (email IS NOT NULL AND lower(email) = ?)', [name, name]);
   const account = user ? `#${user.id}` : name;
   guard.take(req.ip, account);
-  if (!await bcrypt.compare(String(password), user?.password_hash || NO_HASH) || !user?.password_hash) throw badRequest('Credenciales incorrectas');
+  if (!await bcrypt.compare(String(password), user?.password_hash || NO_HASH) || !user?.password_hash) throw badRequest('El usuario o la contraseña no son correctos. Si creaste tu cuenta con Google, usa «Continuar con Google».');
   guard.ok(req.ip, account);
   if (user.status === 'suspended') throw badRequest('Tu cuenta está suspendida. Contacta con soporte.', 'SUSPENDED');
   return user;

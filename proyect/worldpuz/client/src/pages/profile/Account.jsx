@@ -9,7 +9,7 @@ import { hasPendingCode } from '../../components/CodeForm';
 import { Balances } from './Wallet';
 import { ThemePicker } from '../../components/Theme';
 import { LegalLinks } from '../Legal';
-import { Button, Field } from '../../components/UI';
+import { Button, Field, PasswordInput } from '../../components/UI';
 import { dateShort } from '../../format';
 import { post } from '../../api';
 import { inTelegram } from '../../telegram';
@@ -113,7 +113,7 @@ function OpenTelegram() {
     return (
       <form className="card" onSubmit={e => { e.preventDefault(); go(new FormData(e.currentTarget).get('password')); }}>
         <h2>Abrir en Telegram</h2>
-        <Field label="Tu contraseña de WorldPuzz"><input className="input" type="password" name="password" autoComplete="current-password" required autoFocus /></Field>
+        <Field label="Tu contraseña de WorldPuzz"><PasswordInput name="password" autoComplete="current-password" required autoFocus /></Field>
         <Button className="btn-block" disabled={busy}>Abrir Telegram</Button>
       </form>
     );
@@ -182,9 +182,9 @@ function PasswordForm() {
       </button>
       {open && (
         <form className="card" onSubmit={submit}>
-          {user.hasPassword && <Field label="Contraseña actual"><input className="input" type="password" name="current" autoComplete="current-password" required /></Field>}
-          <Field label="Contraseña nueva" hint="Mínimo 8 caracteres"><input className="input" type="password" name="next" minLength={8} maxLength={72} autoComplete="new-password" required /></Field>
-          <Field label="Repite la contraseña nueva"><input className="input" type="password" name="repeat" minLength={8} maxLength={72} autoComplete="new-password" required /></Field>
+          {user.hasPassword && <Field label="Contraseña actual"><PasswordInput name="current" autoComplete="current-password" required /></Field>}
+          <Field label="Contraseña nueva" hint="Mínimo 8 caracteres"><PasswordInput name="next" minLength={8} maxLength={72} autoComplete="new-password" required /></Field>
+          <Field label="Repite la contraseña nueva"><PasswordInput name="repeat" minLength={8} maxLength={72} autoComplete="new-password" required /></Field>
           <Button disabled={busy}>{busy ? 'Guardando…' : 'Guardar contraseña'}</Button>
         </form>
       )}

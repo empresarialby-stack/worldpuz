@@ -162,8 +162,8 @@ export function AppProvider({ children }) {
       telegramLogin: (path, data) => enter(`/auth/telegram${path}`, data),
       enterPass: (pass) => enter('/auth/pass/enter', { pass }),
       changeUsername: (username) => enter('/auth/username', { username }),
-      linkGoogle: (google, password) => enter('/auth/google/link', { ...google, password }),
-      confirmCode: (ticket, code) => enter('/auth/code', { ticket, code }),
+      linkGoogle: (google) => enter('/auth/google/link', google),
+      confirmCode: (ticket, code, password) => enter('/auth/code', { ticket, code, password }),
       resendCode: (ticket) => post('/auth/code/resend', { ticket })
     }}>
       {children}

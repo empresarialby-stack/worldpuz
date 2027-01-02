@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { post } from '../api';
 import { initData, startParam } from '../telegram';
-import { Button, Field, Loader } from '../components/UI';
+import { Button, Field, Loader, PasswordInput } from '../components/UI';
 import { BrandName, LogoMark } from '../components/Icons';
 
 function Frame({ title, problem, children }) {
@@ -57,7 +57,7 @@ export function TelegramEntry() {
         <p className="code-intro">Si entras con Google, abre <b>worldpuzz.com</b> en tu navegador y toca <b>Abrir en Telegram</b> en tu perfil. Si tienes contraseña, escríbela aquí.</p>
         <form onSubmit={submit('/link', 'Telegram unido a tu cuenta')}>
           <Field label="Usuario o correo"><input className="input" name="identifier" autoComplete="username" required /></Field>
-          <Field label="Contraseña"><input className="input" type="password" name="password" autoComplete="current-password" required /></Field>
+          <Field label="Contraseña"><PasswordInput name="password" autoComplete="current-password" required /></Field>
           <Button className="btn-lg btn-block" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</Button>
         </form>
         <div className="auth-alt"><button type="button" className="link-btn" onClick={() => { setProblem(''); setHave(false); }}>Crear una cuenta nueva</button></div>
