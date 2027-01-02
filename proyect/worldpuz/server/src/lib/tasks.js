@@ -153,17 +153,20 @@ async function streakState(userId) {
   };
 }
 
-async function claimStreak(userId) {
-  return db.tx(async () => {
-    await lockUser(userId);
-    const s = await streakState(userId);
-    if (!s.enabled) throw badRequest('La racha diaria no está disponible ahora', 'STREAK_OFF');
-    if (s.claimed) throw badRequest('Ya recibiste el premio de hoy. Vuelve mañana', 'STREAK_DONE');
-    const coins = s.rewards[s.day - 1];
-    await db.run('INSERT INTO streak_days (user_id, day_key, day, coins) VALUES (?, ?, ?, ?)', [userId, s.key, s.day, n2u(coins)]);
-    await credit(userId, 'streak', n2u(coins), { currency: 'CPZ', refType: 'streak', refId: s.day, description: `Racha diaria, día ${s.day}` });
-    return { coins, day: s.day };
-  });
+// El premio de hoy, como lo espera lib/rewards.js. Su número es la fecha: 20270101.
+const streakRef = (key) => Number(key.replaceAll('-', ''));
+async function streakPrize(userId, refId) {
+  const s = await streakState(userId);
+  if (!s.enabled) throw badRequest('La racha diaria no está disponible ahora', 'STREAK_OFF');
+  if (s.claimed) throw badRequest('Ya recibiste el premio de hoy. Vuelve mañana', 'STREAK_DONE');
+  if (Number(refId) !== streakRef(s.key)) throw badRequest('Ha empezado otro día. Vuelve a tocar el premio', 'NOT_PENDING');
+  return { id: streakRef(s.key), key: s.key, day: s.day, coins: n2u(s.rewards[s.day - 1]), label: `Racha diaria, día ${s.day}` };
 }
 
-module.exports = { KINDS, listFor, start, finish, payStarted, resolve, streakState, claimStreak };
+// Usar dentro de db.tx() con el usuario bloqueado.
+async function payStreak(userId, prize) {
+  await db.run('INSERT INTO streak_days (user_id, day_key, day, coins) VALUES (?, ?, ?, ?)', [userId, prize.key, prize.day, prize.coins]);
+  await credit(userId, 'streak', prize.coins, { currency: 'CPZ', refType: 'streak', refId: prize.day, description: prize.label });
+}
+
+module.exports = { KINDS, listFor, start, finish, payStarted, resolve, streakState, streakRef, streakPrize, payStreak };

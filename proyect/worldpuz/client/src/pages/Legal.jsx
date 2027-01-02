@@ -43,7 +43,7 @@ export function Privacy() {
         <ul>
           <li><b>Vercel, Render y Supabase</b> alojan la web, el servidor y la base de datos.</li>
           <li><b>Google</b> interviene cuando entras con tu cuenta de Google y en el envío de códigos por correo.</li>
-          {config?.ads?.wall && <li><b>{config.ads.wall}</b> muestra anuncios y tareas. Al abrirlos recibe tu número de usuario en Worldpuzz y los datos de tu conexión, y nos confirma lo que completaste. Esa red y sus anunciantes aplican sus propias normas de privacidad.</li>}
+          {config?.ads?.wall && <li><b>{config.ads.wall}</b>: anuncios y tareas. Al abrirlos, la red recibe tu número de usuario en Worldpuzz y los datos de tu conexión, y nos confirma lo que completaste. Esa red y sus anunciantes aplican sus propias normas de privacidad.</li>}
           <li><b>Redes de criptomonedas:</b> los depósitos y retiros quedan en registros públicos que no podemos borrar.</li>
         </ul>
         <p>Estos servicios pueden guardar los datos fuera de tu país. También podemos entregarlos si la ley nos obliga.</p>

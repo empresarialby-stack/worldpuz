@@ -19,6 +19,7 @@ const DEFAULTS = {
   roulette_plan_spins: '2',
   roulette_ad_for_plans: '1',
   streak_enabled: '1',
+  streak_ad: '1', // pide un anuncio o una tarea para cobrar la racha
   streak_step_coins: '1', // el día 1 paga esto, el 2 el doble… hasta siete veces el día 7
   telegram_url: '', // grupos: su botón sale en el perfil cuando hay enlace
   whatsapp_url: '',

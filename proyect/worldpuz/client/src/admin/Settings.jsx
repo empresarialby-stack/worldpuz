@@ -40,6 +40,7 @@ const GROUPS = [
   ['Anuncios y ruleta', [
     ['adwall_enabled', 'Usar la red de anuncios', 'Empieza a valer al poner sus claves en el servidor', YES_NO],
     ['adwall_fallback_minutes', 'Si no le salen anuncios, minutos de espera', 'Después puede ver el anuncio de la web. Con 0 el premio espera hasta que complete una tarea'],
+    ['streak_ad', 'Anuncio para cobrar la racha', 'También con plan', YES_NO],
     ['puzzle_ad_for_plans', 'Anuncio en los puzzles también con plan', null, YES_NO],
     ['ad_seconds', 'Duración del anuncio de la web (segundos)'], ['roulette_enabled', 'Ruleta abierta', null, YES_NO],
     ['roulette_free_spins', 'Tiradas al día sin plan'], ['roulette_plan_spins', 'Tiradas al día con plan'],
@@ -332,8 +333,8 @@ export default function Settings() {
 }
 
 // Qué red de anuncios está conectada, lo que ha confirmado y la dirección que hay que pegar en su panel.
-// Va en el dominio de la web, el único que AoyTasks acepta; render.yaml lo reenvía a la API.
-const postbackUrl = `${window.location.origin}/api/aoytasks/postback`;
+// Va en el dominio de la web; render.yaml lo reenvía a la API.
+const postbackUrl = `${window.location.origin}/api/oiii/postback`;
 function AdwallStatus() {
   const [s, setS] = useState(null);
   useEffect(() => { adminApi('/settings/adwall').then(setS).catch(() => {}); }, []);
@@ -341,9 +342,9 @@ function AdwallStatus() {
   return (
     <>
       <p className="muted small">{s.network
-        ? `${s.network} está conectado. En 30 días: ${s.tasks} tareas, ${s.revenueUsd.toFixed(2)} USD para la web y ${cpz(s.coins)} CPZ para los usuarios.`
-        : 'No hay ninguna red conectada: se ve el anuncio de prueba. Para AoyTasks faltan AOYTASKS_API_KEY y AOYTASKS_SECRET en el servidor.'}</p>
-      <Field label="Postback URL para AoyTasks" hint="Cópiala en My Apps, al crear la app"><input className="input" readOnly value={postbackUrl} onFocus={e => e.target.select()} /></Field>
+        ? `${s.network} en marcha. En 30 días: ${s.tasks} tareas, ${s.revenueUsd.toFixed(2)} USD para la web y ${cpz(s.coins)} CPZ para los usuarios.`
+        : 'No hay ninguna red conectada: se ve el anuncio de prueba. Faltan OIII_API_KEY y OIII_SECRET en el servidor.'}</p>
+      <Field label="Postback URL para oiii" hint="Cópiala al crear la app en su web"><input className="input" readOnly value={postbackUrl} onFocus={e => e.target.select()} /></Field>
     </>
   );
 }
