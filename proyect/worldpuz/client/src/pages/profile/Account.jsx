@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import PhotoPicker from '../../components/PhotoPicker';
@@ -74,6 +74,12 @@ function Groups() {
 function LinkGoogle() {
   const { user, config, needsGoogle } = useApp();
   const [arriving] = useState(() => /[?&]google=1/.test(window.location.search)); // viene de Telegram a esto
+  const box = useRef(null);
+  useEffect(() => {
+    if (!arriving) return undefined;
+    const t = setTimeout(() => box.current?.scrollIntoView({ block: 'center' }), 300); // después de que la página suba al principio
+    return () => clearTimeout(t);
+  }, [arriving]);
   const [open, setOpen] = useState(() => hasPendingCode('link') || arriving);
   if (user.googleLinked || needsGoogle || !config?.google?.clientId) return null;
   return (
@@ -81,7 +87,7 @@ function LinkGoogle() {
       <button type="button" className="card linkcard" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         <Icon name="check" size={20} /><span className="grow">Vincular mi cuenta de Google{config.google.toWithdraw && <small style={{ display: 'block' }}>Hace falta para retirar</small>}</span><Icon name="chevron" size={18} />
       </button>
-      {open && <div className="card" ref={arriving ? (el) => el?.scrollIntoView({ block: 'center' }) : undefined}><GoogleConfirm /></div>}
+      {open && <div className="card" ref={box}><GoogleConfirm /></div>}
     </>
   );
 }
