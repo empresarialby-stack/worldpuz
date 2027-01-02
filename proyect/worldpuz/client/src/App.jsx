@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useApp } from './context/AppContext';
 import { Toasts, Loader, Button } from './components/UI';
 import TopBar from './components/TopBar';
+import ConfirmGoogle from './components/ConfirmGoogle';
 import BottomNav from './components/BottomNav';
 
 import Login from './pages/Login';
@@ -36,11 +37,15 @@ function RequireAuth() {
   return <Outlet />;
 }
 
+// Lo que no se puede usar sin confirmar Google: queda solo el aviso que pone Layout.
+const RequireGoogle = () => (useApp().needsGoogle ? null : <Outlet />);
+
 function Layout() {
+  const { needsGoogle } = useApp();
   return (
     <>
       <TopBar />
-      <main className="app-shell"><Outlet /></main>
+      <main className="app-shell">{needsGoogle && <ConfirmGoogle />}<Outlet /></main>
       <BottomNav />
     </>
   );
@@ -94,19 +99,23 @@ export default function App() {
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
             <Route element={<RequireAuth />}>
-              <Route path="/play" element={<Play />} />
-              <Route path="/play/now" element={<Game key="day" />} />
-              <Route path="/play/event" element={<Game key="event" event />} />
-              <Route path="/play/duel" element={<Duel />} />
-              <Route path="/tasks" element={<Tasks />} />
-              <Route path="/roulette" element={<Roulette />} />
+              <Route element={<RequireGoogle />}>
+                <Route path="/play" element={<Play />} />
+                <Route path="/play/now" element={<Game key="day" />} />
+                <Route path="/play/event" element={<Game key="event" event />} />
+                <Route path="/play/duel" element={<Duel />} />
+                <Route path="/tasks" element={<Tasks />} />
+                <Route path="/roulette" element={<Roulette />} />
+              </Route>
               <Route path="/invite" element={<Invite />} />
               <Route path="/profile" element={<ProfileLayout />}>
                 <Route index element={<Account />} />
                 <Route path="wallet" element={<Wallet />} />
-                <Route path="swap" element={<Swap />} />
-                <Route path="deposits" element={<Deposits />} />
-                <Route path="withdrawals" element={<Withdrawals />} />
+                <Route element={<RequireGoogle />}>
+                  <Route path="swap" element={<Swap />} />
+                  <Route path="deposits" element={<Deposits />} />
+                  <Route path="withdrawals" element={<Withdrawals />} />
+                </Route>
                 <Route path="history" element={<History />} />
                 <Route path="support" element={<Support />} />
                 <Route path="community" element={<Community />} />

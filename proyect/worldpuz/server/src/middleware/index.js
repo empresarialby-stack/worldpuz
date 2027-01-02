@@ -4,14 +4,19 @@ const db = require('../db');
 const { badRequest } = require('../lib/util');
 const { permissionsOf } = require('../lib/team');
 const { rateLimit } = require('../lib/guard');
+const { googleRules } = require('../lib/settings');
 
 const verifyToken = (token) => jwt.verify(token, cfg.jwtSecret, { algorithms: ['HS256'] });
 
 // Usuario de una sesión, o null si se eliminó o se cambió su contraseña después.
 async function sessionUser(payload) {
-  const user = await db.get("SELECT id, status, token_version FROM users WHERE id = ? AND status <> 'deleted'", [payload.sub]);
+  const user = await db.get("SELECT id, status, token_version, google_sub FROM users WHERE id = ? AND status <> 'deleted'", [payload.sub]);
   return user && (payload.v || 0) === user.token_version ? user : null;
 }
+
+// Sin confirmar su cuenta de Google se puede mirar todo, entrar, confirmarla y escribir a soporte. Nada más.
+const WITHOUT_GOOGLE = ['/api/auth', '/api/support', '/api/notifications'];
+const mustConfirm = async (req, user) => !user.google_sub && req.method !== 'GET' && !WITHOUT_GOOGLE.includes(req.baseUrl) && (await googleRules()).toPlay;
 
 // Autenticación de usuarios (JWT). Además comprueba el estado de la cuenta.
 async function auth(req, res, next) {
@@ -24,6 +29,7 @@ async function auth(req, res, next) {
     const user = await sessionUser(payload);
     if (!user) return res.status(401).json({ error: 'Tu sesión se cerró. Vuelve a entrar' });
     if (user.status === 'suspended') return res.status(403).json({ error: 'Tu cuenta está suspendida. Contacta con soporte.', code: 'SUSPENDED' });
+    if (await mustConfirm(req, user)) return res.status(403).json({ error: 'Confirma primero tu cuenta de Google en tu perfil', code: 'GOOGLE_CONFIRM' });
     req.userId = user.id;
     req.loginAt = payload.iat * 1000;
     next();

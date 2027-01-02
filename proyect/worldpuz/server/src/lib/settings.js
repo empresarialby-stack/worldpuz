@@ -53,8 +53,9 @@ const DEFAULTS = {
     { key: 'ERC20', name: 'Ethereum (ERC-20)' }
   ]),
   payment_methods: '[]',
-  // Las dos de Google solo valen si el servidor tiene GOOGLE_CLIENT_ID.
-  google_only_signup: '1',
+  // Las tres de Google solo valen si el servidor tiene GOOGLE_CLIENT_ID.
+  google_only_signup: '0',
+  google_confirm: '1', // quien se registró a mano confirma su Google antes de jugar, ganar o mover dinero
   google_to_withdraw: '1',
   email_code: '1', // solo vale con el envío de correos configurado (lib/mailer.js)
   one_account_per_device: '1',
@@ -91,7 +92,7 @@ const isOn = async (key) => (await getSetting(key)) === '1';
 // Lo que se exige de Google ahora mismo. Sin ID de cliente no se puede exigir nada.
 async function googleRules() {
   const ready = !!cfg.googleClientId;
-  return { clientId: cfg.googleClientId || null, onlySignup: ready && await isOn('google_only_signup'), toWithdraw: ready && await isOn('google_to_withdraw') };
+  return { clientId: cfg.googleClientId || null, onlySignup: ready && await isOn('google_only_signup'), toWithdraw: ready && await isOn('google_to_withdraw'), toPlay: ready && await isOn('google_confirm') };
 }
 
 async function getSettings() {

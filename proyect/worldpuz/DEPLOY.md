@@ -28,7 +28,7 @@ Variables de entorno:
 | `JWT_SECRET` | Recomendada | Texto aleatorio de 32 caracteres o más que firma las sesiones. Si falta o es más corto, se genera uno y se guarda en la base |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | La primera vez | Cuenta del panel, con una contraseña de 10 caracteres o más. Se usan al crearla, o si la cuenta aún tiene la contraseña inicial pública. Sin contraseña válida se genera una y sale en los registros |
 | `UPLOADS_DIR` | Si hay disco | Carpeta de imágenes subidas |
-| `GOOGLE_CLIENT_ID` | Recomendada | Cuentas nuevas solo con Google (apartado 5). Sin ella se siguen creando con usuario y contraseña |
+| `GOOGLE_CLIENT_ID` | Recomendada | Entrar con Google y confirmar las cuentas creadas a mano (apartado 5). Sin ella no se confirma ninguna |
 | `MAIL_SCRIPT_URL` | No | Código de verificación por correo desde tu Gmail (apartado 6). Sin ella no se pide código |
 | `OIII_API_KEY`, `OIII_SECRET` | No | Anuncios y tareas de oiii (apartado 7). Sin las dos se ve el anuncio de prueba |
 | `OIII_API_TOKEN` | No | Abre un anuncio de oiii directamente, sin elegirlo de una lista |
@@ -88,7 +88,7 @@ No ejecutes `npm run smoke` contra la base de producción: crea usuarios y cambi
 4. Copia el ID de cliente (termina en `.apps.googleusercontent.com`) en la variable `GOOGLE_CLIENT_ID` de Render y guarda. El secreto no se usa.
 5. Google puede tardar desde 5 minutos hasta unas horas en aplicar el origen. Después prueba a crear una cuenta desde un móvil.
 
-Desde ese momento las cuentas nuevas solo se crean con Google y hace falta tenerlo vinculado para retirar. Las dos reglas, y la de una
+Desde ese momento se puede entrar con Google, y quien crea su cuenta a mano tiene que confirmarla para jugar y retirar. Estas reglas, y la de una
 cuenta por teléfono, se quitan en **Ajustes, Cuentas**.
 
 ## 6. Código de verificación por correo
