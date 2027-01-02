@@ -1,6 +1,6 @@
 // Anuncios y tareas de una red externa (lib/adwall.js), contra una API con una base DE PRUEBAS arrancada así:
 //   LOOTABLY_WALL_URL='https://wall.example/?placementID=x&userID={USER_ID}' LOOTABLY_SECRET=prueba RATE_LIMIT_SCALE=100 npm start
-//   o con OIII_API_KEY=clave OIII_SECRET=prueba (y AOYTASKS_API_KEY=clave AOYTASKS_SECRET=prueba, retirada) en lugar de las dos de Lootably.
+//   o con OIII_API_KEY=clave OIII_SECRET=prueba OIII_API_TOKEN=token OIII_API_BASE=http://localhost:4900 (esta prueba hace de oiii ahí; y AOYTASKS_API_KEY=clave AOYTASKS_SECRET=prueba, retirada) en lugar de las dos de Lootably.
 // Uso: ADMIN_PASSWORD=... npm run adwall -- http://localhost:4000 [oiii|lootably]
 import crypto from 'node:crypto';
 
@@ -51,10 +51,28 @@ async function play(call = a) {
   return { ...result, ref: { kind: 'puzzle', refId: result.resultId } };
 }
 
+// API de oiii simulada.
+let api = { status: 500, body: {} }, asked = [];
+const item = (id, reward, ad_type, url = `https://oiii.si/view/${id}`) => ({ id, title: `A${id}`, duration: '20', reward, url, ad_type });
+const fake = OIII && (await import('node:http')).createServer((req, res) => {
+  asked.push(req);
+  res.writeHead(api.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(api.body));
+}).listen(4900);
+
 const p1 = await play();
 check('el puzzle queda pendiente', p1.needsAd && await coins() === 0, p1);
 let ad = await a('POST', '/rewards/ad', p1.ref);
 check('abre el muro con el número del usuario', ad.provider === 'wall' && ad.url === (AOY ? `https://oiii.si/offerwall/clave/${A.id}?tab=ptc` : `https://wall.example/?placementID=x&userID=${A.id}`) && ad.ownInMs > 590000 && !ad.token && ad.walls.length === 1, ad);
+if (OIII) {
+  check('si la API de oiii falla, queda su lista', ad.ads.length === 0 && asked.length === 1);
+  api = { status: 200, body: { data: [item(1, '9', 'Window'), item(2, '1', 'Iframe'), item(3, '3', 'Iframe'), item(4, '99', 'Iframe', 'https://otra.example/')] } };
+  const direct = (await a('POST', '/rewards/ad', p1.ref)).ads;
+  check('elige primero los que se ven dentro y pagan más', direct.map(x => x.title).join() === 'A3,A2,A1' && direct[0].inside && !direct[2].inside && direct[0].seconds === 20, direct);
+  const last = asked.at(-1);
+  check('la petición lleva usuario y token', last.url.startsWith(`/api/clave/${A.id}/`) && last.headers.authorization === 'Bearer token' && 'user-ua' in last.headers);
+  const before = asked.length;
+  check('mirar si está listo no pide anuncios', (await a('POST', '/rewards/ad', { ...p1.ref, check: true })).ads.length === 0 && asked.length === before);
+}
 await sleep(1100);
 let r = await a('POST', '/rewards/claim', p1.ref);
 check('esperar sin hacer la tarea no paga', r.code === 'AD_REQUIRED', r);

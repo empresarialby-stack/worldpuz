@@ -9,6 +9,7 @@
 
 - Los anuncios y tareas son de oiii. AoyTasks se probó y se quitó. Se ven dentro de Worldpuzz, en la ventana del premio, y cada tarea confirmada desbloquea un premio. Si la red la anula después, se descuentan los CPZ que dio.
 - Empiezan al poner sus claves en Render (apartado 7 de [DEPLOY.md](DEPLOY.md)). Hasta entonces sale el anuncio de prueba.
+- El anuncio se abre solo, sin elegirlo de una lista, al poner también el token de la API de oiii. Se puede pasar a otro.
 - Para cobrar la racha diaria también hay que completar un anuncio, con o sin plan. Se cambia en Ajustes, Anuncios y ruleta.
 
 ## Nuevo nombre: Worldpuzz (1 de enero de 2027)

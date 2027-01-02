@@ -48,12 +48,13 @@ export default function AdClaim({ prize, onClose, onDone }) {
   const [own, setOwn] = useState(false); // en el muro no había nada: anuncio de la web
   const [canOwn, setCanOwn] = useState(false);
   const [network, setNetwork] = useState(0);
+  const [pick, setPick] = useState(0); // cuál de los anuncios directos
 
   useEffect(() => { setOwn(false); }, [prize]);
 
   useEffect(() => {
     if (!prize) return undefined;
-    setAd(null); setLeft(null); setError(null); setBusy(false); setCanOwn(false);
+    setAd(null); setLeft(null); setError(null); setBusy(false); setCanOwn(false); setPick(0);
     if (!prize.needsAd) { setLeft(0); return undefined; }
     let stop = false;
     let timer;
@@ -78,7 +79,7 @@ export default function AdClaim({ prize, onClose, onDone }) {
   const waiting = !!ad?.url && left !== 0;
   useChanges(['me'], () => {
     if (!waiting) return;
-    post('/rewards/ad', { kind: prize.kind, refId: prize.refId }).then(a => { if (a.ready) setLeft(0); }).catch(() => {});
+    post('/rewards/ad', { kind: prize.kind, refId: prize.refId, check: true }).then(a => { if (a.ready) setLeft(0); }).catch(() => {});
   });
 
   if (!prize) return null;
@@ -101,29 +102,33 @@ export default function AdClaim({ prize, onClose, onDone }) {
   const ready = left === 0;
   const wall = ad?.provider === 'wall';
   const walls = ad?.walls || [];
-  const url = walls[network]?.url || ad?.url;
-  const embed = wall && !ready && EMBED.test(url);
+  // Con anuncio directo se abre ese; al pasar el último, la lista completa de la red.
+  const ads = ad?.ads || [];
+  const direct = ads[pick];
+  const url = direct?.url || walls[network]?.url || ad?.url;
+  const embed = wall && !ready && EMBED.test(url) && direct?.inside !== false;
   return (
-    <Modal open title={!prize.needsAd ? 'Canjear premio' : wall ? 'Completa un anuncio o una tarea' : 'Mira el anuncio para canjear'} wide={embed} onClose={onClose}>
+    <Modal open title={!prize.needsAd ? 'Canjear premio' : wall ? direct || ready ? 'Mira el anuncio para canjear' : 'Completa un anuncio o una tarea' : 'Mira el anuncio para canjear'} wide={embed} onClose={onClose}>
       {prize.needsAd && wall && (
         <div className="ad-wall">
           {ready
             ? <p role="status"><b>Tarea confirmada.</b> Ya puedes canjear tu premio.</p>
             : (
               <>
-                {walls.length > 1 && <Tabs tabs={walls.map((w, key) => ({ key, label: w.name }))} active={network} onChange={setNetwork} />}
+                {!direct && walls.length > 1 && <Tabs tabs={walls.map((w, key) => ({ key, label: w.name }))} active={network} onChange={setNetwork} />}
                 {embed ? (
                   <>
-                    <p>Completa un anuncio o una tarea aquí mismo para canjear tu premio.</p>
+                    <p>{direct ? `Espera a que termine${direct.seconds ? ` (${direct.seconds} segundos)` : ''} y resuelve la comprobación.` : 'Completa un anuncio o una tarea aquí mismo para canjear tu premio.'}</p>
                     <iframe key={url} className="ad-frame" src={url} title="Anuncios y tareas" allow="autoplay; fullscreen" />
                     <a className="muted small center" href={url} target="_blank" rel="noopener">¿No carga? Ábrelo en otra pestaña</a>
                   </>
                 ) : (
                   <>
-                    <p>Se abre en otra pestaña. Completa un video o una tarea y vuelve aquí para canjear tu premio.</p>
-                    <a className="btn btn-primary btn-block" href={url} target="_blank" rel="noopener"><Icon name="play" size={18} /> Ver anuncios y tareas</a>
+                    <p>{direct ? 'Este anuncio se abre en otra pestaña. Míralo hasta el final y vuelve aquí.' : 'Se abre en otra pestaña. Completa un video o una tarea y vuelve aquí para canjear tu premio.'}</p>
+                    <a className="btn btn-primary btn-block" href={url} target="_blank" rel="noopener"><Icon name="play" size={18} /> {direct ? 'Ver anuncio' : 'Ver anuncios y tareas'}</a>
                   </>
                 )}
+                {direct && <Button className="btn-block" variant="soft" onClick={() => setPick(i => i + 1)}>{pick < ads.length - 1 ? 'Ver otro anuncio' : 'Ver todos los anuncios'}</Button>}
                 <p className="muted small" role="status">Esperando la confirmación. Puede tardar unos minutos y te avisaremos en la campana.</p>
               </>
             )}

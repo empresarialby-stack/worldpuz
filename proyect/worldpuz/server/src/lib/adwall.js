@@ -42,6 +42,19 @@ const oiii = {
   name: 'oiii',
   configured: () => cfg.oiiiSecret !== '' && /^[\w-]+$/.test(cfg.oiiiApiKey),
   wallUrl: (userId) => `https://oiii.si/offerwall/${cfg.oiiiApiKey}/${userId}?tab=ptc`,
+  // Anuncios disponibles para ese usuario. Primero los que se ven sin abrir otra ventana y, de esos, los que más pagan.
+  async ads(userId, { ip, ua }) {
+    if (!cfg.oiiiApiToken) return [];
+    const res = await fetch(`${cfg.oiiiApiBase}/api/${cfg.oiiiApiKey}/${userId}/${encodeURIComponent(ip)}`, {
+      headers: { Authorization: `Bearer ${cfg.oiiiApiToken}`, 'User-UA': ua }, signal: AbortSignal.timeout(5000)
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !Array.isArray(body?.data)) throw new Error(`respuesta ${res.status} ${String(body?.message || '').slice(0, 100)}`);
+    return body.data.filter(a => /^https:\/\/oiii\.si\//.test(a?.url))
+      .map(a => ({ url: a.url, title: String(a.title || '').slice(0, 80), seconds: Number(a.duration) || 0, inside: /^iframe$/i.test(a.ad_type), reward: Number(a.reward) || 0 }))
+      .sort((a, b) => b.inside - a.inside || b.reward - a.reward)
+      .slice(0, 8).map(({ reward, ...a }) => a);
+  },
   read(src) {
     const q = pick(src, ['subId', 'transId', 'reward', 'payout', 'status', 'debug', 'offer_name', 'signature2']);
     return {
@@ -77,6 +90,17 @@ const names = () => current().map(n => n.name).join(' y ') || null;
 // Nombres de las redes en marcha, o null.
 const active = async () => (await isOn('adwall_enabled') ? names() : null);
 const walls = (userId) => current().map(n => ({ name: n.name, url: n.wallUrl(userId) }));
+
+// Anuncios para abrir directamente. Si la red no los da, queda su muro.
+async function directAds(userId, visitor) {
+  for (const n of current().filter(x => x.ads)) {
+    try {
+      const ads = await n.ads(userId, visitor);
+      if (ads.length) return ads;
+    } catch (e) { console.warn(`[worldpuz] ${n.name}: no se pudieron pedir anuncios (${e.message})`); }
+  }
+  return [];
+}
 
 // Tareas confirmadas que todavía no han desbloqueado ningún premio.
 async function unusedTasks(userId) {
@@ -143,4 +167,4 @@ async function summary() {
   return { network: names(), tasks: Number(s.c), revenueUsd: Number(s.usd), coins: u2n(s.coins) };
 }
 
-module.exports = { active, walls, unusedTasks, useTask, postback, summary };
+module.exports = { active, walls, directAds, unusedTasks, useTask, postback, summary };
